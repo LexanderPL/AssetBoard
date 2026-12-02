@@ -80,7 +80,7 @@ def _seed_instance(data_dir: Path, reference: date) -> tuple[Any, int]:
         _env_file=None,
         data_dir=data_dir,
         database_url=f"sqlite:///{data_dir / 'screenshots.db'}",
-        secret_key="screenshot-instance-key",
+        secret_key="screenshot-instance-key-5d364b22dfd4d0ff6f63873",
         base_url=base_url,
         scheduler_enabled=False,
         # Ambient ASSETBOARD_* variables must not change the committed gallery.
