@@ -246,7 +246,7 @@ def test_log_edit_one_time_payment_and_skip(tmp_path: Path) -> None:
             assert menu_box is not None and menu_box["height"] >= 43.5, menu_box
             assert (
                 phone_post.evaluate("el => getComputedStyle(el).backgroundColor")
-                == "rgb(2, 119, 189)"
+                == "rgb(0, 99, 155)"
             )
             occurrence_id = article.get_attribute("data-occurrence")
             assert occurrence_id

@@ -24,6 +24,9 @@ CSS_TEXT_PAIRS = {
     ("ink", "field"),  # .form-control, .form-select
     ("muted", "field"),  # placeholders, disabled controls
     ("muted", "subtle"),  # disabled controls
+    ("muted", "surface-container"),  # .sheet thead th
+    ("ink", "surface-container-low"),  # the ledger filter bar
+    ("muted", "surface-container-low"),  # the ledger filter bar's quiet text
     ("danger-strong", "danger-soft"),  # .btn-danger
     ("danger-strong", "danger-tint"),  # .btn-danger:hover
     ("danger-strong", "surface"),  # .row-menu-item-danger
@@ -88,7 +91,7 @@ THEMES = {"light": ":root", "dark": ":root.dark"}
 
 def test_contrast_formula_matches_known_values() -> None:
     assert contrast((0, 0, 0), (255, 255, 255)) == pytest.approx(21.0)
-    # White on #03a9f4 is the shade the owner suggested; it fails AA, so buttons use #0277bd.
+    # A known white-on-light-blue ratio, to pin the formula itself.
     assert contrast((255, 255, 255), (3, 169, 244)) == pytest.approx(2.63, abs=0.01)
 
 
@@ -119,23 +122,32 @@ def test_control_borders_and_focus_meet_non_text_contrast(theme: str, fg: str, b
     assert ratio >= NON_TEXT, f"{theme}: {fg} on {bg} is {ratio:.2f}"
 
 
-def test_palette_matches_the_approved_values() -> None:
+def test_palette_matches_the_pilot_values() -> None:
     light, dark = _theme(":root"), _theme(":root.dark")
-    assert light["canvas"] == (0xF1, 0xF3, 0xF4) and dark["canvas"] == (0x11, 0x11, 0x11)
-    assert light["surface"] == (0xFF, 0xFF, 0xFF) and dark["surface"] == (0x1C, 0x1C, 0x1C)
-    assert light["ink"] == (0x20, 0x21, 0x24) and dark["ink"] == (0xE1, 0xE1, 0xE1)
-    assert light["muted"] == (0x5F, 0x63, 0x68)
-    assert light["line"] == (0xDA, 0xDC, 0xE0)
-    assert light["sidebar-ink"] == (0x3C, 0x40, 0x43)
+    assert light["canvas"] == (0xF4, 0xF6, 0xFB) and dark["canvas"] == (0x10, 0x14, 0x18)
+    assert light["surface"] == (0xFF, 0xFF, 0xFF) and dark["surface"] == (0x1A, 0x1D, 0x21)
+    assert light["ink"] == (0x1A, 0x1C, 0x1E) and dark["ink"] == (0xE2, 0xE2, 0xE9)
+    assert light["muted"] == (0x44, 0x47, 0x4E)
+    assert light["line"] == (0xD5, 0xDA, 0xE3)
+    assert light["sidebar-ink"] == (0x3F, 0x46, 0x50)
     assert dark["sidebar-ink"] == dark["muted"]
-    assert light["primary"] == dark["primary"] == (0x02, 0x77, 0xBD)
-    assert light["accent"] == dark["accent"] == (0xFF, 0x98, 0x00)
+    assert light["primary"] == (0x00, 0x63, 0x9B)
+    assert dark["primary"] == (0x96, 0xCC, 0xFF)
+    assert light["accent"] == dark["accent"] == (0xFF, 0xB7, 0x4D)
+    assert light["surface-container"] == (0xF0, 0xF2, 0xF7)
+    assert dark["surface-container"] == (0x1D, 0x20, 0x24)
+    assert light["surface-container-low"] == (0xF7, 0xF8, 0xFC)
+    assert light["surface-container-high"] == (0xE9, 0xEC, 0xF2)
+    assert light["surface-container-highest"] == (0xE3, 0xE6, 0xEC)
+    assert dark["surface-container-low"] == (0x16, 0x19, 0x1D)
+    assert dark["surface-container-high"] == (0x27, 0x2A, 0x2F)
+    assert dark["surface-container-highest"] == (0x32, 0x35, 0x3A)
 
 
 def test_built_css_contains_both_themes() -> None:
     css = APP_CSS.read_text(encoding="utf-8")
-    assert ":root.dark{" in css and "--color-canvas:17 17 17" in css
-    assert "--color-canvas:241 243 244" in css
+    assert ":root.dark{" in css and "--color-canvas:16 20 24" in css
+    assert "--color-canvas:244 246 251" in css
 
 
 # Utilities that take a colour. Each must name a theme token, or be one of the non-colour

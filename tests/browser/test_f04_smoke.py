@@ -220,7 +220,7 @@ def test_f04_browser_shell_smoke(tmp_path: Path) -> None:
             create_button = page.get_by_role("button", name="Create invitation link")
             assert (
                 create_button.evaluate("el => getComputedStyle(el).backgroundColor")
-                == "rgb(2, 119, 189)"
+                == "rgb(0, 99, 155)"
             )
             page.get_by_label("Email", exact=True).fill("admin@example.com")
             page.get_by_role("button", name="Create invitation link").click()
@@ -246,11 +246,11 @@ def test_f04_browser_shell_smoke(tmp_path: Path) -> None:
             page.goto(f"{base}/", wait_until="networkidle")
 
             body_background = "() => getComputedStyle(document.body).backgroundColor"
-            assert page.evaluate(body_background) == "rgb(241, 243, 244)"
+            assert page.evaluate(body_background) == "rgb(244, 246, 251)"
             page.get_by_role("button", name="Toggle dark mode").click()
             assert page.locator("html").evaluate("element => element.classList.contains('dark')")
             assert page.evaluate("localStorage.getItem('theme')") == "dark"
-            assert page.evaluate(body_background) == "rgb(17, 17, 17)"
+            assert page.evaluate(body_background) == "rgb(16, 20, 24)"
             # In forced-colors mode only the system arrow shows, in the dark theme too.
             page.emulate_media(forced_colors="active")
             page.goto(f"{base}/workspace/members", wait_until="networkidle")

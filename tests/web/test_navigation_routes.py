@@ -80,7 +80,10 @@ def _recurring(app: OwnerApp, category: UUID, name: str = "Rent") -> None:
 def test_home_without_data_renders_empty_states(nav: OwnerApp) -> None:
     html = nav.client.get("/").text
     assert ">Home</h1>" in html
-    assert '<p class="text-sm font-medium text-primary-ink" data-home-month>March 2026</p>' in html
+    assert (
+        '<p class="inline-flex w-fit items-center rounded-full bg-primary-soft px-3 py-1 '
+        'text-xs font-semibold text-primary-ink" data-home-month>March 2026</p>' in html
+    )
     assert "data-customise-link" in html
     assert html.count('data-widget="') == len(WIDGET_KEYS)
     assert "data-open-month" not in html and "Open month" not in html
