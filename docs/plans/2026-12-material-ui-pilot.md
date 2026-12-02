@@ -89,7 +89,9 @@ the app are not swept.
 - The Month page and other page-specific layouts. They inherit the global tokens and component
   classes, but were not individually redesigned in this pilot.
 - Empty states, dialogs' content structure, charts' data and ECharts palettes.
-- PWA/theme-color metadata and the favicon still use the previous brand blue.
+- The favicon and PNG app icons still use the previous brand blue. The manifest colours and the
+  `theme-color` metadata do follow the new primary/canvas tokens (required by the existing PWA
+  test).
 - i18n: no new user-facing strings were added.
 
 ## How to evaluate
@@ -155,8 +157,8 @@ uv run python scripts/capture_screenshots.py \
 
 - This is a visual pilot, not a full component-library migration. Material Web Components,
   ripples and motion are intentionally out of scope.
-- The favicon, PWA manifest colours and the brand mark letter still use the old blue. A real
-  rollout would align them with `primary`.
+- The favicon and the PNG app icons still use the old blue. A real rollout would redraw them
+  around `primary`.
 - Other pages inherit the new tokens and component shapes, so they will change subtly without
   having been reviewed page by page.
 - The dark elevation steps are intentionally quiet; a follow-up could add more separation

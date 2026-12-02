@@ -13,12 +13,12 @@ MANIFEST_PATH = "/manifest.webmanifest"
 SERVICE_WORKER_PATH = "/service-worker.js"
 OFFLINE_PATH = "/offline"
 
-# Theme colour ("primary") is the same token in both themes; the launch background follows the
-# page canvas, which differs between light and dark.
-LIGHT_THEME_COLOR = "#0277bd"
-DARK_THEME_COLOR = "#0277bd"
-LIGHT_BACKGROUND_COLOR = "#f1f3f4"
-DARK_BACKGROUND_COLOR = "#111111"
+# Theme colour ("primary") follows the light/dark primary token; the launch background follows
+# the page canvas, which differs between light and dark.
+LIGHT_THEME_COLOR = "#00639b"
+DARK_THEME_COLOR = "#96ccff"
+LIGHT_BACKGROUND_COLOR = "#f4f6fb"
+DARK_BACKGROUND_COLOR = "#101418"
 
 APPLE_TOUCH_ICON = "apple-touch-icon.png"
 # (file, pixel size, manifest purpose). Both sizes have a separate maskable variant: the plain
