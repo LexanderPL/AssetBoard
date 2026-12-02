@@ -44,9 +44,9 @@
           {% for name in month_names %}
           {% set value = "%04d-%02d"|format(picker_year, loop.index) %}
           {% if value == view.month|string %}
-          {% set option_class = "rounded-lg px-2 py-1.5 text-center text-sm bg-primary font-semibold text-on-primary" %}
+          {% set option_class = "rounded-full px-2 py-1.5 text-center text-sm bg-primary font-semibold text-on-primary" %}
           {% else %}
-          {% set option_class = "rounded-lg px-2 py-1.5 text-center text-sm hover:bg-subtle" %}
+          {% set option_class = "rounded-full px-2 py-1.5 text-center text-sm hover:bg-subtle" %}
           {% endif %}
           <a href="{{ scoped_url(request, picker_route) }}?month={{ value }}" class="{{ option_class }}" data-month-option="{{ value }}"{% if value == view.month|string %} aria-current="date"{% endif %}>{{ name }}</a>
           {% endfor %}
