@@ -8,90 +8,101 @@
 @layer base {
   :root {
     color-scheme: light;
-    --color-canvas: 241 243 244; /* #f1f3f4 page */
+    /* Material-inspired pilot palette: neutral surfaces that step up in elevation, a blue
+       primary, a warm accent and muted green/red ledger tones. tests/unit/test_theme_tokens.py
+       pins these values and checks the contrast ratios. */
+    --color-canvas: 244 246 251; /* #f4f6fb page */
     --color-surface: 255 255 255; /* #ffffff cards, sidebar */
-    --color-subtle: 232 234 237; /* #e8eaed hover and quiet fills */
+    --color-surface-container-low: 247 248 252; /* #f7f8fc inset bars, filter strips */
+    --color-surface-container: 240 242 247; /* #f0f2f7 table headers */
+    --color-surface-container-high: 233 236 242; /* #e9ecf2 raised sections */
+    --color-surface-container-highest: 227 230 236; /* #e3e6ec deepest neutral */
+    --color-subtle: 233 237 245; /* #e9edf5 hover and quiet fills */
     --color-field: 255 255 255; /* #ffffff form controls */
-    --color-line: 218 220 224; /* #dadce0 decorative borders */
-    --color-line-strong: 128 134 139; /* #80868b form-control borders (3:1) */
-    --color-ink: 32 33 36; /* #202124 */
-    --color-muted: 95 99 104; /* #5f6368 */
-    --color-sidebar-ink: 60 64 67; /* #3c4043 sidebar navigation and footer text */
-    --color-primary: 2 119 189; /* #0277bd button backgrounds */
-    --color-primary-hover: 1 87 155; /* #01579b */
-    --color-primary-ink: 2 106 167; /* #026aa7 links, active navigation */
-    --color-primary-soft: 215 239 252; /* #d7effc active navigation and quiet primary fills */
-    --color-on-primary: 255 255 255;
-    --color-accent: 255 152 0; /* #ff9800 backgrounds only, never text */
-    --color-on-accent: 33 33 33;
-    --color-success: 43 122 47; /* #2b7a2f income */
-    --color-success-soft: 232 245 233; /* #e8f5e9 */
+    --color-line: 213 218 227; /* #d5dae3 decorative borders */
+    --color-line-strong: 111 119 130; /* #6f7782 form-control borders (3:1) */
+    --color-ink: 26 28 30; /* #1a1c1e */
+    --color-muted: 68 71 78; /* #44474e */
+    --color-sidebar-ink: 63 70 80; /* #3f4650 sidebar navigation and footer text */
+    --color-primary: 0 99 155; /* #00639b button backgrounds */
+    --color-primary-hover: 0 74 119; /* #004a77 */
+    --color-primary-ink: 0 99 155; /* #00639b links, active navigation */
+    --color-primary-soft: 205 229 255; /* #cde5ff active navigation and quiet primary fills */
+    --color-on-primary: 255 255 255; /* #ffffff */
+    --color-accent: 255 183 77; /* #ffb74d backgrounds only, never text */
+    --color-on-accent: 42 24 0; /* #2a1800 */
+    --color-success: 46 107 48; /* #2e6b30 income */
+    --color-success-soft: 230 244 230; /* #e6f4e6 */
     --color-success-strong: 27 94 32; /* #1b5e20 */
-    --color-success-line: 200 230 201; /* #c8e6c9 */
-    --color-success-tint: 212 237 213; /* #d4edd5 summary row: income above plan */
-    /* Transactions page row scale (steps 1-3; step 4 is the tint): the tint at 40, 60 and 80%
-       over the card surface, so the largest rows look like the Month page's summary rows. */
+    --color-success-line: 184 221 185; /* #b8ddb9 */
+    --color-success-tint: 215 239 216; /* #d7efd8 summary row: income above plan */
+    /* Transactions page row scale (steps 1-3; step 4 is the tint): each step is a solid token,
+       so dark theme stays clearly red or green and the text colour stays the normal ink. */
     --color-success-shade-1: 238 248 238; /* #eef8ee */
     --color-success-shade-2: 229 244 230; /* #e5f4e6 */
     --color-success-shade-3: 221 241 221; /* #ddf1dd */
-    --color-withdrawn: 0 137 123; /* #00897b Month flow strip: withdrawn from savings (fills only) */
-    --color-danger: 198 40 40; /* #c62828 expense, errors */
-    --color-danger-soft: 255 235 238; /* #ffebee */
-    --color-danger-strong: 183 28 28; /* #b71c1c */
-    --color-danger-line: 255 205 210; /* #ffcdd2 */
-    --color-danger-tint: 254 225 228; /* #fee1e4 summary row: expense above plan */
+    --color-withdrawn: 0 106 96; /* #006a60 Month flow strip: withdrawn from savings (fills only) */
+    --color-danger: 186 26 26; /* #ba1a1a expense, errors */
+    --color-danger-soft: 255 218 214; /* #ffdad6 */
+    --color-danger-strong: 140 29 24; /* #8c1d18 */
+    --color-danger-line: 255 180 171; /* #ffb4ab */
+    --color-danger-tint: 255 218 214; /* #ffdad6 summary row: expense above plan */
     --color-danger-shade-1: 255 243 244; /* #fff3f4 */
-    --color-danger-shade-2: 254 237 238; /* #feedee */
-    --color-danger-shade-3: 254 231 233; /* #fee7e9 */
-    --color-warning-soft: 255 243 224; /* #fff3e0 */
-    --color-warning-strong: 138 75 0; /* #8a4b00 */
-    --color-warning-line: 255 224 178; /* #ffe0b2 */
-    --color-inverse: 33 33 33; /* #212121 toasts */
-    --color-on-inverse: 255 255 255;
-    --color-inverse-link: 79 195 247; /* #4fc3f7 */
+    --color-danger-shade-2: 255 233 231; /* #ffe9e7 */
+    --color-danger-shade-3: 255 224 221; /* #ffe0dd */
+    --color-warning-soft: 255 224 166; /* #ffe0a6 */
+    --color-warning-strong: 92 67 0; /* #5c4300 */
+    --color-warning-line: 232 195 107; /* #e8c36b */
+    --color-inverse: 46 49 53; /* #2e3135 toasts */
+    --color-on-inverse: 239 240 246; /* #eff0f6 */
+    --color-inverse-link: 150 204 255; /* #96ccff */
   }
 
   :root.dark {
     color-scheme: dark;
-    --color-canvas: 17 17 17; /* #111111 */
-    --color-surface: 28 28 28; /* #1c1c1c */
-    --color-subtle: 42 42 42; /* #2a2a2a */
-    --color-field: 17 17 17; /* #111111 */
-    --color-line: 51 51 51; /* #333333 */
-    --color-line-strong: 107 107 107; /* #6b6b6b */
-    --color-ink: 225 225 225; /* #e1e1e1 */
-    --color-muted: 158 158 158; /* #9e9e9e */
-    --color-sidebar-ink: 158 158 158; /* #9e9e9e same as muted, dark mode unchanged */
-    --color-primary: 2 119 189; /* #0277bd */
-    --color-primary-hover: 1 87 155; /* #01579b */
-    --color-primary-ink: 3 169 244; /* #03a9f4 */
-    --color-primary-soft: 13 42 58; /* #0d2a3a */
-    --color-on-primary: 255 255 255;
-    --color-accent: 255 152 0; /* #ff9800 */
-    --color-on-accent: 17 17 17;
-    --color-success: 129 199 132; /* #81c784 */
-    --color-success-soft: 19 42 23; /* #132a17 */
-    --color-success-strong: 165 214 167; /* #a5d6a7 */
-    --color-success-line: 31 68 36; /* #1f4424 */
-    --color-success-tint: 24 58 29; /* #183a1d */
-    --color-success-shade-1: 26 40 28; /* #1a281c */
-    --color-success-shade-2: 26 46 29; /* #1a2e1d */
+    --color-canvas: 16 20 24; /* #101418 */
+    --color-surface: 26 29 33; /* #1a1d21 */
+    --color-surface-container-low: 22 25 29; /* #16191d */
+    --color-surface-container: 29 32 36; /* #1d2024 */
+    --color-surface-container-high: 39 42 47; /* #272a2f */
+    --color-surface-container-highest: 50 53 58; /* #32353a */
+    --color-subtle: 36 39 44; /* #24272c */
+    --color-field: 26 29 33; /* #1a1d21 */
+    --color-line: 65 71 77; /* #41474d */
+    --color-line-strong: 139 145 152; /* #8b9198 */
+    --color-ink: 226 226 233; /* #e2e2e9 */
+    --color-muted: 193 199 206; /* #c1c7ce */
+    --color-sidebar-ink: 193 199 206; /* #c1c7ce same as muted */
+    --color-primary: 150 204 255; /* #96ccff */
+    --color-primary-hover: 194 231 255; /* #c2e7ff */
+    --color-primary-ink: 150 204 255; /* #96ccff */
+    --color-primary-soft: 0 74 119; /* #004a77 */
+    --color-on-primary: 0 51 83; /* #003353 */
+    --color-accent: 255 183 77; /* #ffb74d */
+    --color-on-accent: 42 24 0; /* #2a1800 */
+    --color-success: 165 214 167; /* #a5d6a7 */
+    --color-success-soft: 23 53 27; /* #17351b */
+    --color-success-strong: 200 230 201; /* #c8e6c9 */
+    --color-success-line: 43 79 46; /* #2b4f2e */
+    --color-success-tint: 27 58 31; /* #1b3a1f */
+    --color-success-shade-1: 19 32 22; /* #132016 */
+    --color-success-shade-2: 22 42 25; /* #162a19 */
     --color-success-shade-3: 25 52 29; /* #19341d */
-    --color-withdrawn: 77 182 172; /* #4db6ac */
-    --color-danger: 239 154 154; /* #ef9a9a */
-    --color-danger-soft: 59 20 22; /* #3b1416 */
-    --color-danger-strong: 255 205 210; /* #ffcdd2 */
-    --color-danger-line: 92 31 34; /* #5c1f22 */
-    --color-danger-tint: 85 28 32; /* #551c20 */
-    --color-danger-shade-1: 51 28 30; /* #331c1e */
-    --color-danger-shade-2: 62 28 30; /* #3e1c1e */
-    --color-danger-shade-3: 74 28 31; /* #4a1c1f */
+    --color-withdrawn: 77 208 196; /* #4dd0c4 */
+    --color-danger: 255 180 171; /* #ffb4ab */
+    --color-danger-soft: 92 26 26; /* #5c1a1a */
+    --color-danger-strong: 255 218 214; /* #ffdad6 */
+    --color-danger-line: 140 29 24; /* #8c1d18 */
+    --color-danger-tint: 107 31 31; /* #6b1f1f */
+    --color-danger-shade-1: 43 23 24; /* #2b1718 */
+    --color-danger-shade-2: 52 26 27; /* #341a1b */
+    --color-danger-shade-3: 62 29 30; /* #3e1d1e */
     --color-warning-soft: 58 42 12; /* #3a2a0c */
-    --color-warning-strong: 255 204 128; /* #ffcc80 */
-    --color-warning-line: 90 65 19; /* #5a4113 */
-    --color-inverse: 42 42 42; /* #2a2a2a */
-    --color-on-inverse: 225 225 225; /* #e1e1e1 */
-    --color-inverse-link: 3 169 244; /* #03a9f4 */
+    --color-warning-strong: 255 221 176; /* #ffddb0 */
+    --color-warning-line: 92 67 0; /* #5c4300 */
+    --color-inverse: 224 226 232; /* #e0e2e8 */
+    --color-on-inverse: 46 49 53; /* #2e3135 */
+    --color-inverse-link: 0 74 119; /* #004a77 */
   }
 
   body {
@@ -105,28 +116,29 @@
 }
 
 @layer components {
-  /* The main content reads like a spreadsheet: square boxes with a thin rule and no shadow.
-     Buttons, chips, the sidebar and the header keep their rounded shapes. */
+  /* Material-inspired pilot: cards carry a 16 px radius and one soft shadow, while the ledger
+     inside them stays dense and ruled. The sidebar, header and popovers use the same shape
+     language so the app reads as one surface system. */
   .panel {
-    @apply rounded-none border border-line bg-surface;
+    @apply rounded-2xl border border-line bg-surface shadow-sm;
   }
 
-  /* Floating boxes (dialogs, popover panels, the suggestions list) are square like a panel,
-     with a shadow that lifts them off the page. Toasts use .toast. */
+  /* Floating boxes (dialogs, popover panels, the suggestions list) share the card radius, with a
+     stronger shadow that lifts them off the page. Toasts use .toast. */
   .popup {
-    @apply rounded-none border border-line bg-surface text-ink shadow-card;
+    @apply rounded-2xl border border-line bg-surface text-ink shadow-card;
   }
 
   dialog.popup {
-    @apply p-0 shadow-2xl backdrop:bg-black/50;
+    @apply rounded-3xl p-0 shadow-2xl backdrop:bg-black/50;
   }
 
   .toast {
-    @apply rounded-none shadow-lg;
+    @apply rounded-xl shadow-lg;
   }
 
   .nav-link {
-    @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-ink transition hover:bg-subtle hover:text-ink;
+    @apply flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-sidebar-ink transition hover:bg-subtle hover:text-ink;
   }
 
   /* The first focusable element on a signed-in page: visually hidden until focused, then a
@@ -152,7 +164,7 @@
   }
 
   .tab-strip > a {
-    @apply shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold text-muted hover:bg-subtle hover:text-ink sm:px-4;
+    @apply shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold text-muted hover:bg-subtle hover:text-ink sm:px-4;
   }
 
   .tab-strip > a[aria-current="page"] {
@@ -165,14 +177,14 @@
 
   /* Buttons: one shape for every page action (the Month page's "Close month" is the model).
      .btn is the secondary look, .btn-primary the main action of a page or form, .btn-danger a
-     destructive action. .btn-sm is the compact row action and .btn-icon a square icon control;
-     both grow to a 44 px touch target on phones and coarse pointers. */
+     destructive action. .btn-sm is the compact row action and .btn-icon an icon control; both
+     grow to a 44 px touch target on phones and coarse pointers. */
   .btn,
   .btn-primary,
   .btn-danger,
   .btn-sm,
   .btn-icon {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn,
@@ -211,17 +223,17 @@
   }
 
   .btn-icon {
-    @apply h-8 w-8 shrink-0 border-line bg-surface p-0 text-base text-muted hover:bg-subtle hover:text-ink;
+    @apply h-9 w-9 shrink-0 border-line bg-surface p-0 text-base text-muted hover:bg-subtle hover:text-ink;
   }
 
   /* A row's overflow menu: a <details data-popover> panel in the shared popup skin. The items
      are full-width controls so a long action name does not make the menu wobble. */
   .row-menu {
-    @apply absolute right-0 z-30 mt-1 max-h-[calc(100dvh-6rem)] min-w-44 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-none border border-line bg-surface p-1 text-ink shadow-card;
+    @apply absolute right-0 z-30 mt-1 max-h-[calc(100dvh-6rem)] min-w-44 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-1 text-ink shadow-card;
   }
 
   .row-menu-item {
-    @apply flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-subtle;
+    @apply flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-subtle;
   }
 
   .row-menu-item-danger {
@@ -302,7 +314,7 @@
   /* Text inputs and selects share one look; templates add only width and size. */
   .form-control,
   .form-select {
-    @apply rounded-none border border-line-strong bg-field px-3.5 py-2.5 text-sm text-ink shadow-sm placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted;
+    @apply rounded-xl border border-line-strong bg-field px-3.5 py-2.5 text-sm text-ink shadow-none placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted;
   }
 
   /* The browser's own arrow sits against the right edge and ignores padding, so selects draw
@@ -344,7 +356,7 @@
   }
 
   .sheet thead th {
-    @apply bg-subtle;
+    @apply bg-surface-container;
   }
 
   /* From the sm breakpoint only: a table whose rows stack as cards on a phone. */

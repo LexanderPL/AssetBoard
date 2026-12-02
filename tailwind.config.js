@@ -10,7 +10,15 @@ module.exports = {
     extend: {
       colors: {
         canvas: token("canvas"),
-        surface: token("surface"),
+        surface: {
+          DEFAULT: token("surface"),
+          container: {
+            low: token("surface-container-low"),
+            DEFAULT: token("surface-container"),
+            high: token("surface-container-high"),
+            highest: token("surface-container-highest"),
+          },
+        },
         subtle: token("subtle"),
         field: token("field"),
         line: {
@@ -65,7 +73,7 @@ module.exports = {
         sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
       },
       boxShadow: {
-        card: "0 12px 40px rgba(0, 0, 0, 0.06)",
+        card: "0 12px 40px rgba(0, 0, 0, 0.08)",
       },
     },
   },

@@ -42,7 +42,7 @@
     <aside class="border-b border-line bg-surface px-4 py-3 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:border-b-0 lg:border-r lg:px-5 lg:py-6" data-sidebar>
       <div class="flex items-center justify-between gap-3">
         <a href="{{ scoped_url(request, 'home') }}" class="flex items-center gap-3 px-2" aria-label="{{ _('Home') }}">
-          <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-lg font-bold text-on-primary lg:h-10 lg:w-10" aria-hidden="true">A</span>
+          <span class="flex h-9 w-9 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-on-primary lg:h-10 lg:w-10" aria-hidden="true">A</span>
           <span class="text-lg font-semibold tracking-tight">{{ app_name }}</span>
         </a>
         {# Phones and tablets: the navigation and the footer fold away behind this button
@@ -75,7 +75,7 @@
       <div class="mx-auto max-w-6xl">
         {% set menu_item = "block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-subtle focus-visible:bg-subtle" %}
         {% if demo_banner %}
-        <section class="mb-6 border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-strong" role="status" data-demo-banner>
+        <section class="mb-6 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-strong" role="status" data-demo-banner>
           {{ _("Demo workspace: shared with other visitors and reset every day at %(time)s (%(timezone)s). Don't enter real data.", time=demo_banner.time, timezone=demo_banner.timezone) }}
         </section>
         {% endif %}
