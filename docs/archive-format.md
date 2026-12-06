@@ -1,4 +1,4 @@
-# Workspace archive format (v2.4)
+# Workspace archive format (v2.5)
 
 This is the reference for the files that **Export and import** writes and reads: the workspace
 archive (a ZIP) and the hand-made CSV files you can import on their own. It is normative: the
@@ -119,7 +119,9 @@ recurring, income, tax and work files below and the optional `source` and
 `scheduled_occurrence_id` columns of `transactions.csv`; a 2.2 archive reads with none of those
 files and with every transaction treated as `import` (or `investment` for a restored dividend).
 A 2.3 archive requires every new file (header only when empty). Format 2.4 (additive): adds the
-optional passphrase-encrypted `secrets.json.enc` member. A 2.4 archive without it restores
+optional passphrase-encrypted `secrets.json.enc` member. Format 2.5 (additive): adds the optional
+`default_units_per_click` column to `income_sources.csv`; a 2.4 archive reads every source with
+the unit default. A 2.4 archive without secrets restores
 normally with no notification channels or provider keys; an older reader ignores it as an
 unknown member. Loan schedules and projections are not archived and are recomputed from the
 restored terms. Golden archives of every released version are in `tests/fixtures/`.
@@ -129,7 +131,7 @@ restored terms. Golden archives of every released version are in `tests/fixtures
 ```json
 {
   "format": "workspace-archive",
-  "format_version": "2.4",
+  "format_version": "2.5",
   "app": {"name": "AssetBoard", "version": "0.4.0"},
   "exported_at": "2026-10-18T14:30:00Z",
   "base_currency": "EUR",
@@ -414,6 +416,7 @@ id,scheduled_item_id,scheduled_item,income_source_id,income_source,work_month,pa
 | `fixed_amount` | for fixed | decimal > 0 |
 | `rate` | for variable | decimal > 0, per unit |
 | `unit_label` | yes | at most 40 characters |
+| `default_units_per_click` | no (format 2.5+) | decimal > 0 and ≤ 24; blank uses 8 for `hour` and 1 otherwise |
 | `pay_day` | yes | 1–31 |
 | `pay_lag_months` | yes | 0–24 |
 | `expected_mode` | yes | `working_days` \| `fixed` \| `average` \| `manual` |
@@ -424,8 +427,8 @@ id,scheduled_item_id,scheduled_item,income_source_id,income_source,work_month,pa
 | `archived_at` | no | timestamp; set = archived |
 
 ```csv
-id,name,kind,category_id,category,currency,fixed_amount,rate,unit_label,pay_day,pay_lag_months,expected_mode,expected_units,average_months,active_from,active_to,archived_at
-2f3a4b5c-6d7e-4f80-91b2-a3b4c5d6e7f8,Clients,variable,91f4b2c3-7d6e-4f1a-8b9c-2e3d4f5a6b77,Salary,EUR,,100.00,day,10,1,manual,,3,2026-01-01,,
+id,name,kind,category_id,category,currency,fixed_amount,rate,unit_label,default_units_per_click,pay_day,pay_lag_months,expected_mode,expected_units,average_months,active_from,active_to,archived_at
+2f3a4b5c-6d7e-4f80-91b2-a3b4c5d6e7f8,Clients,variable,91f4b2c3-7d6e-4f1a-8b9c-2e3d4f5a6b77,Salary,EUR,,100.00,day,7.5,10,1,manual,,3,2026-01-01,,
 ```
 
 ## `tax_rules.csv` (restore only, format 2.3+)
@@ -1227,7 +1230,7 @@ deflate, duplicate names, more than 64 members, a member over 100 MiB or a total
 uncompressed, or a member (1 MiB or larger) compressed more than 200:1. Unknown member names are
 listed as warnings and ignored. A file may hold at most 1 000 000 data rows and 64 columns.
 
-## Not in the archive (format 2.4)
+## Not in the archive (format 2.5)
 
 Members, invitations, users and their sessions, the audit log, import batches and saved
 mappings, and who created or closed what. Notification channels are exported only inside the
