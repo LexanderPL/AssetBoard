@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
+from uuid import UUID
 
 from sqlalchemy import select
 
@@ -71,6 +73,75 @@ def test_income_source_and_work_log_forms(owner):
     assert f'data-log-edit="{month:%Y-%m}"' in page.text
     assert f'data-existing-log="{month:%Y-%m}" data-units="7.5" data-state="manual"' in page.text
     assert ">Update</button>" in page.text
+
+
+def _create_source(owner, name: str, unit_label: str, **overrides: str) -> str:
+    category = _income_category(owner)
+    data = _form(category) | {"name": name, "unit_label": unit_label} | overrides
+    response = owner.post("/income", data, token_from="/income")
+    assert response.status_code == 303, response.text
+    with owner.db() as session:
+        return str(session.scalars(select(IncomeSource.id).where(IncomeSource.name == name)).one())
+
+
+def _log_units(owner, source_id: str, year: str, month: str, units: str) -> None:
+    response = owner.post(
+        f"/income/{source_id}/work-logs",
+        {"work_month_month": month, "work_month_year": year, "units": units},
+        token_from="/income",
+    )
+    assert response.status_code == 303
+    assert "error" not in response.headers["location"]
+
+
+def test_work_year_summary_shows_actual_logged_work_by_unit_and_source(owner):
+    day_source = _create_source(owner, "Day work", "day")
+    hour_source = _create_source(owner, "Hour work", "hour", default_units_per_click="7.5")
+    _log_units(owner, day_source, "2026", "1", "10")
+    _log_units(owner, day_source, "2026", "2", "5.5")
+    _log_units(owner, hour_source, "2026", "3", "8")
+    _log_units(owner, hour_source, "2025", "12", "4")
+
+    page = owner.client.get("/income?year=2026").text
+    assert "data-work-year-summary" in page
+    assert "Work logged in 2026" in page
+    assert "15.5 days" in page and "8 hours" in page
+    assert f'data-work-year-source="{day_source}"' in page
+    assert f'data-work-year-source="{hour_source}"' in page
+    assert "2026: 15.5 days over 2 months" in page
+    assert "2026: 8 hours over 1 month" in page
+    assert '<option value="2025"' in page
+
+    older = owner.client.get("/income?year=2025").text
+    assert "4 hours" in older and "8 hours" not in older
+    assert "2025: 4 hours over 1 month" in older
+
+    empty = owner.client.get("/income?year=2024").text
+    assert "No work logged in 2024." in empty
+    assert "2024: " not in empty
+
+    invalid = owner.client.get("/income?year=not-a-year")
+    assert invalid.status_code == 200 and "Work logged in" in invalid.text
+
+
+def test_default_units_per_click_is_optional_and_validated(owner):
+    day_source = _create_source(owner, "Day work", "day")
+    hour_source = _create_source(owner, "Hour work", "hour", default_units_per_click="7.5")
+    with owner.db() as session:
+        day_row = session.get(IncomeSource, UUID(day_source))
+        hour_row = session.get(IncomeSource, UUID(hour_source))
+        assert day_row is not None and day_row.default_units_per_click is None
+        assert hour_row is not None and hour_row.default_units_per_click == Decimal("7.5")
+
+    page = owner.client.get(f"/income/{hour_source}/edit").text
+    assert 'name="default_units_per_click" value="7.5"' in page
+    invalid = owner.post(
+        f"/income/{hour_source}",
+        _form(_income_category(owner)) | {"default_units_per_click": "25"},
+        token_from="/income",
+    )
+    assert invalid.status_code == 303
+    assert "error=invalid_day_units" in invalid.headers["location"]
 
 
 def test_income_forms_require_csrf(owner):

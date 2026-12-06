@@ -8908,6 +8908,10 @@ msgstr "Zaktualizuj transakcję do %(amount)s"
 msgid "Month total: %(units)s (%(unit)s)"
 msgstr "Suma miesiąca: %(units)s (%(unit)s)"
 
+#, python-format
+msgid "Clicking an unmarked day logs %(units)s by default."
+msgstr "Kliknięcie nieoznaczonego dnia domyślnie zapisuje %(units)s."
+
 msgid ""
 "The month's work log is the sum of these days; change it here, not in the"
 " month form."
@@ -8971,12 +8975,11 @@ msgstr "Wyczyść miesiąc"
 msgid "Day values"
 msgstr "Wartości dni"
 
-msgid ""
-"A marked day counts 1 by default; enter a half day (0.5) or hours "
-"instead, up to 24."
+#, python-format
+msgid "A clicked day logs %(units)s by default; edit any value up to 24."
 msgstr ""
-"Zaznaczony dzień liczy się domyślnie jako 1; zamiast tego możesz wpisać "
-"pół dnia (0,5) lub godziny, maksymalnie 24."
+"Kliknięty dzień domyślnie zapisuje %(units)s; możesz edytować wartość do "
+"24."
 
 #, python-format
 msgid "Example for %(amount)s net"
@@ -9037,6 +9040,13 @@ msgid_plural "%(units)s hours"
 msgstr[0] "%(units)s godzina"
 msgstr[1] "%(units)s godziny"
 msgstr[2] "%(units)s godzin"
+
+#, python-format
+msgid "%(num)d month"
+msgid_plural "%(num)d months"
+msgstr[0] "%(num)d miesiąc"
+msgstr[1] "%(num)d miesiące"
+msgstr[2] "%(num)d miesięcy"
 
 msgid "estimate: working days"
 msgstr "szacunek: dni robocze"
@@ -9099,6 +9109,16 @@ msgstr "coś innego"
 
 msgid "Unit name"
 msgstr "Nazwa jednostki"
+
+msgid "Units per calendar click"
+msgstr "Jednostki na kliknięcie w kalendarzu"
+
+msgid ""
+"A clicked day logs this many units. Leave blank for the unit default: 1, "
+"or 8 when the unit is an hour."
+msgstr ""
+"Kliknięty dzień zapisuje tyle jednostek. Pozostaw puste, aby użyć "
+"domyślnej wartości: 1 albo 8, gdy jednostką jest godzina."
 
 msgid "Until you log the real number, estimate it from"
 msgstr "Dopóki nie wpiszesz rzeczywistej liczby, szacuj ją na podstawie"
@@ -9196,8 +9216,54 @@ msgid "Where your money comes from and what you will receive next."
 msgstr "Skąd pochodzą twoje pieniądze i co otrzymasz w najbliższym czasie."
 
 #, python-format
+msgid "Work logged in %(year)s"
+msgstr "Zalogowana praca w %(year)s"
+
+msgid "Only logged work counts; estimates and pay dates are not included."
+msgstr ""
+"Liczy się tylko zalogowana praca; szacunki i daty wypłat nie są "
+"uwzględniane."
+
+msgid "Work year"
+msgstr "Rok pracy"
+
+msgid "Previous year"
+msgstr "Poprzedni rok"
+
+msgid "Show"
+msgstr "Pokaż"
+
+msgid "Next year"
+msgstr "Następny rok"
+
+msgid "By income source"
+msgstr "Według źródła przychodu"
+
+msgid "Income source"
+msgstr "Źródło przychodu"
+
+msgid "Months logged"
+msgstr "Zalogowane miesiące"
+
+msgid "Work logged"
+msgstr "Zalogowana praca"
+
+#, python-format
+msgid "No work logged in %(year)s."
+msgstr "Brak zalogowanej pracy w %(year)s."
+
+msgid "Mark days in a work calendar or log a work month to see totals here."
+msgstr ""
+"Oznacz dni w kalendarzu pracy albo zaloguj miesiąc pracy, aby zobaczyć "
+"tutaj sumy."
+
+#, python-format
 msgid "Fixed · %(amount)s on the %(day)s · Income category: %(category)s"
 msgstr "Stały · %(amount)s %(day)s dnia · Kategoria przychodu: %(category)s"
+
+#, python-format
+msgid "%(year)s: %(units)s over %(months)s"
+msgstr "%(year)s: %(units)s w ciągu %(months)s"
 
 msgid "Taxes on this income:"
 msgstr "Podatki od tego przychodu:"
@@ -9761,9 +9827,6 @@ msgstr "Zakres"
 
 msgid "Class filter"
 msgstr "Filtr klasy"
-
-msgid "Show"
-msgstr "Pokaż"
 
 msgid "Open transactions"
 msgstr "Otwórz transakcje"
@@ -10656,13 +10719,6 @@ msgstr "Pierwotny kapitał"
 
 msgid "Term"
 msgstr "Okres"
-
-#, python-format
-msgid "%(num)d month"
-msgid_plural "%(num)d months"
-msgstr[0] "%(num)d miesiąc"
-msgstr[1] "%(num)d miesiące"
-msgstr[2] "%(num)d miesięcy"
 
 msgid "First payment"
 msgstr "Pierwsza płatność"
@@ -12177,12 +12233,6 @@ msgstr "Następny miesiąc: %(month)s"
 
 msgid "Choose a month"
 msgstr "Wybierz miesiąc"
-
-msgid "Previous year"
-msgstr "Poprzedni rok"
-
-msgid "Next year"
-msgstr "Następny rok"
 
 msgid "(favourable)"
 msgstr "(korzystnie)"

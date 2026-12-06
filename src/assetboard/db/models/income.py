@@ -64,6 +64,8 @@ class IncomeSource(IdMixin, TimestampMixin, WorkspaceScopedMixin, Base):
     pay_lag_months: Mapped[int] = mapped_column(Integer(), nullable=False, default=0)
     expected_mode: Mapped[str] = mapped_column(String(24), nullable=False, default="manual")
     expected_units: Mapped[Decimal | None] = mapped_column(DecimalType(), nullable=True)
+    # F3.9: the units a work-calendar click logs; NULL derives 8 for "hour" and 1 otherwise.
+    default_units_per_click: Mapped[Decimal | None] = mapped_column(DecimalType(), nullable=True)
     average_months: Mapped[int] = mapped_column(Integer(), nullable=False, default=3)
     active_from: Mapped[date] = mapped_column(Date(), nullable=False)
     active_to: Mapped[date | None] = mapped_column(Date(), nullable=True)
