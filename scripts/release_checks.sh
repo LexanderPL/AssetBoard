@@ -258,7 +258,6 @@ seed_demo_data() {
 }
 
 snapshot_script=$(cat <<'PY'
-import hashlib
 import json
 import sqlite3
 import sys
@@ -275,21 +274,28 @@ try:
         )
     ]
     counts = {}
-    digests = {}
+    columns_by_table = {}
+    rows_by_table = {}
     for table in tables:
         cursor = db.execute(f'SELECT * FROM "{table}"')
         columns = [column[0] for column in cursor.description]
-        rows = sorted(
-            json.dumps(dict(zip(columns, map(str, row))), sort_keys=True)
+        rows = [
+            {column: str(value) for column, value in zip(columns, row, strict=True)}
             for row in cursor
-        )
+        ]
         counts[table] = len(rows)
-        digests[table] = hashlib.sha256("\n".join(rows).encode("utf-8")).hexdigest()
+        columns_by_table[table] = columns
+        rows_by_table[table] = rows
 finally:
     db.close()
 print(
     json.dumps(
-        {"revision": revision[0] if revision else None, "tables": counts, "digests": digests},
+        {
+            "revision": revision[0] if revision else None,
+            "tables": counts,
+            "columns": columns_by_table,
+            "rows": rows_by_table,
+        },
         sort_keys=True,
     )
 )
@@ -311,12 +317,21 @@ snapshot_volume() {
 compare_snapshots() {
   local before=$1 after=$2 label=$3
   python3 - "$before" "$after" "$label" <<'PY'
+import hashlib
 import json
 import sys
 
 before = json.load(open(sys.argv[1], encoding="utf-8"))
 after = json.load(open(sys.argv[2], encoding="utf-8"))
 label = sys.argv[3]
+
+
+def content_digest(rows, columns):
+    lines = sorted(
+        json.dumps([row[column] for column in columns], sort_keys=True) for row in rows
+    )
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
 KEY_TABLES = (
     "users",
     "workspaces",
@@ -404,10 +419,24 @@ for table in KEY_TABLES:
     if actual != expected:
         raise SystemExit(f"{label}: {table} rows changed: {expected} -> {actual}")
 for table in CONTENT_TABLES:
-    if table not in before["digests"]:
+    if table not in before["rows"]:
         continue
-    if after["digests"].get(table) != before["digests"][table]:
+    before_columns = before["columns"][table]
+    after_rows = after["rows"].get(table)
+    after_columns = after["columns"].get(table, [])
+    if after_rows is None:
+        raise SystemExit(f"{label}: {table} disappeared")
+    missing = sorted(set(before_columns) - set(after_columns))
+    if missing:
+        raise SystemExit(f"{label}: {table} lost columns: {', '.join(missing)}")
+    added = sorted(set(after_columns) - set(before_columns))
+    common = [column for column in before_columns if column in after_columns]
+    if content_digest(before["rows"][table], common) != content_digest(
+        after_rows, common
+    ):
         raise SystemExit(f"{label}: {table} contents changed")
+    if added:
+        print(f"{label}: {table} added columns ignored: {', '.join(added)}")
 if not after.get("revision"):
     raise SystemExit(f"{label}: no Alembic revision in the database")
 print(f"{label}: business rows, contents and schema revision are intact.")
