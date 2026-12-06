@@ -2533,6 +2533,9 @@ def _restore_m3_configuration(
                 parse_planned_amount(row.rate, row.currency, decimal="dot") if row.rate else None
             ),
             unit_label=row.unit_label,
+            default_units_per_click=(
+                Decimal(row.default_units_per_click) if row.default_units_per_click else None
+            ),
             pay_day=row.pay_day,
             pay_lag_months=row.pay_lag_months,
             expected_mode=row.expected_mode,

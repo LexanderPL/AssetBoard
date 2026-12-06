@@ -62,7 +62,8 @@ from assetboard.domain.archive import (
 )
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
-GOLDEN = FIXTURES / "workspace-archive-v2.4.zip"
+GOLDEN = FIXTURES / "workspace-archive-v2.5.zip"
+GOLDEN_V2_4 = FIXTURES / "workspace-archive-v2.4.zip"
 GOLDEN_V2_3 = FIXTURES / "workspace-archive-v2.3.zip"
 GOLDEN_V2_2 = FIXTURES / "workspace-archive-v2.2.zip"
 GOLDEN_V2_1 = FIXTURES / "workspace-archive-v2.1.zip"
@@ -208,6 +209,7 @@ def _rows() -> ArchiveRows:
                 "",
                 "100.00",
                 "day",
+                "7.5",
                 10,
                 1,
                 "manual",
@@ -768,6 +770,22 @@ def test_archive_matches_golden_and_is_deterministic() -> None:
     assert _archive() == _archive()
 
 
+def test_the_golden_archive_keeps_the_click_default() -> None:
+    parsed, errors = parse_archive(GOLDEN.read_bytes())
+    assert errors == ()
+    assert parsed is not None
+    assert parsed.rows.income_sources[0].default_units_per_click == "7.5"
+
+
+def test_released_v2_4_archive_still_reads_without_a_click_default() -> None:
+    parsed, errors = parse_archive(GOLDEN_V2_4.read_bytes())
+    assert errors == ()
+    assert parsed is not None
+    assert parsed.manifest["format_version"] == "2.4"
+    assert parsed.secrets is None
+    assert parsed.rows.income_sources[0].default_units_per_click == ""
+
+
 def test_released_v2_3_archive_still_reads() -> None:
     parsed, errors = parse_archive(GOLDEN_V2_3.read_bytes())
     assert errors == ()
@@ -1170,12 +1188,12 @@ def test_reader_accepts_reordered_columns_bom_defaults_and_future_minor() -> Non
     files["categories.csv"] = (
         "\ufeffname,id,kind,future\nFood,2b0e8c1e-5f7a-4c6e-9a51-3f1d2c7b9e01,expense,x\n"
     ).encode()
-    parsed, errors = parse_archive(_rewrite(files, format_version="2.5", future=True))
+    parsed, errors = parse_archive(_rewrite(files, format_version="2.6", future=True))
     assert not errors and parsed is not None
     assert parsed.rows.categories[0].treatment == "regular"
     assert parsed.rows.categories[0].sort_order == 0
     assert sorted(w.message for w in parsed.warnings) == [
-        "newer minor version: 2.5",
+        "newer minor version: 2.6",
         "unknown column: future",
         "unknown key: future",
     ]

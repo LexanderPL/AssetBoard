@@ -42,6 +42,7 @@ from assetboard.domain.income import (
     ExpectedUnitsMode,
     IncomeEstimate,
     IncomeKind,
+    default_work_day_units,
     estimate_income,
     expected_units,
     pay_date,
@@ -162,6 +163,7 @@ class IncomeSourceView:
     fixed_minor: int | None
     rate_minor: int | None
     unit_label: str
+    default_units_per_click: Decimal | None
     pay_day: int
     pay_lag_months: int
     expected_mode: ExpectedUnitsMode
@@ -181,6 +183,102 @@ class IncomeSourceView:
 
 
 @dataclass(frozen=True, slots=True)
+class WorkYearUnitTotal:
+    """All logged units of one unit label in a calendar year."""
+
+    unit_label: str
+    units: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class WorkYearSourceTotal:
+    """One variable income source's logged units in a calendar year."""
+
+    source_id: UUID
+    source_name: str
+    unit_label: str
+    units: Decimal
+    months: int
+    archived: bool
+
+
+@dataclass(frozen=True, slots=True)
+class WorkYearSummary:
+    """The Income page's work-log roll-up for one calendar year.
+
+    Only ``WorkLog`` rows count; estimates and pay dates are not part of the total. The source's
+    work log already contains the sum of its day entries, so ``WorkDay`` rows are not added again.
+    """
+
+    year: int
+    unit_totals: tuple[WorkYearUnitTotal, ...]
+    sources: tuple[WorkYearSourceTotal, ...]
+    available_years: tuple[int, ...]
+
+
+def _work_unit_label(label: str) -> str:
+    """Group the two standard units case-insensitively; keep custom labels as entered."""
+    cleaned = label.strip()
+    normalized = cleaned.casefold()
+    if normalized in {"day", "days"}:
+        return "day"
+    if normalized in {"hour", "hours"}:
+        return "hour"
+    return cleaned
+
+
+def work_year_summary(sources: list[IncomeSourceView], year: int) -> WorkYearSummary:
+    """Roll up actual work logs by source and unit for ``year``.
+
+    The work year is the month the work belongs to, not the month it is paid in. Archived
+    sources keep their historical totals. A unit total only combines identical unit labels
+    (after normalising day/days and hour/hours); days and hours are never added together.
+    """
+    if not MIN_YEAR <= year <= MAX_YEAR:
+        raise IncomeError("invalid_date")
+    source_totals: list[WorkYearSourceTotal] = []
+    unit_totals: dict[str, Decimal] = {}
+    available_years: set[int] = set()
+    for source in sources:
+        if source.kind != IncomeKind.VARIABLE:
+            continue
+        for log in source.work_logs:
+            available_years.add(log.work_month.year)
+        logs = [log for log in source.work_logs if log.work_month.year == year]
+        if not logs:
+            continue
+        total = sum((log.units for log in logs), Decimal(0))
+        unit_label = _work_unit_label(source.unit_label)
+        source_totals.append(
+            WorkYearSourceTotal(
+                source_id=source.id,
+                source_name=source.name,
+                unit_label=unit_label,
+                units=total,
+                months=len(logs),
+                archived=source.archived,
+            )
+        )
+        unit_totals[unit_label] = unit_totals.get(unit_label, Decimal(0)) + total
+    ordered_units = tuple(
+        WorkYearUnitTotal(unit_label=label, units=units)
+        for label, units in sorted(
+            unit_totals.items(),
+            key=lambda item: (
+                0 if item[0] == "day" else 1 if item[0] == "hour" else 2,
+                item[0].casefold(),
+            ),
+        )
+    )
+    return WorkYearSummary(
+        year=year,
+        unit_totals=ordered_units,
+        sources=tuple(source_totals),
+        available_years=tuple(sorted(available_years, reverse=True)),
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class _IncomeSourceValues:
     name: str
     kind: str
@@ -188,6 +286,7 @@ class _IncomeSourceValues:
     fixed_minor: int | None
     rate_minor: int | None
     unit_label: str
+    default_units_per_click: Decimal | None
     pay_day: int
     pay_lag_months: int
     expected_mode: str
@@ -204,6 +303,7 @@ class _IncomeSourceValues:
             "fixed_minor": self.fixed_minor,
             "rate_minor": self.rate_minor,
             "unit_label": self.unit_label,
+            "default_units_per_click": self.default_units_per_click,
             "pay_day": self.pay_day,
             "pay_lag_months": self.pay_lag_months,
             "expected_mode": self.expected_mode,
@@ -696,6 +796,7 @@ def list_sources(factory: sessionmaker[Session], ctx: Context) -> list[IncomeSou
                     fixed_minor=source.fixed_minor,
                     rate_minor=source.rate_minor,
                     unit_label=source.unit_label,
+                    default_units_per_click=source.default_units_per_click,
                     pay_day=source.pay_day,
                     pay_lag_months=source.pay_lag_months,
                     expected_mode=ExpectedUnitsMode(source.expected_mode),
@@ -751,6 +852,7 @@ def _source_fields(
     fixed_minor: int | None,
     rate_minor: int | None,
     unit_label: str,
+    default_units_per_click: Decimal | None,
     pay_day_value: int,
     pay_lag_months: int,
     expected_mode: str,
@@ -779,6 +881,7 @@ def _source_fields(
         if fixed_minor is None or not 0 < fixed_minor <= MAX_AMOUNT_MINOR:
             raise IncomeError("invalid_amount")
         rate_minor = None
+        default_units_per_click = None
     else:
         if rate_minor is None or not 0 < rate_minor <= MAX_AMOUNT_MINOR:
             raise IncomeError("invalid_amount")
@@ -793,6 +896,8 @@ def _source_fields(
             raise IncomeError("invalid_units")
     if not unit_label.strip() or len(unit_label.strip()) > 40:
         raise IncomeError("invalid_source")
+    if default_units_per_click is not None:
+        default_units_per_click = _valid_day_units(default_units_per_click)
     if not MIN_YEAR <= active_from.year <= MAX_YEAR or (
         active_to is not None and not MIN_YEAR <= active_to.year <= MAX_YEAR
     ):
@@ -804,6 +909,7 @@ def _source_fields(
         fixed_minor=fixed_minor,
         rate_minor=rate_minor,
         unit_label=unit_label.strip(),
+        default_units_per_click=default_units_per_click,
         pay_day=pay_day_value,
         pay_lag_months=pay_lag_months,
         expected_mode=expected_mode_value.value,
@@ -831,6 +937,7 @@ def create_source(
     average_months: int,
     active_from: date,
     active_to: date | None,
+    default_units_per_click: Decimal | None = None,
     tax_rule_ids: tuple[UUID, ...] = (),
 ) -> UUID:
     """Create an income source; ``tax_rule_ids`` are ticked in the same transaction ("Add
@@ -843,6 +950,7 @@ def create_source(
         fixed_minor=fixed_minor,
         rate_minor=rate_minor,
         unit_label=unit_label,
+        default_units_per_click=default_units_per_click,
         pay_day_value=pay_day_value,
         pay_lag_months=pay_lag_months,
         expected_mode=expected_mode,
@@ -920,6 +1028,7 @@ def update_source(
     average_months: int,
     active_from: date,
     active_to: date | None,
+    default_units_per_click: Decimal | None = None,
 ) -> None:
     require_role(ctx, Role.EDITOR)
     fields = _source_fields(
@@ -929,6 +1038,7 @@ def update_source(
         fixed_minor=fixed_minor,
         rate_minor=rate_minor,
         unit_label=unit_label,
+        default_units_per_click=default_units_per_click,
         pay_day_value=pay_day_value,
         pay_lag_months=pay_lag_months,
         expected_mode=expected_mode,
@@ -1592,6 +1702,7 @@ class WorkCalendar:
     source_id: UUID
     source_name: str
     unit_label: str
+    click_units: Decimal
     month: date
     days: tuple[CalendarDay, ...]
     total: Decimal
@@ -1654,6 +1765,7 @@ def work_calendar(
             source_id=source.id,
             source_name=source.name,
             unit_label=source.unit_label,
+            click_units=default_work_day_units(source.unit_label, source.default_units_per_click),
             month=month,
             days=tuple(
                 CalendarDay(
@@ -1687,7 +1799,7 @@ def _change_work_days(
     ctx: Context,
     source_id: UUID,
     month: date,
-    change: Callable[[WorkDayRepository, dict[date, WorkDay], set[date]], None],
+    change: Callable[[WorkDayRepository, dict[date, WorkDay], set[date], Decimal], None],
     action: str,
     override: bool,
 ) -> bool:
@@ -1714,7 +1826,7 @@ def _change_work_days_in_session(
     ctx: Context,
     source_id: UUID,
     month: date,
-    change: Callable[[WorkDayRepository, dict[date, WorkDay], set[date]], None],
+    change: Callable[[WorkDayRepository, dict[date, WorkDay], set[date], Decimal], None],
     action: str,
     override: bool,
 ) -> bool:
@@ -1733,7 +1845,13 @@ def _change_work_days_in_session(
     repository = WorkDayRepository(session, ctx)
     entries = {row.work_date: row for row in repository.for_month(source_id, days[0], days[-1])}
     workspace = CurrentWorkspaceRepository(session, ctx).get()
-    change(repository, entries, _calendar_holidays(workspace.country_code, month.year))
+    click_units = default_work_day_units(source.unit_label, source.default_units_per_click)
+    change(
+        repository,
+        entries,
+        _calendar_holidays(workspace.country_code, month.year),
+        click_units,
+    )
     session.flush()
     remaining = repository.for_month(source_id, days[0], days[-1])
     logs = WorkLogRepository(session, ctx)
@@ -1775,12 +1893,17 @@ def toggle_work_day(
     *,
     override: bool = False,
 ) -> bool:
-    """Mark ``day`` worked (1 unit) or, when it already has an entry, remove it."""
+    """Mark ``day`` worked with the source's click units, or remove an existing entry."""
 
-    def change(repository: WorkDayRepository, entries: dict[date, WorkDay], _: set[date]) -> None:
+    def change(
+        repository: WorkDayRepository,
+        entries: dict[date, WorkDay],
+        _holidays: set[date],
+        click_units: Decimal,
+    ) -> None:
         existing = entries.get(day)
         if existing is None:
-            repository.create(income_source_id=source_id, work_date=day, units=Decimal(1))
+            repository.create(income_source_id=source_id, work_date=day, units=click_units)
         else:
             repository.delete(existing)
 
@@ -1801,7 +1924,12 @@ def set_work_day(
     """Set the units of ``day`` (0 < units <= 24), creating its entry when needed."""
     value = _valid_day_units(units)
 
-    def change(repository: WorkDayRepository, entries: dict[date, WorkDay], _: set[date]) -> None:
+    def change(
+        repository: WorkDayRepository,
+        entries: dict[date, WorkDay],
+        _holidays: set[date],
+        _click_units: Decimal,
+    ) -> None:
         existing = entries.get(day)
         if existing is None:
             repository.create(income_source_id=source_id, work_date=day, units=value)
@@ -1821,14 +1949,17 @@ def fill_working_days(
     *,
     override: bool = False,
 ) -> bool:
-    """Add 1 unit for every working day of ``month`` without an entry; never overwrite."""
+    """Add the source's click units for every working day without an entry; never overwrite."""
 
     def change(
-        repository: WorkDayRepository, entries: dict[date, WorkDay], holidays: set[date]
+        repository: WorkDayRepository,
+        entries: dict[date, WorkDay],
+        holidays: set[date],
+        click_units: Decimal,
     ) -> None:
         for day in _month_days(month):
             if day.weekday() < 5 and day not in holidays and day not in entries:
-                repository.create(income_source_id=source_id, work_date=day, units=Decimal(1))
+                repository.create(income_source_id=source_id, work_date=day, units=click_units)
 
     return _change_work_days(factory, ctx, source_id, month, change, "work_days.filled", override)
 
@@ -1843,7 +1974,12 @@ def clear_work_month(
 ) -> bool:
     """Remove every day entry of ``month``; the derived work log goes with them."""
 
-    def change(repository: WorkDayRepository, entries: dict[date, WorkDay], _: set[date]) -> None:
+    def change(
+        repository: WorkDayRepository,
+        entries: dict[date, WorkDay],
+        _holidays: set[date],
+        _click_units: Decimal,
+    ) -> None:
         for row in entries.values():
             repository.delete(row)
 

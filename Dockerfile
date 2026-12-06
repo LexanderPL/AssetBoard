@@ -52,6 +52,13 @@ ENV PATH="/opt/venv/bin:${PATH}" \
 
 WORKDIR /app
 
+# The pinned Python image can lag Debian security updates; the smoke gate rejects known HIGH
+# and CRITICAL image CVEs. Pull the current bookworm security fixes at build time and keep the
+# apt lists out of the runtime layer.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN mkdir -p /data /licenses/AssetBoard/vendor \
     && chown 10001:10001 /data
 

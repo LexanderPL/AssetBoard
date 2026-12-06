@@ -3,6 +3,7 @@ PR B)."""
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select, update
@@ -168,6 +169,27 @@ def test_wizard_per_unit_fields_and_payday_sentence(owner):
         },
     )
     assert sentence.text == "Work done in October is paid on November 10."
+
+
+def test_a_fixed_only_workspace_has_no_work_year_panel(owner):
+    assert _save(owner, _fixed(owner), 3).status_code == 303
+    page = owner.client.get("/income")
+    assert "data-work-year-summary" not in page.text
+    assert "Work logged in" not in page.text
+
+
+def test_wizard_shows_and_saves_the_calendar_click_default(owner):
+    values = _variable(owner, unit_choice="hour", default_units_per_click="7.5")
+    step2 = _save(owner, values, 1)
+    assert 'name="default_units_per_click"' in step2.text
+    assert 'name="default_units_per_click" value="7.5"' in step2.text
+    assert 'placeholder="8"' in step2.text
+    assert _save(owner, values, 2).status_code == 200
+    saved = _save(owner, values, 3)
+    assert saved.status_code == 303
+    with owner.db() as session:
+        source = session.scalars(select(IncomeSource)).one()
+        assert source.default_units_per_click == Decimal("7.5")
 
 
 def test_wizard_tax_step_saves_the_ticked_taxes(owner):

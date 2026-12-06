@@ -15,11 +15,12 @@ from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from assetboard.clock import Clock
 from assetboard.db.models.identity import AuditEvent, Workspace
 from assetboard.db.models.import_batch import ImportBatch
+from assetboard.db.models.income import IncomeSource
 from assetboard.db.models.ledger import Category
 from assetboard.db.repositories import (
     AssetClassRepository,
@@ -2024,6 +2025,7 @@ def test_restore_rollback_is_refused_after_a_change(db: WorkspaceDb, data_dir: P
         ("workspace-archive-v2.2.zip", True, 14),
         ("workspace-archive-v2.3.zip", True, 14),
         ("workspace-archive-v2.4.zip", True, 14),
+        ("workspace-archive-v2.5.zip", True, 14),
     ],
 )
 def test_restore_reads_released_golden_archives(
@@ -2043,6 +2045,9 @@ def test_restore_reads_released_golden_archives(
         assert workspace.upcoming_days == upcoming
         assert CategoryRepository(session, ctx).list()
         assert TransactionRepository(session, ctx).list()
+        if fixture == "workspace-archive-v2.5.zip":
+            source = session.scalars(select(IncomeSource)).one()
+            assert source.default_units_per_click == Decimal("7.5")
 
 
 def test_restore_reads_the_v1_2_golden_archive(db: WorkspaceDb, data_dir: Path) -> None:
@@ -2313,7 +2318,7 @@ def test_newer_major_archive_is_refused_and_newer_minor_warns(
     assert major["errors"][0]["code"] == "newer_major_version"
     assert major["counts"]["invalid"] == 1
 
-    minor_batch = _upload(db, data_dir, _with_version(_archive(_rows()), "2.5"), ctx=ctx)
+    minor_batch = _upload(db, data_dir, _with_version(_archive(_rows()), "2.6"), ctx=ctx)
     minor = _plan(db, data_dir, minor_batch, ctx=ctx)
     assert minor["counts"]["invalid"] == 0
     assert any(warning["code"] == "newer_minor_version" for warning in minor["warnings"])
@@ -3198,7 +3203,7 @@ def test_m3_rows_export_restore_and_round_trip(db: WorkspaceDb, tmp_path: Path) 
     parsed, errors = parse_archive(first)
     assert errors == (), errors
     assert parsed is not None
-    assert parsed.manifest["format_version"] == "2.4"
+    assert parsed.manifest["format_version"] == "2.5"
     rows = parsed.rows
     assert [row.name for row in rows.tax_rules] == ["VAT"]
     assert rows.tax_rule_versions[0].rate_bp == 2300
@@ -3561,6 +3566,7 @@ def test_archive_merge_duplicate_named_sources_do_not_fail(db: WorkspaceDb, data
                 "",
                 "100.00",
                 "day",
+                "",
                 10,
                 1,
                 "manual",
@@ -3580,6 +3586,7 @@ def test_archive_merge_duplicate_named_sources_do_not_fail(db: WorkspaceDb, data
                 "",
                 "100.00",
                 "day",
+                "",
                 10,
                 1,
                 "manual",

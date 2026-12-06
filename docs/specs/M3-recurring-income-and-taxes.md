@@ -637,3 +637,44 @@ work_logs.csv import in merge mode, exclusions with reasons, emptiness checks, a
   `ARCHIVE_EXCLUDED_MODELS`.
 - Golden archive `tests/fixtures/workspace-archive-v2.3.zip` covers one of every new row;
   `workspace-archive-v2.2.zip` still reads.
+
+---
+
+## F3.9 Work-log yearly totals and calendar click units
+
+**Story:** I log days or hours through the year and want to see how much work I actually logged
+in a chosen year. For hourly work, a calendar click should log a sensible number of hours instead
+of one.
+
+**Acceptance**
+- The Income page has a **Work logged in {year}** panel with the current year by default, a year
+  picker (years with logs plus the current and selected year) and previous/next links.
+- Totals are grouped by unit label: days, hours and custom units are never added together. Each
+  variable source card shows its own year total. A **By income source** table shows source,
+  months logged and units, including archived sources.
+- Only actual `WorkLog` rows count; estimates, pending occurrences and pay dates do not. The year
+  is the work month. Decimal sums happen in Python, and `WorkDay` rows are not added on top of the
+  derived `WorkLog`.
+- Add `income_sources.default_units_per_click` (nullable Decimal, above 0 and at most 24). A blank
+  value means 8 for `hour`/`hours` and 1 otherwise. The add/edit form shows **Units per calendar
+  click** with the effective placeholder; an explicit value overrides it.
+- A Work calendar click and **Fill working days** use the effective default. Existing day values
+  are never rewritten. The calendar shows the effective default and edits stay capped at 24.
+- Migration `0073_income_click_units`; archive 2.5 adds the optional
+  `default_units_per_click` column to `income_sources.csv`, and 2.4/older archives read as blank.
+- Tests cover the yearly grouping, archived/manual/derived logs, estimates excluded, invalid
+  years, the hourly/day defaults, explicit overrides, fill, forms/wizard, archive round-trip,
+  migration and browser layouts. `pl` is complete with no fuzzy entries.
+
+**As built**
+- `services.income.work_year_summary` returns unit totals, source totals and the available years.
+  It normalises day/days and hour/hours case-insensitively; custom labels stay separate.
+- The Income route selects `?year=` (invalid values fall back to the current year) and passes the
+  summary plus per-source totals into `income/sources.html`.
+- `domain.income.default_work_day_units` derives 8 for hourly sources and 1 otherwise. The
+  service validates the optional value and `_change_work_days_in_session` passes it to toggles and
+  fills.
+- The year panel and source-card line use only existing compiled Tailwind classes. The form field
+  is in the shared variable-income fields, so the wizard and editor both show it.
+- Archive export/import and the 2.5 golden fixture cover the new column; `test_archive.py` keeps
+  the 2.4 fixture as a read test. No other module uses the setting.
