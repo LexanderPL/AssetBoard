@@ -103,7 +103,7 @@ jobs:
           # First run: every page redirects to setup, which asks for the setup token.
           result=$(curl --silent --show-error --output /dev/null --write-out '%{http_code} %{redirect_url}' http://127.0.0.1:18000/)
           test "$result" = "303 http://127.0.0.1:18000/setup"
-          curl --fail --silent --show-error http://127.0.0.1:18000/setup | grep -Fq 'name="setup_token"'
+          curl --fail --silent --show-error http://127.0.0.1:18000/setup | grep -F 'name="setup_token"' >/dev/null
           curl --fail --silent --show-error http://127.0.0.1:18000/readyz >/dev/null
           ASSETBOARD_IMAGE=assetboard:ci docker compose -p assetboard-ci -f compose.example.yaml logs --no-color \
             | grep -c 'Generated first-run setup token' | grep -qx 1
