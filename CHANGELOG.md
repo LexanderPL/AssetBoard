@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.11](https://github.com/LexanderPL/AssetBoard/compare/v0.8.10...v0.8.11) (2026-12-06)
+
+
+### Bug Fixes
+
+* **release:** ignore additive columns in the upgrade check ([#478](https://github.com/LexanderPL/AssetBoard/issues/478)) ([82fbe4d](https://github.com/LexanderPL/AssetBoard/commit/82fbe4d52f967739de04ff0b586bc74de813ad09))
+
+## [0.8.10](https://github.com/LexanderPL/AssetBoard/compare/v0.8.9...v0.8.10) (2026-12-06)
+
+
+### Features
+
+* **income:** add work-year totals and calendar click units (F3.9) ([#475](https://github.com/LexanderPL/AssetBoard/issues/475)) ([066b886](https://github.com/LexanderPL/AssetBoard/commit/066b88602732bc8934e226b87e37604d7bc0c07a))
+
 ## [0.8.9](https://github.com/LexanderPL/AssetBoard/compare/v0.8.8...v0.8.9) (2026-11-22)
 
 
