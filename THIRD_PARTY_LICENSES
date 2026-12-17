@@ -123,11 +123,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 Package: apprise
-Version: 2.2.0
+Version: 2.4.0
 License: BSD-2-Clause
 Project: https://appriseit.com
 
---- apprise-2.2.0.dist-info/licenses/LICENSE ---
+--- apprise-2.4.0.dist-info/licenses/LICENSE ---
 BSD 2-Clause License
 
 Copyright (c) 2026, Chris Caron <lead2gold@gmail.com>
@@ -241,11 +241,11 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 Package: Authlib
-Version: 1.9.9
+Version: 1.9.11
 License: BSD-3-Clause
 Project: https://docs.authlib.org/
 
---- authlib-1.9.9.dist-info/licenses/LICENSE ---
+--- authlib-1.9.11.dist-info/licenses/LICENSE ---
 BSD 3-Clause License
 
 Copyright (c) 2017, Hsiaoming Yang
@@ -723,11 +723,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
 Package: fastapi
-Version: 0.163.2
+Version: 0.166.0
 License: MIT
 Project: https://github.com/fastapi/fastapi
 
---- fastapi-0.163.2.dist-info/licenses/LICENSE ---
+--- fastapi-0.166.0.dist-info/licenses/LICENSE ---
 The MIT License (MIT)
 
 Copyright (c) 2018 Sebastián Ramírez
@@ -1469,11 +1469,11 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 Package: pydantic-settings
-Version: 2.16.3
+Version: 2.16.4
 License: MIT
 Project: https://github.com/pydantic/pydantic-settings
 
---- pydantic_settings-2.16.3.dist-info/licenses/LICENSE ---
+--- pydantic_settings-2.16.4.dist-info/licenses/LICENSE ---
 The MIT License (MIT)
 
 Copyright (c) 2022 Samuel Colvin and other contributors
@@ -1531,11 +1531,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
 Package: PyOTP
-Version: 2.12.0
+Version: 2.12.4
 License: MIT
 Project: https://github.com/pyauth/pyotp
 
---- pyotp-2.12.0.dist-info/licenses/LICENSE ---
+--- pyotp-2.12.4.dist-info/licenses/LICENSE ---
 Copyright (C) 2011-2026 Mark Percival <m@mdp.im>,
 Nathan Reynolds <email@nreynolds.co.uk>, Andrey Kislyuk <kislyuk@gmail.com>,
 and PyOTP contributors
@@ -1867,11 +1867,11 @@ Project: https://github.com/Kludex/python-multipart
 
 ------------------------------------------------------------------------------
 Package: PyYAML
-Version: 6.0.3
+Version: 6.0.4
 License: MIT
 Project: https://pyyaml.org/
 
---- pyyaml-6.0.3.dist-info/licenses/LICENSE ---
+--- pyyaml-6.0.4.dist-info/licenses/LICENSE ---
 Copyright (c) 2017-2021 Ingy döt Net
 Copyright (c) 2006-2016 Kirill Simonov
 
@@ -2214,11 +2214,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 Package: SQLAlchemy
-Version: 2.1.9
+Version: 2.1.10
 License: MIT
 Project: https://www.sqlalchemy.org
 
---- sqlalchemy-2.1.9.dist-info/licenses/LICENSE ---
+--- sqlalchemy-2.1.10.dist-info/licenses/LICENSE ---
 Copyright 2005-2026 SQLAlchemy authors and contributors <see AUTHORS file>.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
@@ -2276,11 +2276,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
 Package: typer
-Version: 0.29.1
+Version: 0.29.3
 License: MIT
 Project: https://github.com/fastapi/typer
 
---- typer-0.29.1.dist-info/licenses/LICENSE ---
+--- typer-0.29.3.dist-info/licenses/LICENSE ---
 The MIT License (MIT)
 
 Copyright (c) 2019 Sebastián Ramírez
@@ -2934,11 +2934,11 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 Package: uvicorn
-Version: 0.54.0
+Version: 0.56.0
 License: BSD-3-Clause
-Project: https://uvicorn.dev/release-notes
+Project: https://github.com/Kludex/uvicorn/releases
 
---- uvicorn-0.54.0.dist-info/licenses/LICENSE.md ---
+--- uvicorn-0.56.0.dist-info/licenses/LICENSE.md ---
 Copyright © 2017-present, [Encode OSS Ltd](https://www.encode.io/).
 All rights reserved.
 
