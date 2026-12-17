@@ -428,6 +428,7 @@ def _write_income(
         fixed_minor=None,
         rate_minor=source_plan.rate.amount_minor,
         unit_label=source_plan.unit_label,
+        default_units_per_click=None,
         pay_day_value=source_plan.pay_day,
         pay_lag_months=source_plan.pay_lag_months,
         expected_mode="fixed",
@@ -479,6 +480,7 @@ def _write_income(
             repository: WorkDayRepository,
             entries: dict[date, WorkDay],
             holidays: set[date],
+            _click_units: Decimal,
             days: list[tuple[date, Decimal]] = days,
         ) -> None:
             del holidays

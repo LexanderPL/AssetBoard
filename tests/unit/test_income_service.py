@@ -317,6 +317,70 @@ def _source(team: WorkspaceDb, ctx, category_id, **overrides):
     return income.create_source(team.factory, ctx, **values)
 
 
+def test_work_year_summary_groups_actual_logs_by_unit_and_source(team: WorkspaceDb) -> None:
+    ctx = team.ctx("owner", "owner")
+    income_category, _expense = categories(team, ctx)
+    days = _source(team, ctx, income_category, name="Day work", unit_label="day")
+    hours = _source(team, ctx, income_category, name="Hour work", unit_label="hour")
+    sessions = _source(team, ctx, income_category, name="Sessions", unit_label="session")
+    _source(
+        team,
+        ctx,
+        income_category,
+        name="Estimate only",
+        expected_mode="fixed",
+        expected_units_value=Decimal("20"),
+    )
+    income.log_work(team.factory, ctx, days, date(2025, 12, 1), Decimal("2"))
+    income.log_work(team.factory, ctx, days, date(2026, 1, 1), Decimal("10"))
+    income.log_work(team.factory, ctx, days, date(2026, 2, 1), Decimal("5.5"))
+    income.log_work(team.factory, ctx, hours, date(2026, 3, 1), Decimal("8"))
+    income.log_work(team.factory, ctx, sessions, date(2026, 1, 1), Decimal("3"))
+    income.archive_source(team.factory, ctx, sessions)
+
+    summary = income.work_year_summary(income.list_sources(team.factory, ctx), 2026)
+
+    assert summary.year == 2026
+    assert [(item.unit_label, item.units) for item in summary.unit_totals] == [
+        ("day", Decimal("15.5")),
+        ("hour", Decimal("8")),
+        ("session", Decimal("3")),
+    ]
+    by_name = {item.source_name: item for item in summary.sources}
+    assert set(by_name) == {"Day work", "Hour work", "Sessions"}
+    assert (by_name["Day work"].months, by_name["Day work"].archived) == (2, False)
+    assert (by_name["Hour work"].months, by_name["Hour work"].archived) == (1, False)
+    assert (by_name["Sessions"].months, by_name["Sessions"].archived) == (1, True)
+    assert summary.available_years == (2026, 2025)
+
+    older = income.work_year_summary(income.list_sources(team.factory, ctx), 2025)
+    assert [(item.unit_label, item.units) for item in older.unit_totals] == [("day", Decimal("2"))]
+    assert [item.source_name for item in older.sources] == ["Day work"]
+
+    empty = income.work_year_summary(income.list_sources(team.factory, ctx), 2024)
+    assert empty.unit_totals == () and empty.sources == ()
+    assert empty.available_years == (2026, 2025)
+    with pytest.raises(income.IncomeError) as error:
+        income.work_year_summary([], 1899)
+    assert error.value.code == "invalid_date"
+
+
+def test_work_year_summary_normalises_day_and_hour_labels(team: WorkspaceDb) -> None:
+    ctx = team.ctx("owner", "owner")
+    income_category, _expense = categories(team, ctx)
+    first = _source(team, ctx, income_category, name="Days A", unit_label="days")
+    second = _source(team, ctx, income_category, name="Days B", unit_label="DAY")
+    hours = _source(team, ctx, income_category, name="Hours", unit_label="hours")
+    income.log_work(team.factory, ctx, first, date(2026, 1, 1), Decimal("1"))
+    income.log_work(team.factory, ctx, second, date(2026, 2, 1), Decimal("2"))
+    income.log_work(team.factory, ctx, hours, date(2026, 3, 1), Decimal("8"))
+    summary = income.work_year_summary(income.list_sources(team.factory, ctx), 2026)
+    assert [(item.unit_label, item.units) for item in summary.unit_totals] == [
+        ("day", Decimal("3")),
+        ("hour", Decimal("8")),
+    ]
+
+
 def _occurrence(team: WorkspaceDb, ctx, source_id, work_month: date):
     with team.factory() as session:
         return ScheduledOccurrenceRepository(session, ctx).for_income_work_month(

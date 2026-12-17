@@ -205,12 +205,23 @@ can also archive the source. Variable
 sources can estimate units from the workspace's working days, a fixed number, recent logged
 months, or wait for a manual work log. A work month is paid on the source's configured day in
 the month after its payment lag; days past the end of a short month are clamped to its last day.
+For variable income, **Units per calendar click** controls how many units one Work calendar
+click logs. Leave it blank for the unit default: **1** for a day or custom unit and **8** for
+an hour. Existing day values are never changed; **Fill working days** uses the same default.
+
 Log units by work month (decimal units are supported) with **Log days worked**; when the
 chosen month already has a log, the form shows its units and the button reads **Update** (a
 link can open it for a month with `?log=<source id>&month=YYYY-MM`). In the payments table a
 month with a manual log has a small **Edit** next to its units: change the units and **Save**,
 or press Esc or **Cancel** to close it unchanged. The month's pending income occurrence and any
 planned tax-payment occurrences are recalculated.
+
+The top of **Income** rolls up the work you actually logged in the selected year. Use the year
+picker or **Previous year** / **Next year**; the total is grouped by unit (days, hours and
+custom units are never added together), with an expandable **By income source** table. Each
+variable source card also shows its own year total. Only work logs count, not estimates, and the
+year is the work month, not the month the income is paid in; archived sources keep their
+historical totals. The year panel is read-only for viewers too.
 
 Once a month's income is received (its occurrence is confirmed as a transaction), its log is
 read-only by default: the row shows **received**, and saving the month is refused with "This
@@ -241,11 +252,13 @@ or planning a tax's payment is switched off for the source.
 
 A variable income source can also be logged day by day: choose **Work calendar** on its card. The calendar shows one month at a time (use **Previous month** / **Next month**);
 weekends are greyed and the workspace country's public holidays are marked (without a country,
-only weekends). Click a day, or focus it and press Space or Enter, to mark it worked with 1 unit;
-click it again to remove it. Under **Day values** you can change a marked day to a half day
-(`0.5`) or a number of hours, from just above 0 up to 24, typed the way your language writes
-numbers. **Fill working days** adds 1 for every working day that has no value yet and never
+only weekends). Click a day, or focus it and press Space or Enter, to mark it worked with the
+source's **Units per calendar click** (the unit default is 1, or 8 for an hourly source); click
+it again to remove it. Under **Day values** you can change a marked day to a half day (`0.5`) or
+a number of hours, from just above 0 up to 24, typed the way your language writes numbers.
+**Fill working days** adds the same units for every working day that has no value yet and never
 changes values you entered; **Clear month** removes every day of the month after a confirmation.
+The calendar shows the click default above the grid and in the **Day values** hint.
 
 The calendar is optional. While a month has at least one marked day, its work log is the sum of
 the days: in the payments table its **logged** chip links to that month of the calendar, and the

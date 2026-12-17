@@ -2699,6 +2699,27 @@ def test_0070_home_widget_settings_migration_backfills_and_reverses(tmp_path: Pa
         engine.dispose()
 
 
+def test_0073_income_click_units_migration_is_reversible(tmp_path: Path) -> None:
+    settings = Settings(
+        _env_file=None,
+        data_dir=tmp_path,
+        database_url=f"sqlite:///{tmp_path / 'income_click_units.db'}",
+    )
+    command.upgrade(alembic_config(settings), "0072_f1111_session_prune")
+    engine = create_database_engine(settings.database_url or "")
+    try:
+        columns = {column["name"] for column in inspect(engine).get_columns("income_sources")}
+        assert "default_units_per_click" not in columns
+        command.upgrade(alembic_config(settings), "0073_income_click_units")
+        columns = {column["name"] for column in inspect(engine).get_columns("income_sources")}
+        assert "default_units_per_click" in columns
+        command.downgrade(alembic_config(settings), "0072_f1111_session_prune")
+        columns = {column["name"] for column in inspect(engine).get_columns("income_sources")}
+        assert "default_units_per_click" not in columns
+    finally:
+        engine.dispose()
+
+
 def test_0071_home_widget_split_migration_adds_the_net_worth_range(tmp_path: Path) -> None:
     settings = Settings(
         _env_file=None,

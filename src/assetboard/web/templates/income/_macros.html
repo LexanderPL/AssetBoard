@@ -26,6 +26,10 @@
 {%- else %}{{ shown }} {{ unit }}{% endif -%}
 {%- endmacro %}
 
+{% macro months_text(months) -%}
+{{ ngettext("%(num)d month", "%(num)d months", months, num=months) }}
+{%- endmacro %}
+
 {% macro estimate_text(mode, average_months, expected_units, unit) -%}
 {%- if mode == "working_days" %}{{ _("estimate: working days") }}
 {%- elif mode == "average" %}{{ ngettext("estimate: average of the last %(num)d month", "estimate: average of the last %(num)d months", average_months) }}
@@ -69,6 +73,10 @@
       {% for value, label in (("day", _("day")), ("hour", _("hour")), ("other", _("something else"))) %}<option value="{{ value }}"{% if values.unit_choice == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
     <label class="grid gap-1 text-sm font-medium" data-hidden-when="unit_choice!=other">{{ _("Unit name") }}<input name="unit_other" value="{{ values.unit_other }}" maxlength="40" class="{{ input_class }} w-40 font-normal"></label>
+  </div>
+  <div class="flex flex-wrap items-end gap-4">
+    <label class="grid gap-1 text-sm font-medium">{{ _("Units per calendar click") }}<input name="default_units_per_click" value="{{ values.default_units_per_click }}" inputmode="decimal" placeholder="{{ '8' if values.unit_choice == 'hour' else '1' }}" class="{{ input_class }} w-28 font-normal"></label>
+    <p class="max-w-md pb-2 text-xs text-muted">{{ _("A clicked day logs this many units. Leave blank for the unit default: 1, or 8 when the unit is an hour.") }}</p>
   </div>
   <div class="flex flex-wrap gap-4">
     <label class="grid gap-1 text-sm font-medium">{{ _("Until you log the real number, estimate it from") }}<select id="expected_mode" name="expected_mode" class="form-select py-2 font-normal">

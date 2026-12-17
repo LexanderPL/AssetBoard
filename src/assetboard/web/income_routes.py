@@ -13,9 +13,9 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from assetboard.db.repositories import NotFound
-from assetboard.domain.income import pay_date
+from assetboard.domain.income import MAX_WORK_DAY_UNITS, pay_date
 from assetboard.domain.money import Money, minor_unit_for
-from assetboard.domain.months import YearMonth
+from assetboard.domain.months import MAX_YEAR, MIN_YEAR, YearMonth
 from assetboard.domain.taxes import TaxKind
 from assetboard.domain.transactions import amount_minor
 from assetboard.i18n import gettext
@@ -56,6 +56,7 @@ class _SourceFields(TypedDict):
     fixed_minor: int | None
     rate_minor: int | None
     unit_label: str
+    default_units_per_click: Decimal | None
     pay_day_value: int
     pay_lag_months: int
     expected_mode: str
@@ -151,6 +152,20 @@ def _required_month(values: dict[str, str], name: str) -> date:
     return chosen
 
 
+def _optional_day_units(values: dict[str, str], locale: str) -> Decimal | None:
+    """The optional calendar-click units; blank means the unit default."""
+    text = values.get("default_units_per_click", "").strip()
+    if not text:
+        return None
+    try:
+        units = parse_amount(text, locale)
+    except (ValueError, ArithmeticError):
+        raise income.IncomeError("invalid_day_units") from None
+    if not units.is_finite() or not 0 < units <= MAX_WORK_DAY_UNITS:
+        raise income.IncomeError("invalid_day_units")
+    return units
+
+
 def _source_input(values: dict[str, str], locale: str, currency: str) -> _SourceFields:
     kind = values.get("kind", "variable")
     fixed_minor = None
@@ -172,6 +187,9 @@ def _source_input(values: dict[str, str], locale: str, currency: str) -> _Source
         "fixed_minor": fixed_minor,
         "rate_minor": rate_minor,
         "unit_label": _unit_label(values),
+        "default_units_per_click": (
+            _optional_day_units(values, locale) if kind == "variable" else None
+        ),
         "pay_day_value": int(values.get("pay_day", "1")),
         "pay_lag_months": int(values.get("pay_lag_months", "0")),
         "expected_mode": values.get("expected_mode", "manual"),
@@ -344,6 +362,19 @@ def _load_page_data(
     )
 
 
+def _selected_work_year(request: Request, ctx: Context) -> int:
+    """The requested work year, defaulting to the current one for a missing/invalid value."""
+    today = ctx.clock.today(ctx.workspace.timezone)
+    raw = request.query_params.get("year", "").strip()
+    if not raw:
+        return today.year
+    try:
+        year = int(raw)
+    except ValueError:
+        return today.year
+    return year if MIN_YEAR <= year <= MAX_YEAR else today.year
+
+
 @router.get("/income", name="income_sources")
 async def sources_page(request: Request, ctx: CurrentContext) -> Response:
     rows, categories, rules, change = await run_in_threadpool(_load_page_data, request, ctx)
@@ -351,6 +382,13 @@ async def sources_page(request: Request, ctx: CurrentContext) -> Response:
     open_form = request.query_params.get("form")
     if log_source is not None and not open_form:
         open_form = f"log-{log_source}"
+    today = ctx.clock.today(ctx.workspace.timezone)
+    work_year = await run_in_threadpool(
+        income.work_year_summary, rows, _selected_work_year(request, ctx)
+    )
+    available_work_years = tuple(
+        sorted({today.year, work_year.year, *work_year.available_years}, reverse=True)
+    )
     return render_template(
         request,
         "income/sources.html",
@@ -361,6 +399,12 @@ async def sources_page(request: Request, ctx: CurrentContext) -> Response:
             "tax_rules": [rule for rule in rules if not rule.archived],
             "rules_by_id": {rule.id: rule for rule in rules},
             "withheld_ids": {rule.id for rule in rules if rule.kind == TaxKind.PAYER_WITHHELD},
+            "work_year": work_year,
+            "has_variable_sources": any(row.kind == income.IncomeKind.VARIABLE for row in rows),
+            "source_year_totals": {row.source_id: row for row in work_year.sources},
+            "available_work_years": available_work_years,
+            "previous_work_year": work_year.year - 1 if work_year.year > MIN_YEAR else None,
+            "next_work_year": work_year.year + 1 if work_year.year < MAX_YEAR else None,
             "error": _error_text(request, request.query_params.get("error")),
             "error_href": _locked_href(request),
             "edit_anyway_href": _edit_anyway_href(request),
@@ -411,6 +455,7 @@ WIZARD_FIELDS = (
     "rate_amount",
     "unit_choice",
     "unit_other",
+    "default_units_per_click",
     "expected_mode",
     "expected_units",
     "average_months",
@@ -429,6 +474,7 @@ STEP_FIELDS = {
         "rate_amount",
         "unit_choice",
         "unit_other",
+        "default_units_per_click",
         "expected_mode",
         "expected_units",
         "average_months",
@@ -499,6 +545,7 @@ def _check_step(
             return
         if not 0 < len(_unit_label(values)) <= 40:
             raise income.IncomeError("invalid_unit")
+        _optional_day_units(values, locale)
         if values["expected_mode"] not in EXPECTED_MODES:
             raise income.IncomeError("invalid_source")
         if values["expected_mode"] == "fixed":
@@ -744,6 +791,9 @@ def _values_from_source(source: income.IncomeSourceView, locale: str) -> dict[st
         else "",
         "unit_choice": source.unit_label if known_unit else "other",
         "unit_other": "" if known_unit else source.unit_label,
+        "default_units_per_click": format_quantity_input(source.default_units_per_click, locale)
+        if source.default_units_per_click is not None
+        else "",
         "expected_mode": source.expected_mode.value,
         "expected_units": format_quantity_input(source.expected_units, locale)
         if source.expected_units is not None

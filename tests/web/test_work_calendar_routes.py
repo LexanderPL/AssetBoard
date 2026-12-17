@@ -75,6 +75,30 @@ def test_calendar_page_toggle_edit_fill_and_clear(owner):
         assert session.scalars(select(WorkLog)).first() is None
 
 
+def test_hourly_clicks_use_the_source_default(owner):
+    category = _income_category(owner)
+    response = owner.post(
+        "/income",
+        _form(category)
+        | {"name": "Hourly", "unit_label": "hour", "default_units_per_click": "7.5"},
+        token_from="/income",
+    )
+    assert response.status_code == 303
+    with owner.db() as session:
+        source_id = str(session.scalars(select(IncomeSource.id)).one())
+    base = f"/income/{source_id}/calendar"
+    page = owner.client.get(f"{base}?month=2026-08")
+    assert page.status_code == 200
+    assert "Clicking an unmarked day logs 7.5 hours by default." in page.text
+
+    toggled = _htmx_post(owner, f"{base}/days/2026-08-03/toggle")
+    assert toggled.status_code == 200
+    assert "Month total: 7.5 (hour)" in toggled.text
+    with owner.db() as session:
+        day = session.scalars(select(WorkDay)).one()
+        assert day.units == Decimal("7.5")
+
+
 def test_previewed_calendar_month_chip_links_to_the_calendar(owner):
     source_id = _source_id(owner)
     base = f"/income/{source_id}/calendar"

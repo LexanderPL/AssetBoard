@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "macros/components.html" import csrf_input, empty_state, month_picker, summary_button with context %}
 {% from "taxes/_macros.html" import when with context %}
-{% from "income/_macros.html" import paid_phrase, per_unit, units_text, estimate_text with context %}
+{% from "income/_macros.html" import paid_phrase, per_unit, units_text, estimate_text, months_text with context %}
 {% block title %}{{ _("Income") }} · {{ app_name }}{% endblock %}
 {% block heading %}{{ _("Income") }}{% endblock %}
 {% block header_actions %}{% if can_edit %}<a href="{{ scoped_url(request, 'income_new') }}" class="btn-primary" data-add-income>{{ _("Add income") }}</a>{% endif %}{% endblock %}
@@ -25,6 +25,60 @@
   </div>
 </div>
 {% endif %}
+{% if has_variable_sources %}
+<section class="panel mb-4 p-4 sm:p-6" aria-labelledby="work-year-heading" data-work-year-summary>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 id="work-year-heading" class="text-base font-semibold">{{ _("Work logged in %(year)s", year=work_year.year) }}</h2>
+      <p class="mt-1 text-sm text-muted">{{ _("Only logged work counts; estimates and pay dates are not included.") }}</p>
+    </div>
+    <nav class="flex flex-wrap items-center gap-2" aria-label="{{ _('Work year') }}">
+      {% if previous_work_year %}<a href="{{ scoped_url(request, 'income_sources') }}?year={{ previous_work_year }}" class="btn-sm" aria-label="{{ _('Previous year') }}" data-work-year-previous>‹ {{ previous_work_year }}</a>{% endif %}
+      <form method="get" action="{{ scoped_url(request, 'income_sources') }}" class="flex items-center gap-2" data-work-year-form>
+        <label for="work-year" class="sr-only">{{ _("Year") }}</label>
+        <select id="work-year" name="year" class="form-select py-1.5 text-sm">
+          {% for option in available_work_years %}<option value="{{ option }}"{% if option == work_year.year %} selected{% endif %}>{{ option }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn-sm">{{ _("Show") }}</button>
+      </form>
+      {% if next_work_year %}<a href="{{ scoped_url(request, 'income_sources') }}?year={{ next_work_year }}" class="btn-sm" aria-label="{{ _('Next year') }}" data-work-year-next>{{ next_work_year }} ›</a>{% endif %}
+    </nav>
+  </div>
+  {% if work_year.sources %}
+  <div class="mt-4 flex flex-wrap gap-x-8 gap-y-2" data-work-year-totals>
+    {% for total in work_year.unit_totals %}<p class="text-2xl font-semibold tabular-nums" data-work-year-unit="{{ total.unit_label }}">{{ units_text(total.units, total.unit_label) }}</p>{% endfor %}
+  </div>
+  <details class="mt-4" data-work-year-sources>
+    <summary class="{{ summary_button }}">{{ _("By income source") }}</summary>
+    <div class="mt-3 overflow-x-auto">
+      <table class="sheet w-full text-sm">
+        <thead class="bg-subtle text-xs text-muted">
+          <tr>
+            <th scope="col" class="px-2 py-2 text-left font-medium sm:px-3">{{ _("Income source") }}</th>
+            <th scope="col" class="px-2 py-2 text-right font-medium sm:px-3">{{ _("Months logged") }}</th>
+            <th scope="col" class="px-2 py-2 text-right font-medium sm:px-3">{{ _("Work logged") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in work_year.sources %}
+          <tr class="border-t border-line" data-work-year-source="{{ item.source_id }}">
+            <th scope="row" class="px-2 py-2 text-left font-medium sm:px-3">
+              <a href="#income-source-{{ item.source_id }}" class="text-primary-ink underline-offset-2 hover:underline">{{ item.source_name }}</a>
+              {% if item.archived %}<span class="ml-1 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-normal text-warning-strong">{{ _("Archived") }}</span>{% endif %}
+            </th>
+            <td class="whitespace-nowrap px-2 py-2 text-right tabular-nums sm:px-3">{{ months_text(item.months) }}</td>
+            <td class="whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums sm:px-3">{{ units_text(item.units, item.unit_label) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% else %}
+  <p class="mt-3 text-sm text-muted" data-work-year-empty>{{ _("No work logged in %(year)s.", year=work_year.year) }} {{ _("Mark days in a work calendar or log a work month to see totals here.") }}</p>
+  {% endif %}
+</section>
+{% endif %}
 <div class="space-y-4">
 {% for source in sources %}
 {% set fixed = source.kind.value == "fixed" %}
@@ -38,6 +92,8 @@
       {%- else %}{{ per_unit(format_money(Money(source.rate_minor, source.currency), locale), source.unit_label) }} · {{ paid_phrase(source.pay_day, source.pay_lag_months) }} · {{ estimate_text(source.expected_mode.value, source.average_months, source.expected_units, source.unit_label) }}{% endif -%}
     </p>
   </div>
+  {% set year_total = source_year_totals.get(source.id) %}
+  {% if not fixed and year_total %}<p class="mt-1 text-sm text-muted" data-income-year-total>{{ _("%(year)s: %(units)s over %(months)s", year=work_year.year, units=units_text(year_total.units, year_total.unit_label), months=months_text(year_total.months)) }}</p>{% endif %}
   {% if source.archived %}<p class="mt-2 text-sm text-muted">{{ _("Archived") }}</p>{% endif %}
 
   {% if with_taxes %}

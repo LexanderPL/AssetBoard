@@ -27,13 +27,13 @@ def team(tmp_path):
         yield db
 
 
-def _setup(team: WorkspaceDb, *, country: str | None = None):
+def _setup(team: WorkspaceDb, *, country: str | None = None, **source_overrides):
     ctx = team.ctx("owner", "owner")
     income_category, _expense = categories(team, ctx)
     if country is not None:
         with team.factory.begin() as session:
             CurrentWorkspaceRepository(session, ctx).update(country_code=country)
-    return ctx, _source(team, ctx, income_category)
+    return ctx, _source(team, ctx, income_category, **source_overrides)
 
 
 def _log(team: WorkspaceDb, ctx, source_id, month: date):
@@ -68,6 +68,52 @@ def test_toggle_marks_a_day_worked_and_recalculates_the_month(team: WorkspaceDb)
     assert income.work_calendar(team.factory, ctx, source_id, MARCH).total == Decimal(1)
     occurrence = _occurrence(team, ctx, source_id, MARCH)
     assert occurrence is not None and occurrence.expected_minor == 10_000
+
+
+def test_an_hourly_source_clicks_eight_units_by_default(team: WorkspaceDb) -> None:
+    ctx, source_id = _setup(team, unit_label="hour")
+    income.toggle_work_day(team.factory, ctx, source_id, date(2026, 3, 2))
+    calendar = income.work_calendar(team.factory, ctx, source_id, MARCH)
+    worked = {day.day: day.units for day in calendar.days if day.units is not None}
+    assert worked == {date(2026, 3, 2): Decimal(8)}
+    assert calendar.click_units == Decimal(8)
+    log = _log(team, ctx, source_id, MARCH)
+    assert log is not None and log.units == Decimal(8)
+
+
+def test_an_explicit_click_default_applies_to_toggles_and_fill(team: WorkspaceDb) -> None:
+    ctx, source_id = _setup(team, unit_label="hour", default_units_per_click=Decimal("7.5"))
+    income.toggle_work_day(team.factory, ctx, source_id, date(2026, 3, 2))
+    income.fill_working_days(team.factory, ctx, source_id, MARCH)
+    calendar = income.work_calendar(team.factory, ctx, source_id, MARCH)
+    by_day = {day.day: day.units for day in calendar.days}
+    assert by_day[date(2026, 3, 2)] == Decimal("7.5")
+    assert by_day[date(2026, 3, 3)] == Decimal("7.5")
+    assert calendar.click_units == Decimal("7.5")
+
+
+def test_a_blank_click_default_is_one_for_day_sources(team: WorkspaceDb) -> None:
+    ctx, source_id = _setup(team)
+    income.toggle_work_day(team.factory, ctx, source_id, date(2026, 3, 2))
+    calendar = income.work_calendar(team.factory, ctx, source_id, MARCH)
+    assert calendar.click_units == Decimal(1)
+    log = _log(team, ctx, source_id, MARCH)
+    assert log is not None and log.units == Decimal(1)
+
+
+@pytest.mark.parametrize("units", ["0", "-1", "24.01", "NaN"])
+def test_a_click_default_must_be_above_zero_and_at_most_24(team: WorkspaceDb, units: str) -> None:
+    ctx = team.ctx("owner", "owner")
+    income_category, _expense = categories(team, ctx)
+    with pytest.raises(income.IncomeError) as error:
+        _source(
+            team,
+            ctx,
+            income_category,
+            unit_label="hour",
+            default_units_per_click=Decimal(units),
+        )
+    assert error.value.code == "invalid_day_units"
 
 
 def test_a_day_value_is_editable_and_the_month_is_their_sum(team: WorkspaceDb) -> None:

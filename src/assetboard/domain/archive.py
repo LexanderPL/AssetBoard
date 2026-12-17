@@ -82,7 +82,7 @@ from assetboard.domain.taxes import PaymentTiming, TaxBase, TaxKind
 from assetboard.domain.transactions import MAX_AMOUNT_MINOR
 
 FORMAT = "workspace-archive"
-FORMAT_VERSION = "2.4"
+FORMAT_VERSION = "2.5"
 # Bounds of the optional ``upcoming_days`` key (1.1); mirror ``config.MIN/MAX_UPCOMING_DAYS``.
 MIN_UPCOMING_DAYS = 1
 MAX_UPCOMING_DAYS = 365
@@ -165,6 +165,7 @@ CSV_COLUMNS = {
         "fixed_amount",
         "rate",
         "unit_label",
+        "default_units_per_click",
         "pay_day",
         "pay_lag_months",
         "expected_mode",
@@ -1066,6 +1067,7 @@ class IncomeSourceRow:
     fixed_amount: str
     rate: str
     unit_label: str
+    default_units_per_click: str
     pay_day: int
     pay_lag_months: int
     expected_mode: str
@@ -2095,6 +2097,13 @@ def _validate_cell(file: str, column: str, value: str, currency: str) -> str:
         return _decimal_text(value, currency, allow_zero=True)
     if column == "expected_units":
         return _plain_decimal(value, allow_zero=True) if value else ""
+    if column == "default_units_per_click":
+        if not value:
+            return ""
+        units = Decimal(_plain_decimal(value, allow_zero=False))
+        if not units.is_finite() or units > MAX_WORK_DAY_UNITS:
+            raise ValueError("invalid default units per click")
+        return str(units)
     if column == "rate" and file == "income_sources.csv":
         return _decimal_text(value, currency, allow_zero=False) if value else ""
     if column in ("pay_day", "pay_lag_months", "average_months", "due_day", "due_month_offset"):
@@ -4217,6 +4226,7 @@ def _read_rows(
                 row["fixed_amount"],
                 row["rate"],
                 row["unit_label"],
+                row["default_units_per_click"],
                 int(row["pay_day"]),
                 int(row["pay_lag_months"]),
                 row["expected_mode"],

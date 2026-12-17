@@ -911,6 +911,11 @@ def export_workspace(
                     plain_amount(row.rate_minor, row.currency) if row.rate_minor is not None else ""
                 ),
                 unit_label=row.unit_label,
+                default_units_per_click=(
+                    decimal_text(row.default_units_per_click)
+                    if row.default_units_per_click is not None
+                    else ""
+                ),
                 pay_day=row.pay_day,
                 pay_lag_months=row.pay_lag_months,
                 expected_mode=row.expected_mode,

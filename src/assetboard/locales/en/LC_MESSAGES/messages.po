@@ -8088,6 +8088,10 @@ msgstr ""
 msgid "Month total: %(units)s (%(unit)s)"
 msgstr ""
 
+#, python-format
+msgid "Clicking an unmarked day logs %(units)s by default."
+msgstr ""
+
 msgid ""
 "The month's work log is the sum of these days; change it here, not in the"
 " month form."
@@ -8143,9 +8147,8 @@ msgstr ""
 msgid "Day values"
 msgstr ""
 
-msgid ""
-"A marked day counts 1 by default; enter a half day (0.5) or hours "
-"instead, up to 24."
+#, python-format
+msgid "A clicked day logs %(units)s by default; edit any value up to 24."
 msgstr ""
 
 #, python-format
@@ -8206,6 +8209,12 @@ msgid_plural "%(units)s hours"
 msgstr[0] ""
 msgstr[1] ""
 
+#, fuzzy, python-format
+msgid "%(num)d month"
+msgid_plural "%(num)d months"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "estimate: working days"
 msgstr ""
 
@@ -8263,6 +8272,14 @@ msgid "something else"
 msgstr ""
 
 msgid "Unit name"
+msgstr ""
+
+msgid "Units per calendar click"
+msgstr ""
+
+msgid ""
+"A clicked day logs this many units. Leave blank for the unit default: 1, "
+"or 8 when the unit is an hour."
 msgstr ""
 
 msgid "Until you log the real number, estimate it from"
@@ -8359,7 +8376,49 @@ msgid "Where your money comes from and what you will receive next."
 msgstr ""
 
 #, python-format
+msgid "Work logged in %(year)s"
+msgstr ""
+
+msgid "Only logged work counts; estimates and pay dates are not included."
+msgstr ""
+
+msgid "Work year"
+msgstr ""
+
+msgid "Previous year"
+msgstr ""
+
+msgid "Show"
+msgstr ""
+
+msgid "Next year"
+msgstr ""
+
+msgid "By income source"
+msgstr ""
+
+msgid "Income source"
+msgstr ""
+
+msgid "Months logged"
+msgstr ""
+
+msgid "Work logged"
+msgstr ""
+
+#, python-format
+msgid "No work logged in %(year)s."
+msgstr ""
+
+msgid "Mark days in a work calendar or log a work month to see totals here."
+msgstr ""
+
+#, python-format
 msgid "Fixed · %(amount)s on the %(day)s · Income category: %(category)s"
+msgstr ""
+
+#, python-format
+msgid "%(year)s: %(units)s over %(months)s"
 msgstr ""
 
 msgid "Taxes on this income:"
@@ -8863,9 +8922,6 @@ msgid "Range"
 msgstr ""
 
 msgid "Class filter"
-msgstr ""
-
-msgid "Show"
 msgstr ""
 
 #, fuzzy
@@ -9690,12 +9746,6 @@ msgstr ""
 
 msgid "Term"
 msgstr ""
-
-#, fuzzy, python-format
-msgid "%(num)d month"
-msgid_plural "%(num)d months"
-msgstr[0] ""
-msgstr[1] ""
 
 msgid "First payment"
 msgstr ""
@@ -11068,12 +11118,6 @@ msgid "Next month: %(month)s"
 msgstr ""
 
 msgid "Choose a month"
-msgstr ""
-
-msgid "Previous year"
-msgstr ""
-
-msgid "Next year"
 msgstr ""
 
 msgid "(favourable)"
@@ -15567,5 +15611,11 @@ msgstr ""
 #~ msgstr ""
 
 #~ msgid "Window: %(num)d months"
+#~ msgstr ""
+
+#~ msgid ""
+#~ "A marked day counts 1 by default;"
+#~ " enter a half day (0.5) or "
+#~ "hours instead, up to 24."
 #~ msgstr ""
 

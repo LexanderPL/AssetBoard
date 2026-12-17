@@ -23,6 +23,17 @@ class ExpectedUnitsMode(StrEnum):
 
 
 MAX_WORK_DAY_UNITS = 24
+DEFAULT_HOUR_UNITS_PER_DAY = Decimal(8)
+DEFAULT_WORK_DAY_UNITS = Decimal(1)
+
+
+def default_work_day_units(unit_label: str, configured: Decimal | None) -> Decimal:
+    """The units a calendar click logs: the explicit value, or 8 for hourly work and 1 otherwise."""
+    if configured is not None:
+        return configured
+    if unit_label.strip().casefold() in {"hour", "hours"}:
+        return DEFAULT_HOUR_UNITS_PER_DAY
+    return DEFAULT_WORK_DAY_UNITS
 
 
 @dataclass(frozen=True, slots=True)
