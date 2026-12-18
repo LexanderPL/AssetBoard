@@ -1306,6 +1306,19 @@ def test_loan_restore_round_trip_maps_references_and_keeps_schedule(
 
     _loan_source_workspace(db)
     source_ctx = db.ctx("own", "owner")
+    with db.factory.begin() as session:
+        LoanPaymentRepository(session, source_ctx).create(
+            loan_id=MORTGAGE_LOAN,
+            date=date(2026, 3, 2),
+            kind="overpayment",
+            total_minor=50_000,
+            principal_minor=0,
+            interest_minor=0,
+            costs_minor=0,
+            overpayment_minor=50_000,
+            source="manual",
+            planned_overpayment_id=LOAN_OVERPAYMENT,
+        )
     first = export_workspace(db.factory, source_ctx).content
     source_inputs = load_loan_schedule_inputs(db.factory, source_ctx, MORTGAGE_LOAN)
     source_schedule = build_inputs_schedule(source_inputs)
@@ -1325,7 +1338,8 @@ def test_loan_restore_round_trip_maps_references_and_keeps_schedule(
     assert [row.mode for row in parsed.rows.loan_rate_changes] == ["fixed", "variable"]
     assert len(parsed.rows.loan_cost_components) == 2
     assert len(parsed.rows.loan_overpayments) == 1
-    assert len(parsed.rows.loan_payments) == 1
+    assert len(parsed.rows.loan_payments) == 2
+    assert parsed.rows.loan_payments[1].planned_overpayment_id == str(LOAN_OVERPAYMENT)
     assert len(parsed.rows.loan_balance_checkpoints) == 1
     assert len(parsed.rows.loan_scenarios) == 1
     assert len(parsed.rows.installment_plans) == 1
@@ -1347,7 +1361,11 @@ def test_loan_restore_round_trip_maps_references_and_keeps_schedule(
         assert mortgage.property_item_id is not None
         property_item = NetWorthItemRepository(session, target_ctx).get(mortgage.property_item_id)
         assert property_item is not None and property_item.name == "Car"
-        payment = LoanPaymentRepository(session, target_ctx).for_loan(mortgage.id)[0]
+        payment = next(
+            row
+            for row in LoanPaymentRepository(session, target_ctx).for_loan(mortgage.id)
+            if row.kind == "installment"
+        )
         assert payment.transaction_id is not None
         transaction = TransactionRepository(session, target_ctx).get(payment.transaction_id)
         assert transaction is not None and transaction.import_key == f"id:{SOURCE}"
@@ -1387,6 +1405,9 @@ def test_loan_restore_round_trip_maps_references_and_keeps_schedule(
         second_parsed.rows.loan_payments[0].transaction_id
         == parsed.rows.loan_payments[0].transaction_id
     )
+    restored_plan_id = second_parsed.rows.loan_overpayments[0].id
+    assert restored_plan_id != str(LOAN_OVERPAYMENT)
+    assert second_parsed.rows.loan_payments[1].planned_overpayment_id == restored_plan_id
     assert second_parsed.rows.loan_balance_checkpoints[0].remaining_principal == ("280000.00")
     second_transfer = second_parsed.rows.loan_transfers[0]
     assert second_transfer.date == parsed.rows.loan_transfers[0].date
@@ -2026,6 +2047,7 @@ def test_restore_rollback_is_refused_after_a_change(db: WorkspaceDb, data_dir: P
         ("workspace-archive-v2.3.zip", True, 14),
         ("workspace-archive-v2.4.zip", True, 14),
         ("workspace-archive-v2.5.zip", True, 14),
+        ("workspace-archive-v2.6.zip", True, 14),
     ],
 )
 def test_restore_reads_released_golden_archives(
@@ -2318,7 +2340,7 @@ def test_newer_major_archive_is_refused_and_newer_minor_warns(
     assert major["errors"][0]["code"] == "newer_major_version"
     assert major["counts"]["invalid"] == 1
 
-    minor_batch = _upload(db, data_dir, _with_version(_archive(_rows()), "2.6"), ctx=ctx)
+    minor_batch = _upload(db, data_dir, _with_version(_archive(_rows()), "2.7"), ctx=ctx)
     minor = _plan(db, data_dir, minor_batch, ctx=ctx)
     assert minor["counts"]["invalid"] == 0
     assert any(warning["code"] == "newer_minor_version" for warning in minor["warnings"])
@@ -2964,7 +2986,17 @@ def test_restore_rollback_removes_the_restored_loan_rows(db: WorkspaceDb, data_d
 
     target = _target(db)
     ctx = db.ctx("own", "owner", workspace_id=target)
-    batch_id = _upload(db, data_dir, _archive(_loan_rows()), ctx=ctx)
+    rows = _loan_rows()
+    payment = replace(
+        rows.loan_payments[0],
+        kind="overpayment",
+        principal="0.00",
+        interest="0.00",
+        costs="0.00",
+        overpayment=rows.loan_payments[0].total,
+        planned_overpayment_id=rows.loan_overpayments[0].id,
+    )
+    batch_id = _upload(db, data_dir, _archive(replace(rows, loan_payments=(payment,))), ctx=ctx)
     report = _plan(db, data_dir, batch_id, ctx=ctx)
     assert report["counts"]["invalid"] == 0, report
     _apply(db, data_dir, batch_id, ctx=ctx)
@@ -3203,7 +3235,7 @@ def test_m3_rows_export_restore_and_round_trip(db: WorkspaceDb, tmp_path: Path) 
     parsed, errors = parse_archive(first)
     assert errors == (), errors
     assert parsed is not None
-    assert parsed.manifest["format_version"] == "2.5"
+    assert parsed.manifest["format_version"] == "2.6"
     rows = parsed.rows
     assert [row.name for row in rows.tax_rules] == ["VAT"]
     assert rows.tax_rule_versions[0].rate_bp == 2300

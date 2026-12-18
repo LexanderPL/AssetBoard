@@ -1458,6 +1458,11 @@ def export_workspace(
                     if row.transaction_id is not None
                     else None
                 ),
+                planned_overpayment_id=(
+                    str(row.planned_overpayment_id)
+                    if row.planned_overpayment_id is not None
+                    else None
+                ),
             )
             for row in payments
         )

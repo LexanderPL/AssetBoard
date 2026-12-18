@@ -395,6 +395,22 @@ class LoanPaymentRepository(ScopedRepository[LoanPayment]):
             )
         )
 
+    def reconciled_for_loans(self, loan_ids: Collection[UUID]) -> list[LoanPayment]:
+        if not loan_ids:
+            return []
+        statement = self._scoped_select().where(
+            LoanPayment.loan_id.in_(loan_ids),
+            LoanPayment.planned_overpayment_id.is_not(None),
+        )
+        return list(self._session.scalars(statement))
+
+    def has_planned_overpayment(self, loan_id: UUID, overpayment_id: UUID) -> bool:
+        statement = self._scoped_select().where(
+            LoanPayment.loan_id == loan_id,
+            LoanPayment.planned_overpayment_id == overpayment_id,
+        )
+        return self._session.scalars(statement.limit(1)).first() is not None
+
     def get_for_loan(self, loan_id: UUID, payment_id: UUID) -> LoanPayment | None:
         statement = self._scoped_select().where(
             LoanPayment.loan_id == loan_id,

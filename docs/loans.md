@@ -256,6 +256,12 @@ are tables that scroll inside their own container if needed.
   in that order. An overpayment payment goes entirely to the overpayment component. Open **Enter
   an explicit breakdown instead** to enter principal, interest, costs and overpayment yourself;
   they must add up to the total.
+- **Link a planned overpayment** when recording a payment of kind **Overpayment**. Choose the
+  planned entry that this payment fulfils. The schedule uses the amount and date you paid and
+  keeps any unpaid part in the plan. Several payments can fulfil one planned entry. If you pay
+  more than planned, the excess still reduces the balance. In the schedule and its CSV
+  export, the amount already paid is shown separately from the installment due.
+  Existing payments stay independent until you explicitly link them.
 - **Ledger link**: optionally link a recent expense in the loan currency. It must not be deleted,
   must be an expense, and its amount must equal the payment total.
 - **Actual rows**: on the loan schedule, a date with a recorded installment shows the actual
@@ -270,7 +276,9 @@ are tables that scroll inside their own container if needed.
   readers.
 - **Editing and deleting**: past payments can be edited or deleted. Changing the total (or the
   kind) without an explicit breakdown re-splits the payment against the projected row. An
-  overpayment-only payment appears in the payment list, not as an invented monthly row.
+  overpayment-only payment appears in the payment list. Edit the payment to remove its link,
+  or delete the payment, to put its amount back in the plan. A planned entry can be deleted
+  after its payments are unlinked.
 
 **Balance checkpoints** are bank-statement balances. Add a date (not in the future, and not
 before the loan starts) and the remaining principal. A checkpoint re-anchors the schedule from
@@ -287,8 +295,9 @@ shows the compact read-only property card):
 
 - **Net-worth liability**: **Create net-worth item** adds one linked liability item in the
   **Mortgage** category. Every net-worth date resolves the remaining principal from the loan
-  terms, checkpoints and recorded actual installment payments. Creating it again does not
-  duplicate it.
+  terms, checkpoints and recorded actual payments. A linked overpayment is counted once.
+  A checkpoint already includes payments made on or before its date. Creating the linked
+  liability again does not duplicate it.
 - **Property and LTV**: choose an active real-estate asset item in the same currency. The page
   shows the property value on the chosen date, the remaining principal, **LTV** (remaining
   principal divided by the value) and equity (value minus remaining principal). Change the date

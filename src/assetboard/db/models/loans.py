@@ -358,6 +358,12 @@ class LoanOverpayment(IdMixin, TimestampMixin, WorkspaceScopedMixin, Base):
 
     __tablename__ = "loan_overpayments"
     __table_args__ = (
+        UniqueConstraint(
+            "workspace_id",
+            "loan_id",
+            "id",
+            name="uq_loan_overpayments_workspace_loan_id",
+        ),
         ForeignKeyConstraint(
             ["workspace_id", "loan_id"],
             ["loans.workspace_id", "loans.id"],
@@ -496,6 +502,15 @@ class LoanPayment(IdMixin, TimestampMixin, WorkspaceScopedMixin, Base):
             ["transactions.workspace_id", "transactions.id"],
             name="fk_loan_payments_workspace_transaction",
         ),
+        ForeignKeyConstraint(
+            ["workspace_id", "loan_id", "planned_overpayment_id"],
+            ["loan_overpayments.workspace_id", "loan_overpayments.loan_id", "loan_overpayments.id"],
+            name="fk_loan_payments_planned_overpayment",
+        ),
+        CheckConstraint(
+            "planned_overpayment_id IS NULL OR kind = 'overpayment'",
+            name="planned_overpayment_kind",
+        ),
         CheckConstraint("kind IN ('installment', 'overpayment')", name="kind_valid"),
         CheckConstraint("source IN ('manual', 'upcoming')", name="source_valid"),
         CheckConstraint(
@@ -518,6 +533,12 @@ class LoanPayment(IdMixin, TimestampMixin, WorkspaceScopedMixin, Base):
         _date_range("date"),
         Index("ix_loan_payments_workspace_loan_date", "workspace_id", "loan_id", "date"),
         Index("ix_loan_payments_workspace_transaction", "workspace_id", "transaction_id"),
+        Index(
+            "ix_loan_payments_planned_overpayment",
+            "workspace_id",
+            "loan_id",
+            "planned_overpayment_id",
+        ),
     )
 
     loan_id: Mapped[UUID] = mapped_column(Uuid(), nullable=False)
@@ -533,6 +554,7 @@ class LoanPayment(IdMixin, TimestampMixin, WorkspaceScopedMixin, Base):
         String(16), nullable=False, default="manual", server_default="manual"
     )
     transaction_id: Mapped[UUID | None] = mapped_column(Uuid(), nullable=True)
+    planned_overpayment_id: Mapped[UUID | None] = mapped_column(Uuid(), nullable=True)
 
 
 class InstallmentPlan(IdMixin, TimestampMixin, WorkspaceScopedMixin, Base):

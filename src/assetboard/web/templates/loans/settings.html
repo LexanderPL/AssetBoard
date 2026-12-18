@@ -179,7 +179,7 @@
       <h2 id="overpayments-heading" class="text-base font-semibold">{{ _("Overpayments") }}</h2>
       <p class="mt-1 text-sm text-muted">{{ _("Set a regular overpayment and plan one-off amounts. Actual payments are recorded on the Payments page.") }}</p>
     </div>
-    {% if can_edit and not loan.archived %}<a href="?form=overpayment#overpayment-dialog" class="btn" data-dialog-open="overpayment-dialog" aria-haspopup="dialog">{{ _("Add one-off overpayment") }}</a>{% endif %}
+    {% if can_edit and not loan.archived %}<a href="?form=overpayment#overpayment-dialog" class="btn" {% if not edit_id %}data-dialog-open="overpayment-dialog" {% endif %}aria-haspopup="dialog">{{ _("Add one-off overpayment") }}</a>{% endif %}
   </div>
   {% if can_edit and not loan.archived %}
   <form method="post" action="{{ scoped_url(request, 'loan_overpayment_settings', loan_id=loan.id) }}" class="mt-4 grid gap-3 border border-line p-4 sm:grid-cols-3">
@@ -203,7 +203,7 @@
           <td class="whitespace-nowrap text-right tabular-nums sm:px-4 sm:py-3">{{ format_money(item.amount, locale) }}</td>
           <td class="text-muted sm:px-4 sm:py-3">{{ item.note or "—" }}</td>
           {% if can_edit and not loan.archived %}
-          <td class="col-span-2 pt-1 sm:px-4 sm:py-3"><div class="flex justify-end gap-2"><a class="btn-sm" href="?form=overpayment&edit={{ item.id }}#overpayment-dialog" data-dialog-open="overpayment-dialog">{{ _("Edit") }}<span class="sr-only"> {{ _("overpayment on %(date)s", date=format_day(item.date, locale)) }}</span></a><form method="post" action="{{ scoped_url(request, 'loan_overpayment_delete', loan_id=loan.id, overpayment_id=item.id) }}" data-confirm="{{ _('Delete the overpayment on %(date)s?', date=format_day(item.date, locale)) }}" data-confirm-tone="danger">{{ csrf_input() }}<button type="submit" class="btn-sm btn-danger">{{ _("Delete") }}<span class="sr-only"> {{ _("overpayment on %(date)s", date=format_day(item.date, locale)) }}</span></button></form></div></td>
+          <td class="col-span-2 pt-1 sm:px-4 sm:py-3"><div class="flex justify-end gap-2"><a class="btn-sm" href="?form=overpayment&edit={{ item.id }}#overpayment-dialog" aria-haspopup="dialog">{{ _("Edit") }}<span class="sr-only"> {{ _("overpayment on %(date)s", date=format_day(item.date, locale)) }}</span></a><form method="post" action="{{ scoped_url(request, 'loan_overpayment_delete', loan_id=loan.id, overpayment_id=item.id) }}" data-confirm="{{ _('Delete the overpayment on %(date)s?', date=format_day(item.date, locale)) }}" data-confirm-tone="danger">{{ csrf_input() }}<button type="submit" class="btn-sm btn-danger">{{ _("Delete") }}<span class="sr-only"> {{ _("overpayment on %(date)s", date=format_day(item.date, locale)) }}</span></button></form></div></td>
           {% endif %}
         </tr>
       {% else %}

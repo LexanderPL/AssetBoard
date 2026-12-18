@@ -2699,6 +2699,64 @@ def test_0070_home_widget_settings_migration_backfills_and_reverses(tmp_path: Pa
         engine.dispose()
 
 
+def test_0074_preserves_unmatched_loan_payments_through_upgrade_and_downgrade(
+    tmp_path: Path,
+) -> None:
+    settings = Settings(
+        _env_file=None,
+        data_dir=tmp_path,
+        database_url=f"sqlite:///{tmp_path / 'loan_reconciliation.db'}",
+    )
+    previous = "0073_income_click_units"
+    command.upgrade(alembic_config(settings), previous)
+    engine = create_database_engine(settings.database_url or "")
+    workspace = "11111111111141118111111111111111"
+    loan = "22222222222242228222222222222222"
+    payment = "33333333333343338333333333333333"
+    timestamp = "2026-01-01 00:00:00"
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO workspaces "
+                "(id, name, base_currency, locale, timezone, require_two_factor, "
+                "auto_copy_plan, taxes_enabled, upcoming_days, investment_cost_basis, "
+                "created_at, updated_at) VALUES (?, 'Home', 'EUR', 'en', 'UTC', 0, 0, 0, 30, "
+                "'average', ?, ?)",
+                (workspace, timestamp, timestamp),
+            )
+            connection.exec_driver_sql(
+                "INSERT INTO loans "
+                "(name, kind, currency, first_payment_date, term_months, payment_day, rate_mode, "
+                "overpayment_mode, overpayment_strategy, id, created_at, updated_at, workspace_id) "
+                "VALUES ('Mortgage', 'annuity', 'EUR', '2026-02-01', 12, 1, 'fixed', 'none', "
+                "'reduce_term', ?, ?, ?, ?)",
+                (loan, timestamp, timestamp, workspace),
+            )
+            connection.exec_driver_sql(
+                "INSERT INTO loan_payments "
+                "(id, workspace_id, loan_id, date, kind, total_minor, principal_minor, "
+                "interest_minor, costs_minor, overpayment_minor, note, created_at, updated_at) "
+                "VALUES (?, ?, ?, '2026-02-01', 'overpayment', 10000, 0, 0, 0, 10000, '', ?, ?)",
+                (payment, workspace, loan, timestamp, timestamp),
+            )
+        command.upgrade(alembic_config(settings), "0074_loan_overpayment_link")
+        with engine.connect() as connection:
+            assert connection.exec_driver_sql(
+                "SELECT id, total_minor, planned_overpayment_id FROM loan_payments"
+            ).one() == (payment, 10000, None)
+            assert not connection.exec_driver_sql("PRAGMA foreign_key_check").all()
+        command.downgrade(alembic_config(settings), previous)
+        with engine.connect() as connection:
+            assert connection.exec_driver_sql(
+                "SELECT id, total_minor FROM loan_payments"
+            ).one() == (payment, 10000)
+        assert "planned_overpayment_id" not in {
+            column["name"] for column in inspect(engine).get_columns("loan_payments")
+        }
+    finally:
+        engine.dispose()
+
+
 def test_0073_income_click_units_migration_is_reversible(tmp_path: Path) -> None:
     settings = Settings(
         _env_file=None,

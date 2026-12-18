@@ -1,4 +1,4 @@
-# Workspace archive format (v2.5)
+# Workspace archive format (v2.6)
 
 This is the reference for the files that **Export and import** writes and reads: the workspace
 archive (a ZIP) and the hand-made CSV files you can import on their own. It is normative: the
@@ -123,7 +123,12 @@ optional passphrase-encrypted `secrets.json.enc` member. Format 2.5 (additive): 
 `default_units_per_click` column to `income_sources.csv`; a 2.4 archive reads every source with
 the unit default. A 2.4 archive without secrets restores
 normally with no notification channels or provider keys; an older reader ignores it as an
-unknown member. Loan schedules and projections are not archived and are recomputed from the
+unknown member. Format 2.6 adds the optional `planned_overpayment_id` column to
+`loan_payments.csv`. Older archives restore all payments as independent. Restore a linked
+payment with a 2.6 or newer reader to preserve reconciliation. A reader that ignores the new
+column may count the payment twice in net worth.
+
+Loan schedules and projections are not archived and are recomputed from the
 restored terms. Golden archives of every released version are in `tests/fixtures/`.
 
 ## `manifest.json`
@@ -131,7 +136,7 @@ restored terms. Golden archives of every released version are in `tests/fixtures
 ```json
 {
   "format": "workspace-archive",
-  "format_version": "2.5",
+  "format_version": "2.6",
   "app": {"name": "AssetBoard", "version": "0.4.0"},
   "exported_at": "2026-10-18T14:30:00Z",
   "base_currency": "EUR",
@@ -1057,13 +1062,17 @@ c2d3e4f5-a6b7-4c2d-939f-1a2b3c4d5e6f,d7e8f9a0-b1c2-47d8-ae4a-c5d6e7f8091a,Home m
 | `note` | no | at most 200 characters |
 | `source` | yes | `manual` \| `upcoming` |
 | `transaction_id` | no | transaction lineage id from `transactions.csv` |
+| `planned_overpayment_id` | no (format 2.6+) | UUID from `loan_overpayments.csv` for the same loan |
 
-Export order: loan order, date, entry order, id. The transaction id is mapped to the restored
-ledger row; an archive that names a missing transaction is refused.
+Payments are exported in loan, date, entry and ID order. Restore maps both references to the
+new workspace. It rejects missing transactions, missing plans, plans for another loan and links
+on anything except a standalone overpayment with its entire total in `overpayment`. Multiple
+payments can fulfil the same plan. Blank links stay independent, even when amounts match.
 
 ```csv
-id,loan_id,loan,date,kind,total,principal,interest,costs,overpayment,note,source,transaction_id
-d3e4f5a6-b7c8-4d3e-84a0-2b3c4d5e6f70,d7e8f9a0-b1c2-47d8-ae4a-c5d6e7f8091a,Home mortgage,2026-03-01,installment,2000.00,1000.00,900.00,0.00,100.00,,manual,5c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e02
+id,loan_id,loan,date,kind,total,principal,interest,costs,overpayment,note,source,transaction_id,planned_overpayment_id
+d3e4f5a6-b7c8-4d3e-84a0-2b3c4d5e6f70,d7e8f9a0-b1c2-47d8-ae4a-c5d6e7f8091a,Home mortgage,2026-03-01,installment,2000.00,1000.00,900.00,0.00,100.00,,manual,5c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e02,
+fa864a12-9544-4d54-b932-bd9df67d93b1,d7e8f9a0-b1c2-47d8-ae4a-c5d6e7f8091a,Home mortgage,2026-05-30,overpayment,3000.00,0.00,0.00,0.00,3000.00,,manual,,c2d3e4f5-a6b7-4c2d-939f-1a2b3c4d5e6f
 ```
 
 ## `loan_balance_checkpoints.csv` (restore only)
@@ -1230,7 +1239,7 @@ deflate, duplicate names, more than 64 members, a member over 100 MiB or a total
 uncompressed, or a member (1 MiB or larger) compressed more than 200:1. Unknown member names are
 listed as warnings and ignored. A file may hold at most 1 000 000 data rows and 64 columns.
 
-## Not in the archive (format 2.5)
+## Not in the archive (format 2.6)
 
 Members, invitations, users and their sessions, the audit log, import batches and saved
 mappings, and who created or closed what. Notification channels are exported only inside the

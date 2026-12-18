@@ -127,8 +127,22 @@ def _costs(view: loans.LoanView) -> list[CostPeriod]:
     ]
 
 
-def _overpayments(view: loans.LoanView) -> list[OneOffOverpayment]:
-    return [OneOffOverpayment(date=row.date, amount=row.amount) for row in view.overpayments]
+def _overpayments(view: loans.LoanView, as_of: date) -> list[OneOffOverpayment]:
+    """Project the unpaid part and apply each linked payment once on its recorded date."""
+    paid_by_plan: dict[UUID, int] = {}
+    result: list[OneOffOverpayment] = []
+    for payment in view.reconciled_overpayments:
+        if payment.date > as_of or not view.can_reconcile_on(payment.date):
+            continue
+        paid_by_plan[payment.plan_id] = (
+            paid_by_plan.get(payment.plan_id, 0) + payment.amount.amount_minor
+        )
+        result.append(OneOffOverpayment(payment.date, payment.amount, recorded=True))
+    for plan in view.overpayments:
+        remainder = plan.amount.amount_minor - paid_by_plan.get(plan.id, 0)
+        if remainder > 0:
+            result.append(OneOffOverpayment(plan.date, Money(remainder, view.currency)))
+    return result
 
 
 def _drawdowns(view: loans.LoanView) -> list[Drawdown]:
@@ -151,7 +165,7 @@ def schedule_inputs_from_view(view: loans.LoanView, as_of: date) -> LoanSchedule
         terms=terms,
         rate_timeline=_rate_timeline(view),
         costs=_costs(view),
-        overpayments=_overpayments(view),
+        overpayments=_overpayments(view, as_of),
         anchor=anchor,
         as_of=as_of,
         day_count=view.day_count,
@@ -209,7 +223,12 @@ def schedule_from_anchor(
     inputs: LoanScheduleInputs, anchor: ScheduleAnchor, as_of: date
 ) -> Schedule:
     """Build from ``anchor``; ``build_inputs_schedule`` adjusts the remaining term and IO."""
-    return build_inputs_schedule(replace(inputs, anchor=anchor, as_of=as_of))
+    overpayments = (
+        inputs.overpayments if inputs.as_of == as_of else _overpayments(inputs.view, as_of)
+    )
+    return build_inputs_schedule(
+        replace(inputs, anchor=anchor, as_of=as_of, overpayments=overpayments)
+    )
 
 
 def _adjusted_terms(inputs: LoanScheduleInputs, terms: LoanTerms) -> LoanTerms:

@@ -187,8 +187,10 @@ Service layer calls build_schedule(); templates only render. Tests: service retu
   today/next row is highlighted and past rows are marked projected. The table scrolls inside its
   own container on phones; no critical column is hidden.
 - CSV is viewer-readable, all rows, UTF-8 without BOM, CRLF, header
-  `n,date,rate,opening,interest,principal,overpayment,costs,total,closing,currency`, plain
-  decimals via `plain_amount`, `Content-Disposition: attachment`, `Cache-Control: no-store`.
+  `n,date,rate,opening,transfer,interest,principal,overpayment,costs,total,closing,currency,recorded_overpayment`,
+  plain decimals via `plain_amount`, `Content-Disposition: attachment`, `Cache-Control: no-store`.
+  Separately recorded overpayments affect the closing balance and appear in
+  `recorded_overpayment`. The amount due in `total` excludes them.
   A schedule error returns 409.
 - Charts use server-formatted labels, amounts and tooltips; the browser receives minor units and
   no money arithmetic. Rate changes are vertical dashed mark lines (and appear in the axis
@@ -300,6 +302,13 @@ optional ledger transaction link. Tests: re-anchoring changes the future schedul
 - A payment may link one ledger transaction. The service checks that it exists, is not
   soft-deleted, is an expense, uses the loan currency and has exactly the payment total.
   `TransactionRepository.recent_expenses()` supplies the form select.
+- An actual overpayment may also explicitly link to a planned one-off overpayment on the
+  same loan. Multiple actual payments may link to one plan. The projection uses linked actual
+  amounts through the valuation date and keeps the outstanding amount at the planned date,
+  floored at zero. Actual amounts that exceed the plan still reduce principal. Editing,
+  unlinking or deleting an actual payment recalculates the outstanding amount. A plan with
+  linked payments cannot be deleted. Legacy and independently recorded payments remain
+  unlinked.
 - `services.loan_payments` owns payment and checkpoint CRUD, locks the workspace and re-checks
   the editor role inside writes, and audits ids/dates/kinds without amounts. Payments are
   viewer-readable; writes need editor or owner.
@@ -362,9 +371,9 @@ Tests: resolver values for past/future dates, occurrence amounts follow rate cha
 - `loan_balance_at()` takes the latest checkpoint at/before the date, otherwise origination;
   it projects with `loan_schedule.schedule_from_anchor()`, which derives the remaining term from
   the root schedule. Actual installment payments replace the projected principal and
-  overpayment of their matched row; overpayment-only payments reduce the balance after the
-  anchor. A payment on the anchor date is already part of the checkpoint and is not applied
-  again. The result is clamped to zero.
+  overpayment of their matched row. Overpayment-only payments reduce the balance after the
+  anchor, with explicit matches counted once in the schedule and liability. A payment on the
+  checkpoint date is already included in the checkpoint. The result is clamped to zero.
 - `create_loan_liability_item()` creates/reuses one active liability item in the translated
   **Mortgage** category, with `valuation_mode=linked`, `link_type=loan_balance` and
   `estimate_between=False`. Item and category creation are audited without amounts.

@@ -136,6 +136,13 @@ ERRORS = {
     "invalid_rate_shift": _("The rate shift must leave every rate between 0% and 100%."),
     "too_many_scenarios": _("Compare at most three what-if rows at a time."),
     "invalid_payment_kind": _("Choose installment or overpayment."),
+    "invalid_planned_overpayment": _("Choose a planned overpayment for this loan."),
+    "reconciled_payment_before_loan_start": _(
+        "A linked overpayment must be dated after the loan starts."
+    ),
+    "overpayment_in_use": _(
+        "Unlink the actual payments in Payments & balance before deleting this planned overpayment."
+    ),
     "invalid_payment_total": _("Enter a positive payment total."),
     "no_scheduled_payment": _("No scheduled payment row exists on or after that date."),
     "payment_breakdown_missing": _("Enter all four breakdown amounts."),
@@ -1371,6 +1378,7 @@ def _payment_form_values(
             "overpayment": "",
             "note": "",
             "transaction_id": "",
+            "planned_overpayment_id": "",
             "use_breakdown": "0",
         }
     else:
@@ -1384,7 +1392,8 @@ def _payment_form_values(
             "overpayment": format_amount_input(payment.overpayment, locale),
             "note": payment.note,
             "transaction_id": str(payment.transaction_id) if payment.transaction_id else "",
-            "use_breakdown": "1",
+            "planned_overpayment_id": str(payment.planned_overpayment_id or ""),
+            "use_breakdown": "1" if payment.kind.value == "installment" else "0",
         }
     if submitted:
         values.update(submitted)
@@ -1437,6 +1446,7 @@ def _payments_context(
     return {
         "loan": page.loan,
         "payments": page.payments,
+        "planned_overpayments": {plan.id: plan for plan in page.loan.overpayments},
         "checkpoints": page.checkpoints,
         "transactions": page.transactions,
         "payment_edit": payment_edit,
@@ -1496,16 +1506,18 @@ class _PaymentForm:
     overpayment: Money | None
     note: str
     transaction_id: UUID | None
+    planned_overpayment_id: UUID | None
 
 
 def _payment_values_from_form(values: dict[str, str], locale: str, currency: str) -> _PaymentForm:
     total = _money(values, "total", locale, currency)
     if total is None:
         raise loans.LoanError("total", "invalid_payment_total")
-    breakdown = values.get("use_breakdown") == "1"
+    kind = values.get("kind", "installment")
+    breakdown = kind == "installment" and values.get("use_breakdown") == "1"
     return _PaymentForm(
         date_value=_date(values.get("date", ""), "date"),
-        kind=values.get("kind", "installment"),
+        kind=kind,
         total=total,
         principal=_money_or_zero(values, "principal", locale, currency) if breakdown else None,
         interest=_money_or_zero(values, "interest", locale, currency) if breakdown else None,
@@ -1515,6 +1527,11 @@ def _payment_values_from_form(values: dict[str, str], locale: str, currency: str
         ),
         note=values.get("note", ""),
         transaction_id=_optional_id(values.get("transaction_id", "")),
+        planned_overpayment_id=(
+            _optional_id(values.get("planned_overpayment_id", ""))
+            if kind == "overpayment"
+            else None
+        ),
     )
 
 
@@ -2005,6 +2022,7 @@ async def loan_payment_create(request: Request, ctx: CurrentContext, loan_id: UU
             overpayment=form.overpayment,
             note=form.note,
             transaction_id=form.transaction_id,
+            planned_overpayment_id=form.planned_overpayment_id,
         )
     except (loans.LoanError, LoanValidationError) as exc:
         context = await run_in_threadpool(
@@ -2044,6 +2062,7 @@ async def loan_payment_update(
             overpayment=form.overpayment,
             note=form.note,
             transaction_id=form.transaction_id,
+            planned_overpayment_id=form.planned_overpayment_id,
         )
     except (loans.LoanError, LoanValidationError) as exc:
         context = await run_in_threadpool(

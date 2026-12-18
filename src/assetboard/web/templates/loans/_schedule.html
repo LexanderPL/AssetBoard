@@ -72,6 +72,9 @@
           </td>
           <td class="whitespace-nowrap px-0 py-0 tabular-nums sm:px-3 sm:py-2 sm:text-right" data-schedule-overpayment>
             <span class="block text-xs text-muted sm:hidden">{{ _("Overpayment") }}</span>{{ format_money(actual.overpayment if actual else row.overpayment, locale) }}
+            {% if row.recorded_overpayment_minor %}
+            <span class="block whitespace-normal text-xs text-muted" data-schedule-recorded-overpayment>{{ _("Paid separately %(amount)s", amount=format_money(Money(row.recorded_overpayment_minor, loan.currency), locale)) }}</span>
+            {% endif %}
           </td>
           <td class="whitespace-nowrap px-0 py-0 tabular-nums sm:px-3 sm:py-2 sm:text-right" data-schedule-costs>
             <span class="block text-xs text-muted sm:hidden">{{ _("Costs") }}</span>{{ format_money(actual.costs if actual else row.costs, locale) }}

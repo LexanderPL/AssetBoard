@@ -23,6 +23,7 @@ from assetboard.db.repositories import (
     AuditEventRepository,
     CurrentWorkspaceRepository,
     LoanBalanceCheckpointRepository,
+    LoanOverpaymentRepository,
     LoanPaymentRepository,
     LoanRepository,
     NotFound,
@@ -88,6 +89,7 @@ class LoanPaymentView:
     transaction_description: str | None
     transaction_date: date | None
     transaction_deleted: bool
+    planned_overpayment_id: UUID | None = None
     variance: PaymentVariance | None = None
     variance_error: str | None = None
 
@@ -200,6 +202,7 @@ def _payment_view(
         transaction_deleted=transaction.deleted_at is not None
         if transaction is not None
         else False,
+        planned_overpayment_id=row.planned_overpayment_id,
         variance=variance,
         variance_error=variance_error,
     )
@@ -226,8 +229,8 @@ def _payment_variances(
         inputs = loan_schedule.load_loan_schedule_inputs(factory, ctx, view.id)
     except (ScheduleError, LoanValidationError) as exc:
         return {payment.id: (None, exc.code) for payment in installments}
-    schedules: dict[tuple[date, int], Schedule] = {}
-    errors: dict[tuple[date, int], str] = {}
+    schedules: dict[tuple[date, int, date | None], Schedule] = {}
+    errors: dict[tuple[date, int, date | None], str] = {}
     result: dict[UUID, tuple[PaymentVariance | None, str | None]] = {}
     for payment in installments:
         try:
@@ -235,7 +238,11 @@ def _payment_variances(
         except (ScheduleError, LoanValidationError) as exc:
             result[payment.id] = (None, exc.code)
             continue
-        key = (anchor.date, anchor.balance.amount_minor)
+        key = (
+            anchor.date,
+            anchor.balance.amount_minor,
+            payment.date if view.reconciled_overpayments else None,
+        )
         if key not in schedules and key not in errors:
             try:
                 schedules[key] = loan_schedule.schedule_from_anchor(inputs, anchor, payment.date)
@@ -412,6 +419,26 @@ def _total(total: Money, currency: str) -> Money:
     return total
 
 
+def _validate_planned_overpayment(
+    session: Session,
+    ctx: Context,
+    view: loans.LoanView,
+    date_value: date,
+    kind: LoanPaymentKind,
+    planned_overpayment_id: UUID | None,
+) -> None:
+    if planned_overpayment_id is None:
+        return
+    plans = LoanOverpaymentRepository(session, ctx)
+    if (
+        kind is not LoanPaymentKind.OVERPAYMENT
+        or plans.get_for_loan(view.id, planned_overpayment_id) is None
+    ):
+        raise loans.LoanError("planned_overpayment_id", "invalid_planned_overpayment")
+    if not view.can_reconcile_on(date_value):
+        raise loans.LoanError("date", "reconciled_payment_before_loan_start")
+
+
 def record_loan_payment_in_session(
     session: Session,
     ctx: Context,
@@ -426,6 +453,7 @@ def record_loan_payment_in_session(
     overpayment: Money | None = None,
     note: str = "",
     transaction_id: UUID | None = None,
+    planned_overpayment_id: UUID | None = None,
     source: LoanPaymentSource | str = LoanPaymentSource.MANUAL,
 ) -> UUID:
     """Create one payment in the caller's transaction (used by posting and the factory API)."""
@@ -445,6 +473,9 @@ def record_loan_payment_in_session(
         split = _split_from_schedule_in_session(
             session, ctx, loan_id, date_value, wanted_kind, wanted_total
         )
+    _validate_planned_overpayment(
+        session, ctx, view, date_value, wanted_kind, planned_overpayment_id
+    )
     _validate_transaction(session, ctx, loan, wanted_total, transaction_id)
     payment = LoanPaymentRepository(session, ctx).create(
         loan_id=loan.id,
@@ -458,6 +489,7 @@ def record_loan_payment_in_session(
         note=clean_note(note),
         source=wanted_source.value,
         transaction_id=transaction_id,
+        planned_overpayment_id=planned_overpayment_id,
     )
     _audit(
         session,
@@ -470,6 +502,8 @@ def record_loan_payment_in_session(
             "date": date_value.isoformat(),
         },
     )
+    if planned_overpayment_id is not None:
+        _refresh_loan_item(session, ctx, loan_id)
     return payment.id
 
 
@@ -487,6 +521,7 @@ def create_loan_payment(
     overpayment: Money | None = None,
     note: str = "",
     transaction_id: UUID | None = None,
+    planned_overpayment_id: UUID | None = None,
 ) -> UUID:
     """Record one actual payment; a single total is split against the projected row."""
     require_role(ctx, Role.EDITOR)
@@ -507,6 +542,7 @@ def create_loan_payment(
             overpayment=overpayment,
             note=note,
             transaction_id=transaction_id,
+            planned_overpayment_id=planned_overpayment_id,
         )
 
     return _write(factory, write)
@@ -547,6 +583,7 @@ def update_loan_payment(
     overpayment: Money | None = None,
     note: str = "",
     transaction_id: UUID | None = None,
+    planned_overpayment_id: UUID | None = None,
 ) -> None:
     """Edit a payment; re-split when the total or kind changes without an explicit breakdown."""
     require_role(ctx, Role.EDITOR)
@@ -578,7 +615,15 @@ def update_loan_payment(
                 costs=Money(row.costs_minor, loan.currency),
                 overpayment=Money(row.overpayment_minor, loan.currency),
             )
+        if planned_overpayment_id is not None:
+            current_view = loans.load_loan_view_in_session(
+                session, ctx, loan_id, ctx.clock.today(ctx.workspace.timezone)
+            )
+            _validate_planned_overpayment(
+                session, ctx, current_view, date_value, wanted_kind, planned_overpayment_id
+            )
         _validate_transaction(session, ctx, loan, wanted_total, transaction_id)
+        was_reconciled = row.planned_overpayment_id is not None
         repository.update(
             row.id,
             date=date_value,
@@ -590,6 +635,7 @@ def update_loan_payment(
             overpayment_minor=split.overpayment.amount_minor,
             note=clean_note(note),
             transaction_id=transaction_id,
+            planned_overpayment_id=planned_overpayment_id,
         )
         _audit(
             session,
@@ -598,6 +644,9 @@ def update_loan_payment(
             loan.id,
             {"payment_id": str(row.id), "kind": wanted_kind.value, "date": date_value.isoformat()},
         )
+
+        if was_reconciled or planned_overpayment_id is not None:
+            _refresh_loan_item(session, ctx, loan_id)
 
     _write(factory, write)
 
@@ -615,6 +664,7 @@ def delete_loan_payment(
         row = repository.get_for_loan(loan.id, payment_id)
         if row is None:
             raise NotFound
+        was_reconciled = row.planned_overpayment_id is not None
         repository.delete(row)
         _audit(
             session,
@@ -623,6 +673,9 @@ def delete_loan_payment(
             loan.id,
             {"payment_id": str(row.id), "kind": row.kind, "date": row.date.isoformat()},
         )
+
+        if was_reconciled:
+            _refresh_loan_item(session, ctx, loan_id)
 
     _write(factory, write)
 

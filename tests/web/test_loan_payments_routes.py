@@ -359,6 +359,79 @@ def test_overpayment_only_payment_has_no_variance_row(owner) -> None:
     assert "No schedule row to compare" in page.text
 
 
+def test_explicit_overpayment_link_can_be_edited_and_removed(owner) -> None:
+    loan_id = _create(owner)
+    path = f"/loans/{loan_id}/payments"
+    settings = f"/loans/{loan_id}/settings"
+    planned = f"/loans/{loan_id}/overpayments"
+    assert 'name="planned_overpayment_id"' not in owner.client.get(path).text
+    response = owner.post(
+        planned,
+        {"date": "2026-03-01", "amount": "125.00", "note": "Bonus <1>"},
+        token_from=settings,
+    )
+    assert response.status_code == 303
+    match = re.search(r'data-loan-overpayment="([^"]+)"', owner.client.get(settings).text)
+    assert match
+    plan_id = match.group(1)
+    page = owner.client.get(path).text
+    assert 'data-hidden-when="payment-kind!=overpayment"' in page
+    assert '<option value="">Separate payment</option>' in page
+    assert f'<option value="{plan_id}">' in page
+    assert "Bonus &lt;1&gt;" in page
+
+    payload = {**_payment(kind="overpayment", breakdown=False), "planned_overpayment_id": plan_id}
+    invalid = owner.post(path, {**payload, "total": "0"}, token_from=path)
+    assert invalid.status_code == 400
+    assert f'<option value="{plan_id}" selected>' in invalid.text
+
+    assert owner.post(path, payload, token_from=path).status_code == 303
+    page = owner.client.get(path).text
+    assert f'data-linked-plan="{plan_id}"' in page
+    schedule = owner.client.get(f"/loans/{loan_id}/schedule?schedule_page=1")
+    assert schedule.text.count("data-schedule-recorded-overpayment") == 1
+    assert "Paid separately €100.00" in schedule.text
+    rows = owner.client.get(f"/loans/{loan_id}/schedule.csv").text.splitlines()
+    assert rows[1].endswith(",100.00")
+    assert rows[2].split(",")[7] == "25.00"
+    with owner.db() as session:
+        payment = session.query(LoanPayment).filter_by(loan_id=UUID(loan_id)).one()
+        assert payment.planned_overpayment_id == UUID(plan_id)
+        payment_id = payment.id
+    edit = owner.client.get(f"{path}?form=payment&edit={payment_id}")
+    assert f'<option value="{plan_id}" selected>' in edit.text
+    blocked = owner.post(f"{planned}/{plan_id}/delete", token_from=settings)
+    assert "error=overpayment_in_use" in blocked.headers["location"]
+    assert "Unlink the actual payments" in owner.client.get(blocked.headers["location"]).text
+
+    update = f"{path}/{payment_id}"
+    unlinked = owner.post(update, {**payload, "planned_overpayment_id": ""}, token_from=path)
+    assert unlinked.status_code == 303
+    assert "data-linked-plan" not in owner.client.get(path).text
+    assert owner.post(update, payload, token_from=path).status_code == 303
+    assert f'data-linked-plan="{plan_id}"' in owner.client.get(path).text
+    # Hidden plan controls still submit their old values when the user changes the kind.
+    changed = owner.post(update, {**payload, "kind": "installment"}, token_from=path)
+    assert changed.status_code == 303
+    assert "data-linked-plan" not in owner.client.get(path).text
+    deleted = owner.post(f"{planned}/{plan_id}/delete", token_from=settings)
+    assert "notice=overpayment_item_deleted" in deleted.headers["location"]
+
+
+def test_unknown_planned_overpayment_shows_a_field_error(owner) -> None:
+    loan_id = _create(owner)
+    path = f"/loans/{loan_id}/payments"
+    bad = owner.post(
+        path,
+        {**_payment(kind="overpayment"), "planned_overpayment_id": str(uuid4())},
+        token_from=path,
+    )
+    assert bad.status_code == 400
+    assert 'id="planned-overpayment-error"' in bad.text
+    assert "Choose a planned overpayment for this loan." in bad.text
+    assert "data-no-payments" in owner.client.get(path).text
+
+
 def test_current_path_starting_checkpoint_is_labelled_and_cannot_be_deleted(owner) -> None:
     loan_id = _create(
         owner,

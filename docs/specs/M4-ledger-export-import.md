@@ -427,6 +427,9 @@ use.
   `secrets.json.enc` member; a 2.4 archive without it stays valid, and an older reader lists it
   as an unknown member. Format 2.5 (F3.9) adds the optional income-source
   `default_units_per_click` column; a 2.4 archive reads it as blank (the unit default).
+  Format 2.6 adds the optional `planned_overpayment_id` column in `loan_payments.csv`.
+  Restore remaps each link to the planned overpayment on the same loan. Payments in older
+  archives without the column stay unlinked.
 - Round-trip test: synthetic workspace → export → restore into an empty workspace → export
   again gives byte-identical data files (`manifest.json` differs only in `exported_at` and the
   app version). F9.3 runs this over the full demo builder in a fresh database.
