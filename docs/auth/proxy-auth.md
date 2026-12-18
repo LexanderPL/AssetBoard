@@ -49,6 +49,26 @@ could spoof its client address, bypass per-address throttles and poison audit re
 only the reverse proxy's own address. Run AssetBoard with `assetboard serve` (as the image
 does): only then does it see which address a connection really came from.
 
+## Account protection and recovery
+
+Proxy authentication delegates sign-in and MFA to the proxy and its identity provider. Enable
+MFA there for every account that can administer AssetBoard, and require it for internet-facing
+deployments; AssetBoard's local TOTP and workspace two-factor requirement apply to password
+sessions, not proxy sessions. Keep the app reachable only through the proxy (do not publish
+its port) and list only the proxy's address in `ASSETBOARD_TRUSTED_PROXIES`.
+
+Keep a tested break-glass route for a proxy outage or misconfiguration: local password sign-in
+remains available on `/login` unless `ASSETBOARD_OIDC_ONLY=true` (then
+`ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN=true` can keep `/login/local`), and an operator with shell
+access can run `assetboard create-admin` or `assetboard reset-password <email>`. Fix or disable
+`ASSETBOARD_PROXY_AUTH_ENABLED` if the proxy itself cannot be repaired. Disabling proxy
+authentication keeps accounts and local password/OIDC sessions working, but existing proxy
+sessions are not honoured (they count as signed out) until it is re-enabled. Account-change
+emails are not sent yet (changes are audited); SMTP stays optional. See the
+[deployment profiles](../deployment.md#deployment-profiles), the
+[account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting)
+and [Your account](../accounts.md#account-protection-mfa-and-recovery-decisions).
+
 ## What the headers are trusted for
 
 - **User header:** the account's identity at the proxy. The first sign-in links it to an

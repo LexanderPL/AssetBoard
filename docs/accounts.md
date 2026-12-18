@@ -94,6 +94,46 @@ their own account; use the account security page instead. An operator with shell
 also run `assetboard reset-mfa <email>` (see [administrator commands](deployment.md#administrator-commands)).
 A CLI password reset does not remove your second factor.
 
+## Account protection, MFA and recovery decisions
+
+TOTP and email remain optional, and the defaults do not lock out existing accounts. The
+[account protection decisions](security-checklist.md#account-protection-decisions-for-public-self-hosting)
+record what is accepted for local-only deployments and what is recommended for internet-facing
+ones; [Deployment profiles](deployment.md#deployment-profiles) is the operator summary.
+
+- **TOTP is optional and recommended for administrators.** Any account with a password can
+  enroll TOTP from **Account security**, and a workspace owner can require it for
+  password-based access to that workspace. Instance-administrator pages do not force MFA by
+  default, and no existing account is forced to enroll. Enable TOTP for every instance
+  administrator, especially on an internet-facing deployment, and use the identity provider's
+  MFA where sign-in goes through OIDC or a reverse proxy (local TOTP covers password sessions
+  only). An opt-in instance-wide administrator requirement with an enrollment grace period is
+  a post-1.0 follow-up; it must keep break-glass recovery and never lock out an existing
+  administrator.
+- **Recovery paths stay available without email.** Save the ten recovery codes shown at
+  enrollment; each replaces an authenticator code once. If the authenticator and every
+  recovery code are lost, another instance administrator can reset the factor in **Users**
+  after confirming their own account, or an operator with shell access can run
+  `assetboard reset-mfa <email>`. The user signs in with their password and enrolls again;
+  password access to a workspace that requires two-factor authentication stays blocked until
+  they do.
+  `assetboard reset-password <email>` sets a new password and ends every session but does not
+  remove TOTP, while `assetboard create-admin` adds a break-glass administrator without
+  modifying existing users. With `ASSETBOARD_OIDC_ONLY`, local password sign-in (including
+  `/login/local`) stays hidden unless `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN` is enabled.
+  Back up `secret_key` (or `ASSETBOARD_SECRET_KEY`) with the database: replacing it makes
+  stored authenticator secrets unreadable, though recovery codes still work until used or
+  reset.
+- **Account-change email is not sent yet.** Password resets, MFA changes and identity-link
+  changes are audited in the instance audit log, but no outbound email notice is sent when
+  they happen. Self-service "Forgot your password?" and open registration need SMTP; an
+  administrator resetting MFA in **Users** and the CLI recovery commands
+  (`assetboard reset-password <email>`, `assetboard reset-mfa <email>`,
+  `assetboard create-admin`) work without email. Optional account-change notices
+  are a follow-up and would only send when SMTP is already configured. An unused temporary
+  password from **Create an account** is random, shown once and must be changed at first
+  sign-in; it has no timer expiry yet (tracked in the [decision matrix](security-checklist.md#account-protection-decisions-for-public-self-hosting)).
+
 ## Details, language, theme, planning and sidebar
 
 - **Display name**: 1 to 120 characters, no control or invisible characters.

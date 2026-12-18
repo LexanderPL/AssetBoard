@@ -110,6 +110,10 @@ def normalize_value_range(value: str) -> str:
     return normalize_range(value, VALUE_RANGES)
 
 
+def _previous_year_end(today: date) -> date:
+    return date(today.year - 1, 12, 31)
+
+
 def _range_start(code: str, today: date, first_date: date | None) -> date:
     if code == "1m":
         return add_months(today, -1)
@@ -118,7 +122,9 @@ def _range_start(code: str, today: date, first_date: date | None) -> date:
     if code == "6m":
         return add_months(today, -6)
     if code == "ytd":
-        return date(today.year, 1, 1)
+        # Open at the previous 31 December close so 1 January trades and dividends
+        # count once as this year's flows rather than disappearing into the opening.
+        return _previous_year_end(today)
     if code == "1y":
         return years_before(today, 1)
     if code == "3y":
@@ -134,7 +140,7 @@ def _period_start(code: str, today: date, first_date: date | None) -> date:
     if code == "3m":
         return add_months(today, -3)
     if code == "ytd":
-        return date(today.year, 1, 1)
+        return _previous_year_end(today)
     if code == "1y":
         return years_before(today, 1)
     return (first_date - timedelta(days=1)) if first_date is not None else today

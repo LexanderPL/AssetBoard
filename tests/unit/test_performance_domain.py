@@ -191,6 +191,45 @@ def test_period_cashflows_do_not_double_count_the_start_day() -> None:
     assert flows[-1] == CashFlow(date(2020, 3, 1), Money(90_000, "EUR"))
 
 
+def test_year_end_cashflows_use_the_dec_31_close_and_count_jan_1_once() -> None:
+    instrument_id = uuid4()
+    transactions = (
+        _tx(instrument_id=instrument_id, day=date(2025, 12, 15), quantity="10", unit_price="100"),
+        _tx(instrument_id=instrument_id, day=date(2025, 12, 31), quantity="2", unit_price="120"),
+        _tx(
+            instrument_id=instrument_id,
+            day=date(2026, 1, 1),
+            type="sell",
+            quantity="4",
+            unit_price="130",
+        ),
+    )
+    prices = {
+        instrument_id: _price(
+            (date(2025, 12, 31), "120"),
+            (date(2026, 1, 1), "130"),
+        )
+    }
+    opening = portfolio_value_at(transactions, prices, {}, date(2025, 12, 31), base_currency=BASE)
+    closing = portfolio_value_at(transactions, prices, {}, date(2026, 1, 1), base_currency=BASE)
+    assert opening.value == Money(144_000, BASE)
+    assert closing.value == Money(104_000, BASE)
+
+    flows = cashflows_for_period(
+        transactions,
+        date(2025, 12, 31),
+        date(2026, 1, 1),
+        start_value=opening.value,
+        end_value=closing.value,
+        base_currency=BASE,
+    )
+    assert flows == (
+        CashFlow(date(2025, 12, 31), Money(-144_000, BASE)),
+        CashFlow(date(2026, 1, 1), Money(52_000, BASE)),
+        CashFlow(date(2026, 1, 1), Money(104_000, BASE)),
+    )
+
+
 def test_series_carries_prices_and_reports_value_and_net_invested() -> None:
     instrument_id = uuid4()
     points = portfolio_series(

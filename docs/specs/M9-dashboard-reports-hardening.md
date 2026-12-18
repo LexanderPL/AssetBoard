@@ -94,6 +94,10 @@ ignored; defaults and newly shipped widgets follow the rules above; reordering w
 - The old Home KPI block is split into "This month: in vs out" (the flow bar) and "This month:
   planned vs actual" (the plan bars, savings rate and forecast), so the two widgets do not repeat
   figures. The Upcoming block keeps its existing two-step confirm form.
+- The `month-in-out` widget keeps its key and title; its description now clarifies that it
+  shows earnings, spending, saved / invested and what is left from earnings, with withdrawals
+  from savings not included (see F2.4's clarified labels). The savings rate remains `saved /
+  earned`.
 - Net worth, portfolio, loans and FIRE widgets reuse the existing module services; the portfolio
   changes widget reuses F6.7's historical valuation and computes only differences and ratios.
   The loans widget shows up to three active loans with `LoanListFigures.payoff_date`.

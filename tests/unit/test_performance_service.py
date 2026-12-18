@@ -19,6 +19,7 @@ from assetboard.db.repositories import (
     InvestmentTransactionRepository,
     PricePointRepository,
 )
+from assetboard.domain.money import Money
 from assetboard.domain.performance import XirrFailure, period_return
 from assetboard.services.bonds import BondTermsInput, save_bond_terms
 from assetboard.services.context import Context
@@ -26,6 +27,7 @@ from assetboard.services.investment_transactions import create_transaction
 from assetboard.services.investments import create_asset_class, create_instrument
 from assetboard.services.performance import (
     DEFAULT_RANGE,
+    RANGES,
     VALUE_RANGES,
     bond_observations,
     normalize_value_range,
@@ -143,6 +145,13 @@ def _fx(db: WorkspaceDb, ctx: Context, day: str, rate: str) -> None:
         )
 
 
+def _set_today(db: WorkspaceDb, day: date) -> Context:
+    clock = FixedClock(f"{day.isoformat()}T12:00:00+00:00")
+    db.clock = clock
+    db.factory.kw["info"]["clock"] = clock
+    return _owner(db)
+
+
 def test_default_one_year_chart_and_periods(db: WorkspaceDb, team: WorkspaceDb) -> None:
     ctx = _owner(db)
     instrument = _instrument(db, ctx)
@@ -212,6 +221,222 @@ def test_home_value_ranges_are_one_three_and_six_months(db: WorkspaceDb, team: W
     assert starts["6m"] == date(2025, 9, 10)
     assert starts["1y"] == date(2025, 3, 10)
     assert starts["all"] == date(2023, 12, 31)
+
+
+def test_rolling_ranges_and_periods_keep_their_existing_starts(
+    db: WorkspaceDb, team: WorkspaceDb
+) -> None:
+    ctx = _set_today(db, date(2026, 3, 10))
+    instrument = _instrument(db, ctx, quote_currency="EUR")
+    _tx(db, ctx, instrument.id, day="2024-01-01", fx="1")
+    _price(db, ctx, instrument.id, "2026-03-10", "110")
+
+    starts = {
+        code: performance_page(db.factory, ctx, range_code=code, with_periods=False).range_start
+        for code in RANGES
+    }
+    assert RANGES == ("ytd", "1y", "3y", "5y", "all")
+    assert starts == {
+        "ytd": date(2025, 12, 31),
+        "1y": date(2025, 3, 10),
+        "3y": date(2023, 3, 10),
+        "5y": date(2021, 3, 10),
+        "all": date(2023, 12, 31),
+    }
+    period_starts = {
+        period.code: period.start for period in performance_page(db.factory, ctx).periods
+    }
+    assert period_starts == {
+        "1m": date(2026, 2, 10),
+        "3m": date(2025, 12, 10),
+        "ytd": date(2025, 12, 31),
+        "1y": date(2025, 3, 10),
+        "all": date(2023, 12, 31),
+    }
+
+
+def test_ytd_counts_a_january_first_sale_as_a_flow_against_the_dec_31_close(
+    db: WorkspaceDb, team: WorkspaceDb
+) -> None:
+    ctx = _set_today(db, date(2026, 3, 10))
+    instrument = _instrument(db, ctx, quote_currency="EUR")
+    _tx(db, ctx, instrument.id, day="2025-12-15", quantity="10", unit_price="100", fx="1")
+    _tx(
+        db,
+        ctx,
+        instrument.id,
+        day="2026-01-01",
+        type_value="sell",
+        quantity="10",
+        unit_price="130",
+        fx="1",
+    )
+
+    page = performance_page(db.factory, ctx, range_code="ytd")
+    ytd = next(period for period in page.periods if period.code == "ytd")
+
+    assert page.range_start == ytd.start == date(2025, 12, 31)
+    assert ytd.end == date(2026, 3, 10)
+    assert ytd.start_value == Money(100_000, "EUR")
+    assert ytd.end_value == Money(0, "EUR")
+    assert ytd.net_flows == Money(-130_000, "EUR")
+    assert ytd.change_excluding_flows == Money(30_000, "EUR")
+    assert ytd.xirr.rate is not None
+
+
+def test_ytd_counts_a_january_first_dividend_as_a_flow_against_the_dec_31_close(
+    db: WorkspaceDb, team: WorkspaceDb
+) -> None:
+    ctx = _set_today(db, date(2026, 3, 10))
+    instrument = _instrument(db, ctx, quote_currency="EUR")
+    _tx(db, ctx, instrument.id, day="2025-12-15", quantity="10", unit_price="100", fx="1")
+    _tx(
+        db,
+        ctx,
+        instrument.id,
+        day="2026-01-01",
+        type_value="dividend",
+        quantity="1",
+        unit_price="50",
+        fx="1",
+    )
+
+    page = performance_page(db.factory, ctx, range_code="ytd")
+    ytd = next(period for period in page.periods if period.code == "ytd")
+
+    assert ytd.start == date(2025, 12, 31)
+    assert ytd.start_value == Money(100_000, "EUR")
+    assert ytd.end_value == Money(100_000, "EUR")
+    assert ytd.change == Money(0, "EUR")
+    assert ytd.net_flows == Money(-5_000, "EUR")
+    assert ytd.change_excluding_flows == Money(5_000, "EUR")
+    assert ytd.xirr.rate is not None
+
+
+def test_ytd_january_first_purchase_has_a_zero_opening_and_no_zero_chart_prefix(
+    db: WorkspaceDb, team: WorkspaceDb
+) -> None:
+    ctx = _set_today(db, date(2026, 3, 10))
+    instrument = _instrument(db, ctx, quote_currency="EUR")
+    _tx(db, ctx, instrument.id, day="2026-01-01", quantity="10", unit_price="100", fx="1")
+    _price(db, ctx, instrument.id, "2026-03-10", "110")
+
+    page = performance_page(db.factory, ctx, range_code="ytd")
+    ytd = next(period for period in page.periods if period.code == "ytd")
+
+    assert page.range_start == ytd.start == date(2025, 12, 31)
+    assert page.chart[0].date == date(2026, 1, 1)
+    assert page.chart[-1].value == Money(110_000, "EUR")
+    assert ytd.start_value == Money(0, "EUR")
+    assert ytd.end_value == Money(110_000, "EUR")
+    assert ytd.net_flows == Money(100_000, "EUR")
+    assert ytd.change == Money(110_000, "EUR")
+    assert ytd.change_excluding_flows == Money(10_000, "EUR")
+    assert ytd.xirr.rate is not None
+
+
+def test_ytd_on_january_first_uses_the_dec_31_close(db: WorkspaceDb, team: WorkspaceDb) -> None:
+    ctx = _set_today(db, date(2026, 1, 1))
+    instrument = _instrument(db, ctx, quote_currency="EUR")
+    _tx(db, ctx, instrument.id, day="2025-12-15", quantity="10", unit_price="100", fx="1")
+    _price(db, ctx, instrument.id, "2025-12-31", "105")
+    _price(db, ctx, instrument.id, "2026-01-01", "110")
+
+    page = performance_page(db.factory, ctx, range_code="ytd")
+    ytd = next(period for period in page.periods if period.code == "ytd")
+
+    assert page.today == ytd.end == date(2026, 1, 1)
+    assert page.range_start == ytd.start == date(2025, 12, 31)
+    assert [point.date for point in page.chart] == [date(2025, 12, 31), date(2026, 1, 1)]
+    assert ytd.start_value == Money(105_000, "EUR")
+    assert ytd.end_value == Money(110_000, "EUR")
+    assert ytd.change == Money(5_000, "EUR")
+    assert ytd.net_flows == Money(0, "EUR")
+    assert ytd.change_excluding_flows == Money(5_000, "EUR")
+    assert not ytd.annualized
+    assert ytd.xirr.rate is not None and ytd.display_rate is not None
+    assert ytd.display_rate == period_return(ytd.xirr.rate, 1)
+
+
+def test_ytd_on_january_first_with_a_same_day_purchase_has_no_xirr_solution(
+    db: WorkspaceDb, team: WorkspaceDb
+) -> None:
+    ctx = _set_today(db, date(2026, 1, 1))
+    instrument = _instrument(db, ctx, quote_currency="EUR")
+    _tx(db, ctx, instrument.id, day="2026-01-01", quantity="10", unit_price="100", fx="1")
+
+    page = performance_page(db.factory, ctx, range_code="ytd")
+    ytd = next(period for period in page.periods if period.code == "ytd")
+
+    assert page.range_start == ytd.start == date(2025, 12, 31)
+    assert [point.date for point in page.chart] == [date(2026, 1, 1)]
+    assert ytd.start_value == Money(0, "EUR")
+    assert ytd.end_value == Money(100_000, "EUR")
+    assert ytd.net_flows == Money(100_000, "EUR")
+    assert ytd.change_excluding_flows == Money(0, "EUR")
+    assert ytd.change_tenths is None
+    assert ytd.xirr.reason is XirrFailure.NO_SOLUTION
+    assert ytd.display_rate is None
+
+
+def test_ytd_includes_dec_31_transactions_in_the_opening_close(
+    db: WorkspaceDb, team: WorkspaceDb
+) -> None:
+    ctx = _set_today(db, date(2026, 3, 10))
+    instrument = _instrument(db, ctx, quote_currency="EUR")
+    _tx(db, ctx, instrument.id, day="2025-12-15", quantity="5", unit_price="100", fx="1")
+    _tx(db, ctx, instrument.id, day="2025-12-31", quantity="5", unit_price="120", fx="1")
+    _tx(db, ctx, instrument.id, day="2026-01-01", quantity="5", unit_price="100", fx="1")
+    _price(db, ctx, instrument.id, "2026-03-10", "130")
+
+    page = performance_page(db.factory, ctx, range_code="ytd")
+    ytd = next(period for period in page.periods if period.code == "ytd")
+
+    assert page.range_start == ytd.start == date(2025, 12, 31)
+    assert page.chart[0].date == date(2025, 12, 31)
+    assert ytd.start_value == Money(120_000, "EUR")
+    assert ytd.net_flows == Money(50_000, "EUR")
+    assert ytd.end_value == Money(195_000, "EUR")
+    assert ytd.change == Money(75_000, "EUR")
+    assert ytd.change_excluding_flows == Money(25_000, "EUR")
+
+
+def test_ytd_opening_is_incomplete_when_dec_31_history_is_unavailable(
+    db: WorkspaceDb, team: WorkspaceDb
+) -> None:
+    ctx = _set_today(db, date(2026, 3, 10))
+    legacy = _instrument(db, ctx, quote_currency="EUR")
+    with db.factory.begin() as session:
+        InvestmentTransactionRepository(session, ctx).create(
+            instrument_id=legacy.id,
+            date=None,
+            type="buy",
+            quantity=Decimal("10"),
+            unit_price=Decimal("100"),
+            quote_currency="EUR",
+            fee_minor=0,
+            fx_to_base=Decimal("1"),
+        )
+    _tx(
+        db,
+        ctx,
+        legacy.id,
+        day="2025-12-20",
+        type_value="sell",
+        quantity="4",
+        unit_price="120",
+        fx="1",
+    )
+
+    page = performance_page(db.factory, ctx, range_code="ytd")
+    ytd = next(period for period in page.periods if period.code == "ytd")
+
+    assert page.range_start == ytd.start == date(2025, 12, 31)
+    assert page.chart and page.chart[0].date == date(2025, 12, 31)
+    assert all(point.incomplete for point in page.chart)
+    assert ytd.incomplete
+    assert ytd.xirr.reason is XirrFailure.INCOMPLETE
+    assert ytd.change_tenths is None and ytd.display_rate is None
 
 
 def test_value_history_skips_the_period_maths(db: WorkspaceDb, team: WorkspaceDb) -> None:

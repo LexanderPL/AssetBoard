@@ -40,14 +40,20 @@ to it. For any other setting (SMTP, OIDC and so on), copy the file to `compose.y
 variable under `environment:`. Compose publishes the app on
 `127.0.0.1:8000`; put a reverse proxy in front before exposing it, and set
 `ASSETBOARD_BASE_URL` and `ASSETBOARD_TRUSTED_PROXIES`
-([Reverse proxies](../deployment.md#reverse-proxies)).
+([Reverse proxies](../deployment.md#reverse-proxies)). For internet-facing use, follow the
+[deployment profiles](../deployment.md#deployment-profiles) and
+[account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting):
+HTTPS, a proxy-only trusted address, administrator MFA with tested recovery, and a separate
+instance/volume for the public demo.
 
 ## Upgrade
 
-Back up first ([Backups](../deployment.md#backups)), then point `ASSETBOARD_IMAGE` at the new
-version and run `docker compose -f compose.example.yaml up -d --no-build`. Pending database
-migrations are applied at startup. Read the [Upgrading](../deployment.md#upgrading) notes for the
-versions you skip.
+Back up first ([Backups](../deployment.md#backups)), and run the isolated
+[recovery drill](../backup.md#recovery-drill) against a scratch copy. Then point
+`ASSETBOARD_IMAGE` at the new version and run
+`docker compose -f compose.example.yaml up -d --no-build`. Pending database migrations are
+applied at startup. Read the [Upgrading](../deployment.md#upgrading) notes for the versions you
+skip.
 
 ## Proxmox
 

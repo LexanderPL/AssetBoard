@@ -2956,7 +2956,9 @@ msgstr ""
 msgid "This month: in vs out"
 msgstr ""
 
-msgid "The current month's income, spending and what is left."
+msgid ""
+"The current month's earnings, spending, saved / invested and what is left"
+" from earnings; withdrawals from savings are not included."
 msgstr ""
 
 msgid "This month: expenses by category"
@@ -8988,6 +8990,11 @@ msgid "Return"
 msgstr ""
 
 msgid ""
+"Year to date opens at the previous 31 December close, so trades and "
+"dividends on 1 January count as this year's flows."
+msgstr ""
+
+msgid ""
 "No dated investment transactions yet. Record a purchase to see "
 "performance."
 msgstr ""
@@ -11248,14 +11255,17 @@ msgstr ""
 #, python-format
 msgid ""
 "Earned %(earned)s: spent %(spent)s, saved or invested %(saved)s, left "
-"%(net)s."
+"from earnings %(net)s."
 msgstr ""
 
 #, python-format
 msgid "Spending and saving exceed earnings by %(amount)s."
 msgstr ""
 
-msgid "Left"
+msgid "Left from earnings"
+msgstr ""
+
+msgid "Does not include withdrawals from savings."
 msgstr ""
 
 #, python-format
@@ -11300,11 +11310,11 @@ msgid "Out %(total)s: spent %(spent)s, saved or invested %(saved)s."
 msgstr ""
 
 #, python-format
-msgid "Short by %(amount)s: more went out than came in."
+msgid "Short by %(amount)s including withdrawals: more went out than came in."
 msgstr ""
 
 #, python-format
-msgid "Left %(amount)s."
+msgid "Left %(amount)s including withdrawals."
 msgstr ""
 
 #, python-format
@@ -11314,11 +11324,11 @@ msgid ""
 msgstr ""
 
 #, python-format
-msgid "If everything pending arrives, short by %(amount)s."
+msgid "If everything pending arrives, short by %(amount)s including withdrawals."
 msgstr ""
 
 #, python-format
-msgid "If everything pending arrives, left %(amount)s."
+msgid "If everything pending arrives, left %(amount)s including withdrawals."
 msgstr ""
 
 msgid "In"
@@ -11328,15 +11338,21 @@ msgstr ""
 msgid "earned %(earned)s + withdrawn %(withdrawn)s"
 msgstr ""
 
-msgid "Short by"
+msgid "Short by including withdrawals"
+msgstr ""
+
+msgid "Left including withdrawals"
 msgstr ""
 
 #, python-format
-msgid "short by %(amount)s if everything pending arrives"
+msgid "short by %(amount)s including withdrawals if everything pending arrives"
 msgstr ""
 
 #, python-format
-msgid "%(amount)s if everything pending arrives"
+msgid "%(amount)s including withdrawals if everything pending arrives"
+msgstr ""
+
+msgid "Includes withdrawals from savings."
 msgstr ""
 
 msgid "Striped: pending, not confirmed yet"
@@ -15717,5 +15733,37 @@ msgstr ""
 #~ msgstr ""
 
 #~ msgid "Not defined: net worth at FIRE is not positive."
+#~ msgstr ""
+
+#~ msgid "The current month's income, spending and what is left."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Earned %(earned)s: spent %(spent)s, saved "
+#~ "or invested %(saved)s, left %(net)s."
+#~ msgstr ""
+
+#~ msgid "Left"
+#~ msgstr ""
+
+#~ msgid "Short by %(amount)s: more went out than came in."
+#~ msgstr ""
+
+#~ msgid "Left %(amount)s."
+#~ msgstr ""
+
+#~ msgid "If everything pending arrives, short by %(amount)s."
+#~ msgstr ""
+
+#~ msgid "If everything pending arrives, left %(amount)s."
+#~ msgstr ""
+
+#~ msgid "Short by"
+#~ msgstr ""
+
+#~ msgid "short by %(amount)s if everything pending arrives"
+#~ msgstr ""
+
+#~ msgid "%(amount)s if everything pending arrives"
 #~ msgstr ""
 
