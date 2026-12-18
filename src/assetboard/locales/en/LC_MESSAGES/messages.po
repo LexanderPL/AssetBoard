@@ -8988,6 +8988,11 @@ msgid "Return"
 msgstr ""
 
 msgid ""
+"Year to date opens at the previous 31 December close, so trades and "
+"dividends on 1 January count as this year's flows."
+msgstr ""
+
+msgid ""
 "No dated investment transactions yet. Record a purchase to see "
 "performance."
 msgstr ""
