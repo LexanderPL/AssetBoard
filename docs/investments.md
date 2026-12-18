@@ -479,7 +479,9 @@ time, and the money-weighted return for standard periods. It is read-only.
   profit still include undated purchases.
 - **Dividends and splits**: a dividend's net amount in the base currency is a positive XIRR cash
   flow and reduces net invested capital; splits are not cash flows. Neither is used as a
-  transaction-price observation.
+  transaction-price observation. A dividend dated on the closing day is netted with that day's
+  closing value before XIRR is solved; the event-level cash flow list still contains both
+  entries.
 - **Ranges**: the chart opens on **1 year**. YTD, 3 years, 5 years and all time are also
   available. Ranges up to 90 days use daily points; longer ranges use weekly points, and an
   all-time range over five years uses monthly points. The end date is always included. Points
@@ -501,12 +503,25 @@ time, and the money-weighted return for standard periods. It is read-only.
 - **Periods**: 1 month, 3 months, year to date, 1 year and all time. The table shows start and
   end value, absolute and percentage value change, net flows, **Δ value − net flows** (the gain
   not explained by deposits or withdrawals), and the return.
-- **XIRR**: start value is a negative cashflow at the end of the start date (after that day's
-  trades); buys after the start are negative and sells positive; the end value is positive.
-  All-time starts at zero on the day before the first dated transaction, so every flow is
-  included. XIRR uses actual/365. Periods shorter than 365 days show the period money-weighted
-  return, `(1 + annual rate)^(days/365) − 1`, labelled *Period return*; periods of 365 days or
-  more (1 year, or an all-time history at least that long) show the annualised XIRR.
+- **XIRR**: cash flows are netted per calendar date before solving and dates whose net flow is
+  zero are dropped, so a buy and sell of the same amount on one day cancel. Start value is a
+  negative cashflow at the end of the start date (after that day's trades); buys after the start
+  are negative and sells, dividends and the end value are positive. Dividends and the closing
+  value on the same date net together. All-time starts at zero on the day before the first dated
+  transaction, so every flow is included. If no net flows remain, the return is undefined
+  because there are no cash flows; flows with only one sign are undefined because there is no
+  sign change (a cancelling first day followed only by a positive flow is one example). A zero
+  return and a negative return are valid and display normally. XIRR uses actual/365 and a
+  bounded finite rate domain above -1. With at most one change of sign the sequence has one
+  unique root; flows with multiple sign changes are root-isolated and only a single verified,
+  non-tangent root is accepted. Ambiguous multiple roots, tangent/multiple roots, no root or a
+  rate outside the supported domain are undefined; an ambiguous flow is never guessed. Periods
+  shorter than 365 days show the period money-weighted return,
+  `(1 + annual rate)^(days/365) − 1`, labelled *Period return*; periods of 365 days or more
+  (1 year, or an all-time history at least that long) show the annualised XIRR. An undefined
+  return shows “—” next to the period label (*Annualised XIRR* or *Period return*) with a short
+  translated note explaining why. An incomplete start or end keeps its **Incomplete data** badge
+  instead.
 - **Chart and table**: the value line and invested-capital line enclose the gain band. Without
   JavaScript the period table and the plotted-data table remain available.
 
