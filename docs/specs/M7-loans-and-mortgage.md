@@ -203,6 +203,13 @@ Service layer calls build_schedule(); templates only render. Tests: service retu
 - Build errors are mapped to short translated explanations; the schedule, charts and CSV are
   omitted until the terms can produce a schedule.
 
+**Maintenance (v0.8.11).** The loan list loads every schedule loan and its rate changes, costs,
+overpayments, reconciled payments, checkpoints, transfers and reference-rate data through the
+shared workspace-scoped `load_loan_views_in_session` loader (the FIRE resolver uses the same
+loader with tolerant rates; the list passes `tolerant_rates=False` to keep strict missing-start
+behavior). The query count is constant per request instead of growing with the number of loans,
+while list order, active/archived views, figures, statuses and schedule errors are unchanged.
+
 **List and schedule UX (after 0.6.4).** The loans list is a small portfolio: remaining principal,
 current monthly installments, the projected amount due in the next 30 days (after today through
 30 days later) and the balance-weighted average current rate. A loan whose schedule cannot be

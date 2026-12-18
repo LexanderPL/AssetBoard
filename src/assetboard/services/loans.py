@@ -945,16 +945,22 @@ def _portfolio_summary(rows: tuple[LoanListRow, ...], currency: str) -> LoanPort
 def list_loans(
     factory: sessionmaker[Session], ctx: Context, *, include_archived: bool = True
 ) -> LoanPage:
-    """The loan list, or only its active rows when a caller does not need archived loans."""
+    """The loan list, or only its active rows when a caller does not need archived loans.
+
+    Views load in one bounded workspace-scoped pass (no per-loan N+1); schedule figures are
+    then computed outside the session. Missing rate anchors stay strict, matching
+    ``load_loan_view_in_session``.
+    """
     require_role(ctx, Role.VIEWER)
     today = ctx.clock.today(ctx.workspace.timezone)
     with factory() as session:
-        rows = LoanRepository(session, ctx).ordered(include_archived=include_archived)
-        views = [
-            _load_loan_view(session, ctx, row, today)
-            for row in rows
-            if row.kind != LoanKind.INSTALLMENT_PLAN.value
-        ]
+        views = load_loan_views_in_session(
+            session,
+            ctx,
+            today=today,
+            include_archived=include_archived,
+            tolerant_rates=False,
+        )
     # Import here: loan_schedule imports this module for LoanView and the schedule helpers.
     from assetboard.services import loan_schedule as schedule_service
 
@@ -993,14 +999,16 @@ def load_loan_views_in_session(
     today: date,
     include_archived: bool = True,
     loan_ids: Collection[UUID] | None = None,
+    tolerant_rates: bool = True,
 ) -> list[LoanView]:
     """Every schedule loan's view in a bounded number of queries (no per-loan N+1).
 
     Rates, cost components, overpayments, checkpoints and reference-rate values are loaded once
     and grouped by loan (or reference rate). Installment plans are not schedule loans and are
-    omitted, matching ``list_loans``. The rate fields tolerate a loan whose start is missing so a
-    caller such as the FIRE resolver can still show the row with a reason; schedule builders then
-    raise their own error for that loan.
+    omitted, matching ``list_loans``. ``tolerant_rates`` defaults to True for the FIRE resolver,
+    whose live-loan rows tolerate a missing start so the caller can report a schedule error;
+    the loan list passes False to keep its strict rate-anchor behavior. Schedule builders raise
+    their own error for a loan whose schedule cannot be built.
     """
     repository = LoanRepository(session, ctx)
     requested = set(loan_ids) if loan_ids is not None else None
@@ -1060,7 +1068,7 @@ def load_loan_views_in_session(
             transfers_by_loan.get(row.id, []),
             reference_data,
             today,
-            tolerant_rates=True,
+            tolerant_rates=tolerant_rates,
             reconciled_overpayments=reconciled_by_loan.get(row.id, ()),
         )
         for row in rows

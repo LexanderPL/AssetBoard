@@ -127,7 +127,9 @@ on or before its date; later transfers add to it.
 
 ## The loan list
 
-**Loans** is a small portfolio view of the loans that are not archived.
+**Loans** is a small portfolio view of the loans that are not archived. The list loads all loans
+and their schedule inputs in one bounded pass, so its database work does not grow with the number
+of loans; figures, statuses and totals use the same schedule engine as the loan page.
 
 - The portfolio panel above the table totals the remaining principal, the current monthly
   installments, the amount due in the next 30 days and the balance-weighted average current

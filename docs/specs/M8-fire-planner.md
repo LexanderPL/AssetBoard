@@ -282,10 +282,11 @@ live recalculation via HTMX with debounce. The UI calls the service that calls p
   results. A linked block prevents projection instead of becoming zero. `scenario_results`
   loads the saved detail, linked inputs and suggestions; the preview validates posted modes and
   exclusions, resolves them read-only and never writes. Manual behaviour is unchanged.
-- Loan suggestions load every non-archived schedule loan in bulk (new
-  `load_loan_views_in_session` plus `for_loans`/`by_ids`/`for_rates` repository methods), build
-  the schedule and summarize it. The suggested annual amount is the next up to twelve
-  contractual rows after today using interest + principal + costs and excluding overpayments.
+- Loan suggestions load every non-archived schedule loan in bulk (through the shared
+  `load_loan_views_in_session` loader plus `for_loans`/`by_ids`/`for_rates` repository
+  methods), build the schedule and summarize it. The suggested annual amount is the next up to
+  twelve contractual rows after today using interest + principal + costs and excluding
+  overpayments.
   States are `available`, `already_paid_off`, `archived` (no card), `schedule_error`,
   `out_of_window`, `currency_mismatch`, `amount_invalid` and `already_added`. One-click
   `POST /fire/{id}/loan-payoff` is a full POST outside the preview form: CSRF, editor-only,
