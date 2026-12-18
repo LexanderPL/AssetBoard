@@ -6,14 +6,16 @@ marked **operator** below. Do not tick a box until the command has been run agai
 and tag named in that step; record the command and result in the
 [execution record](#execution-record).
 
+Tracking: [#83 — F9.8 Release v1.0](https://github.com/LexanderPL/AssetBoard/issues/83).
+
 **Release hold (2026-11-20).** The owner's v1.0 hold remains in place: `main` keeps the
 pre-alpha README status, the draft release PR #397 is based on an older `main`, and no v1.0
 tag or image has been published. Do not merge #397, change the README status, tag or publish while the
 hold is in place. When the owner lifts it, merge current `main` into #397 (keeping the 1.0
 README/changelog), resolve the version files, then run this checklist.
 
-Target: `v1.0.0`, from the previous release tag `v0.8.5`, with the image
-`ghcr.io/lexanderpl/assetboard` for `linux/amd64` and `linux/arm64`.
+Target: `v1.0.0`, from the previous stable release tag (`PREVIOUS_TAG`, currently `v0.8.11`), with
+the image `ghcr.io/lexanderpl/assetboard` for `linux/amd64` and `linux/arm64`.
 
 F9.7 (documentation, screenshots and the i18n completeness report) is a required pre-tag step
 but is delivered by a separate change. If F9.7 is not merged, stop at step 1. This checklist
@@ -61,7 +63,10 @@ data directory into the test.
 ```bash
 export VERSION=1.0.0
 export IMAGE=ghcr.io/lexanderpl/assetboard
-export PREVIOUS_TAG=v0.8.5
+# Previous stable release before 1.0; update if another 0.8.x ships first.
+export PREVIOUS_TAG=v0.8.11
+# Intentionally older tag for the separate forward-only migration rehearsal.
+export OLDER_SCHEMA_TAG=v0.8.2
 git checkout <release-pr-merge-commit>
 docker build --build-arg VERSION=v${VERSION} -t assetboard:release-candidate .
 ```
@@ -96,11 +101,12 @@ docker build --build-arg VERSION=v${VERSION} -t assetboard:release-candidate .
   `assetboard restore` into a clean volume, signs in with the original account and compares the
   data and key hash.
 
-- [ ] Forward-only migrations on a copy of demo data. Use an older tag whose schema predates the
+- [ ] Forward-only migrations on a copy of demo data. Keep this older-schema rehearsal separate
+      from the previous-release upgrade above: use `OLDER_SCHEMA_TAG`, whose schema predates the
       newest migration, not the immediately previous tag when both already share a revision:
 
   ```bash
-  scripts/release_checks.sh upgrade "$IMAGE:0.8.2" assetboard:release-candidate \
+  scripts/release_checks.sh upgrade "$IMAGE:${OLDER_SCHEMA_TAG#v}" assetboard:release-candidate \
     --require-migration
   ```
 
@@ -170,8 +176,9 @@ record them.
   ```
 
 - [ ] Record the before/after Alembic revisions printed by the script. If they are equal,
-      record that no migration was pending between 0.8.3 and 1.0.0; the forward-only check in
-      step 6 still exercises the migration path with an older tag.
+      record that no migration was pending between `${PREVIOUS_TAG#v}` and `$VERSION`; the
+      forward-only check in step 6 still exercises the migration path with the older tag
+      (`OLDER_SCHEMA_TAG`).
 - [ ] The script signs in with the original account after the upgrade and compares the data
       rows; it removes the container on exit. To click through the pages yourself, rerun with
       `--keep`:
@@ -186,10 +193,12 @@ record them.
 
 ## 6. Migrations forward-only on a copy of demo data
 
-- [ ] Run the migration rehearsal with an older tag that predates the newest migration:
+- [ ] Run the separate migration rehearsal with `OLDER_SCHEMA_TAG`, an older tag that predates
+      the newest migration:
 
   ```bash
-  scripts/release_checks.sh upgrade "$IMAGE:0.8.2" "$IMAGE:$VERSION" --require-migration
+  scripts/release_checks.sh upgrade "$IMAGE:${OLDER_SCHEMA_TAG#v}" "$IMAGE:$VERSION" \
+    --require-migration
   ```
 
 - [ ] The script must print the applied revision range, `schema_newer` from the older image,
@@ -238,9 +247,10 @@ record them.
 - [ ] Download the assets to a scratch directory and verify them independently:
 
   ```bash
-  gh release download "v$VERSION" --dir "/tmp/assetboard-v$VERSION" --clobber
-  (cd "/tmp/assetboard-v$VERSION" && sha256sum --check --strict SHA256SUMS)
-  python3 -c 'import json,glob; [json.load(open(p)) for p in glob.glob("/tmp/assetboard-v$VERSION/*-sbom.cdx.json")]'
+  ASSETBOARD_ASSET_DIR=$(mktemp -d)
+  gh release download "v$VERSION" --dir "$ASSETBOARD_ASSET_DIR" --clobber
+  (cd "$ASSETBOARD_ASSET_DIR" && sha256sum --check --strict SHA256SUMS)
+  python3 -c 'import json,glob,sys; [json.load(open(p, encoding="utf-8")) for p in glob.glob(sys.argv[1] + "/*-sbom.cdx.json")]' "$ASSETBOARD_ASSET_DIR"
   ```
 
 - [ ] The release files are attached to the release for `v1.0.0`, not to an older tag.
@@ -248,9 +258,10 @@ record them.
 ## 9. Notes, documentation, screenshots and i18n
 
 - [ ] The GitHub release body contains upgrade notes: back up the database and `secret_key`
-      before upgrading, migrations run at startup, `/readyz` reports when they finish, a
-      database written by 1.0 cannot be used by a release with an older schema (0.8.2 and
-      earlier; 0.8.3 shares the 1.0 revision), and rollback means restoring the backup.
+      before upgrading. Migrations run at startup, and `/readyz` reports when they finish.
+      An older image cannot read a database after it migrates to a schema revision that image
+      does not recognize. AssetBoard 0.8.2 and earlier predate the rehearsal schema revision.
+      Check the revisions printed by the release checks. Roll back by restoring the backup.
 - [ ] `docs/deployment.md` has the 1.0 upgrade notes and the image-tag rule. `README.md` and the
       install pages point at the current release.
 - [ ] F9.7's screenshot script has been run against the demo data in light/dark and
@@ -279,13 +290,13 @@ reason.
 | 0 | Unit, browser and security checks | `make check`, browser pytest, Security workflow |  |  |
 | 1 | Release PR is 1.0.0 | PR link, version files diff |  |  |
 | 2 | Candidate fresh install | `release_checks.sh fresh-install assetboard:release-candidate` |  |  |
-| 2 | Candidate upgrade from v0.8.5 | `release_checks.sh upgrade …` |  |  |
+| 2 | Candidate upgrade from previous stable release (`PREVIOUS_TAG`) | `release_checks.sh upgrade …` |  |  |
 | 2 | Candidate backup/restore | `release_checks.sh backup-restore …` |  |  |
 | 2 | Candidate forward-only migration | `release_checks.sh upgrade … --require-migration` |  |  |
 | 3 | Tag and publish | Release Please run, Docker workflow run |  |  |
 | 4 | Published fresh install | `release_checks.sh fresh-install "$IMAGE:$VERSION"` |  |  |
 | 5 | Published upgrade from previous tag | `release_checks.sh upgrade …` |  |  |
-| 6 | Published forward-only migration | `release_checks.sh upgrade 0.8.2 … --require-migration` |  |  |
+| 6 | Published forward-only migration from `OLDER_SCHEMA_TAG` | `release_checks.sh upgrade "${OLDER_SCHEMA_TAG#v}" … --require-migration` |  |  |
 | 7 | Tags and multi-arch manifests | `release_checks.sh verify-tags …`, digest |  |  |
 | 8 | Trivy, pip-audit, SBOM, assets | Workflow runs, `sha256sum --check` |  |  |
 | 9 | Notes, docs, screenshots, i18n | Links and F9.7 report |  |  |

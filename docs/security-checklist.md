@@ -40,8 +40,8 @@ These are the rows marked **Gap**. They are known limitations, not hidden except
 
 ## How this is verified
 
-- `TMPDIR=/home/alex/.cache/assetboard-pytest PYTEST_WORKERS=2 make check`
-- `ASSETBOARD_RUN_BROWSER_TESTS=1 TMPDIR=/home/alex/.cache/assetboard-pytest uv run pytest tests/browser -q -n 1 --no-cov`
+- `TMPDIR=$(mktemp -d) PYTEST_WORKERS=2 make check`
+- `ASSETBOARD_RUN_BROWSER_TESTS=1 TMPDIR=$(mktemp -d) uv run pytest tests/browser -q -n 1 --no-cov`
 - `.github/workflows/security.yml`: `pip-audit` (unknown severity blocks), the third-party
   notice freshness check, and a weekly image build with the Trivy gate.
 - `.github/workflows/docker.yml`: Trivy image scan of the amd64 and native arm64 images (report
