@@ -42,7 +42,7 @@
   <section class="panel mt-4 p-4 sm:p-6" aria-labelledby="plan-progress-heading" data-fire-progress="plan" data-progress-bp="{{ progress_bp if progress_bp is not none else '' }}">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
-        <h2 id="plan-progress-heading" class="text-base font-semibold">{{ _("Plan progress") }} {% if horizon_rule %}{{ hint(_("Not used by Portfolio lasts to the horizon: the rule has no rate-based FIRE number.")) }}{% else %}{{ hint(_("Starting portfolio divided by the FIRE number: the portfolio the independence rule requires at FIRE. 100%% means the starting portfolio meets that threshold; net worth at FIRE is shown separately.")) }}{% endif %}</h2>
+        <h2 id="plan-progress-heading" class="text-base font-semibold">{{ _("Plan progress") }} {% if horizon_rule %}{{ hint(_("Not used by Portfolio lasts to the horizon: the rule has no rate-based FIRE number.")) }}{% else %}{{ hint(_("Starting portfolio divided by the FIRE number for the projected FIRE year. Check Years to FIRE for timing. Under Returns cover expenses, the portfolio must exceed the threshold, so 100%% alone does not establish readiness.")) }}{% endif %}</h2>
         <p class="mt-1 text-3xl font-semibold tabular-nums" data-fire-progress-label>{% if progress_bp is none %}—{% else %}{{ format_rate_short(progress_bp, locale) }}{% endif %}</p>
       </div>
     </div>

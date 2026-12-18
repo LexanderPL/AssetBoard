@@ -388,7 +388,7 @@ def test_the_metrics_show_fire_number_with_year_and_plan_progress(owner) -> None
     assert "return above inflation when returns must cover expenses" in page.text
     assert "Plan progress" in page.text
     assert "Starting portfolio divided by the FIRE number" in page.text
-    assert "net worth at FIRE is shown separately" in page.text
+    assert "Check Years to FIRE for timing." in page.text
     assert "All amounts are nominal" in page.text
     assert "Nominal amounts. The first age after income stops" in page.text
     assert "Sheet progress" not in page.text
@@ -538,6 +538,8 @@ def test_strict_returns_cover_equality_does_not_fire_now(owner) -> None:
     assert "data-fire-progress-starting>€600,000.00<" in page.text
     assert "data-fire-progress-target>€600,000.00<" in page.text
     assert "data-fire-progress-wealth>€631,500.00<" in page.text
+    assert "the portfolio must exceed the threshold" in page.text
+    assert "100% alone does not establish readiness" in page.text
     assert "data-fire-progress-fill" in page.text
 
 

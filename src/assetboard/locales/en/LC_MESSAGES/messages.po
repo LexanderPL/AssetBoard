@@ -7307,9 +7307,10 @@ msgstr ""
 
 #, python-format
 msgid ""
-"Starting portfolio divided by the FIRE number: the portfolio the "
-"independence rule requires at FIRE. 100%% means the starting portfolio "
-"meets that threshold; net worth at FIRE is shown separately."
+"Starting portfolio divided by the FIRE number for the projected FIRE "
+"year. Check Years to FIRE for timing. Under Returns cover expenses, the "
+"portfolio must exceed the threshold, so 100%% alone does not establish "
+"readiness."
 msgstr ""
 
 msgid "Net worth at FIRE"

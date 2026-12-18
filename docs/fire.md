@@ -345,11 +345,11 @@ The plan page shows nominal values only:
   **Net worth at FIRE** stays visible separately. The bar fills in success colour and is capped
   visually at 100%; the accessible value keeps the exact percentage. When FIRE is not reached or
   the FIRE number is not positive, the bar is muted and the page explains why. It is the starting
-  portfolio divided by the FIRE number, so 100% means the starting portfolio meets that FIRE
-  threshold; projected closing net worth at FIRE includes the FIRE year's growth and is not the
-  progress denominator. Under **Returns cover expenses** the threshold comparison stays strict,
-  so equality does not reach FIRE. **Portfolio lasts to the horizon** has no rate-based FIRE
-  number, so its progress is not defined and the card says so;
+  portfolio divided by the FIRE number for the projected FIRE year. Read **Years to FIRE**
+  to see when the plan first qualifies. Under **Returns cover expenses**, the portfolio must
+  exceed the threshold, so progress can show 100% even when FIRE is still a year away.
+  Projected closing net worth includes the FIRE year's growth. **Portfolio lasts to the horizon**
+  has no rate-based FIRE number, so its progress is not defined and the card says so;
 - the sustainability check: the nominal depletion age and the lowest nominal net worth after
   income stops;
 - a clear block instead of results when the annual expense line would be negative in any year.
