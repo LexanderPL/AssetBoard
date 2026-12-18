@@ -9669,28 +9669,41 @@ msgstr ""
 msgid "Unit prices and fees are in this currency."
 msgstr "Ceny jednostkowe i opłaty są w tej walucie."
 
-msgid "Risk tier override"
-msgstr "Nadpisanie poziomu ryzyka"
+msgid "Allocation"
+msgstr "Alokacja"
 
+#, python-format
+msgid "One asset class (100%%)"
+msgstr "Jedna klasa aktywów (100%%)"
+
+msgid "Split across classes"
+msgstr "Podział na klasy aktywów"
+
+msgid "Choose an asset class"
+msgstr "Wybierz klasę aktywów"
+
+#, python-format
 msgid ""
-"Blank uses the tier of each allocated asset class; an override puts the "
-"whole instrument in one tier."
+"How much of this instrument's value belongs to each asset class. Use 0 to"
+" leave a class out; the weights must total exactly 100%%."
 msgstr ""
-"Puste używa poziomu każdej przypisanej klasy aktywów; nadpisanie "
-"przypisuje cały instrument do jednego poziomu."
+"Jaka część wartości tego instrumentu należy do każdej klasy aktywów. "
+"Wpisz 0, aby pominąć klasę; wagi muszą sumować się dokładnie do 100%%."
 
-msgid "Unit label"
-msgstr "Nazwa jednostki"
+#, python-format
+msgid "Weight (%%)"
+msgstr "Waga (%%)"
 
-msgid ""
-"Leave empty for the type's default (share, coin, oz, property). A "
-"currency instrument always uses its currency code."
-msgstr ""
-"Pozostaw puste, aby użyć domyślnej nazwy typu (udział, moneta, uncja, "
-"nieruchomość). Instrument walutowy zawsze używa kodu waluty."
+#, python-format
+msgid "Weight for %(name)s"
+msgstr "Waga dla %(name)s"
 
-msgid "Price source"
-msgstr "Źródło ceny"
+#, python-format
+msgid "Weights must total exactly 100%%."
+msgstr "Wagi muszą sumować się dokładnie do 100%%."
+
+msgid "Automatic pricing"
+msgstr "Automatyczne pobieranie cen"
 
 msgid "Provider"
 msgstr "Dostawca"
@@ -9726,28 +9739,28 @@ msgstr ""
 msgid "Test lookup"
 msgstr "Testowe pobranie"
 
-msgid "Allocation"
-msgstr "Alokacja"
+msgid "Risk tier and unit label"
+msgstr "Poziom ryzyka i nazwa jednostki"
 
-#, python-format
+msgid "Risk tier override"
+msgstr "Nadpisanie poziomu ryzyka"
+
 msgid ""
-"How much of this instrument's value belongs to each asset class. Use 0 to"
-" leave a class out; the weights must total exactly 100%%."
+"Blank uses the tier of each allocated asset class; an override puts the "
+"whole instrument in one tier."
 msgstr ""
-"Jaka część wartości tego instrumentu należy do każdej klasy aktywów. "
-"Wpisz 0, aby pominąć klasę; wagi muszą sumować się dokładnie do 100%%."
+"Puste używa poziomu każdej przypisanej klasy aktywów; nadpisanie "
+"przypisuje cały instrument do jednego poziomu."
 
-#, python-format
-msgid "Weight (%%)"
-msgstr "Waga (%%)"
+msgid "Unit label"
+msgstr "Nazwa jednostki"
 
-#, python-format
-msgid "Weight for %(name)s"
-msgstr "Waga dla %(name)s"
-
-#, python-format
-msgid "Weights must total exactly 100%%."
-msgstr "Wagi muszą sumować się dokładnie do 100%%."
+msgid ""
+"Leave empty for the type's default (share, coin, oz, property). A "
+"currency instrument always uses its currency code."
+msgstr ""
+"Pozostaw puste, aby użyć domyślnej nazwy typu (udział, moneta, uncja, "
+"nieruchomość). Instrument walutowy zawsze używa kodu waluty."
 
 msgid "Save instrument"
 msgstr "Zapisz instrument"
@@ -16630,4 +16643,7 @@ msgstr "Usuń obszar roboczy…"
 
 #~ msgid "Not defined for this rule: it does not use a net-worth target."
 #~ msgstr "Nieokreślony dla tej reguły: nie używa celu wartości netto."
+
+#~ msgid "Price source"
+#~ msgstr "Źródło ceny"
 

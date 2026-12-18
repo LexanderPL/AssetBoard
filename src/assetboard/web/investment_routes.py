@@ -25,6 +25,7 @@ from assetboard.domain.instruments import (
     MAX_UNIT_LABEL_LENGTH,
     RISK_TIER_LABELS,
     RISK_TIER_SUBTITLES,
+    TYPE_DEFAULTS,
     TYPE_LABELS,
     InstrumentType,
     InvalidAllocation,
@@ -191,6 +192,8 @@ def _instrument_values(
             "type": InstrumentType.EQUITY.value,
             "quote_currency": base_currency,
             "unit_label": "",
+            "allocation_mode": "single",
+            "asset_class_id": "",
             "weights": {},
             "provider_key": "",
             "provider_symbol": "",
@@ -205,6 +208,10 @@ def _instrument_values(
         "provider_key": item.provider_key or "",
         "provider_symbol": item.provider_symbol or "",
         "risk_tier_override": item.risk_tier_override or "",
+        "allocation_mode": "single" if len(item.allocations) == 1 else "split",
+        "asset_class_id": str(item.allocations[0].asset_class_id)
+        if len(item.allocations) == 1
+        else "",
         "weights": {
             str(allocation.asset_class_id): _weight_text(allocation.weight_bp, locale)
             for allocation in item.allocations
@@ -315,6 +322,10 @@ def _instrument_body_context(
         "max_name_length": MAX_INSTRUMENT_NAME_LENGTH,
         "max_symbol_length": MAX_SYMBOL_LENGTH,
         "max_unit_label_length": MAX_UNIT_LABEL_LENGTH,
+        "default_units": {
+            kind.value: gettext(defaults.unit_label, request.state.locale)
+            for kind, defaults in TYPE_DEFAULTS.items()
+        },
         "type_options": _type_options(request),
         "risk_tier_options": _risk_tier_options(request, blank_label=_("Use the class tier")),
         "risk_tier_labels": _risk_tier_labels(request),
@@ -404,12 +415,25 @@ def _instrument_or_404(
 
 
 async def _allocation_input(
-    request: Request, locale: str
+    request: Request, locale: str, mode: str, asset_class_id: str
 ) -> tuple[list[tuple[UUID, int]], dict[str, str], str | None]:
-    """Parse ``weight_<class id>`` fields; blank and ``0`` mean "not allocated"."""
+    """Only parse the chosen mode. Older weight-only forms default to split."""
     form = await request.form()
     rows: list[tuple[UUID, int]] = []
-    raw: dict[str, str] = {}
+    raw = {
+        key.removeprefix("weight_"): value
+        for key, value in form.multi_items()
+        if key.startswith("weight_") and isinstance(value, str)
+    }
+    if mode == "single":
+        if not asset_class_id:
+            return [], raw, "allocation_required"
+        try:
+            return [(UUID(asset_class_id), 10_000)], raw, None
+        except ValueError:
+            return [], raw, "class_unknown"
+    if mode != "split":
+        return [], raw, "allocation_required"
     for key, value in form.multi_items():
         if not key.startswith("weight_") or not isinstance(value, str):
             continue
@@ -418,7 +442,6 @@ async def _allocation_input(
             class_id = UUID(text)
         except ValueError:
             return [], raw, "class_unknown"
-        raw[text] = value
         stripped = value.strip()
         if not stripped:
             continue
@@ -538,9 +561,13 @@ async def instrument_create(
     provider_key: FormStr = "",
     provider_symbol: FormStr = "",
     risk_tier_override: FormStr = "",
+    allocation_mode: FormStr = "split",
+    asset_class_id: FormStr = "",
 ) -> Response:
     locale = request.state.locale
-    rows, raw_weights, weight_error = await _allocation_input(request, locale)
+    rows, raw_weights, weight_error = await _allocation_input(
+        request, locale, allocation_mode, asset_class_id
+    )
     values = {
         "name": name,
         "symbol": symbol,
@@ -551,6 +578,8 @@ async def instrument_create(
         "provider_symbol": provider_symbol,
         "risk_tier_override": risk_tier_override,
         "weights": raw_weights,
+        "allocation_mode": allocation_mode,
+        "asset_class_id": asset_class_id,
     }
     if weight_error:
         return await run_in_threadpool(
@@ -609,10 +638,14 @@ async def instrument_update(
     provider_key: FormStr = "",
     provider_symbol: FormStr = "",
     risk_tier_override: FormStr = "",
+    allocation_mode: FormStr = "split",
+    asset_class_id: FormStr = "",
 ) -> Response:
     locale = request.state.locale
     item_id = _parse_uuid(instrument_id)
-    rows, raw_weights, weight_error = await _allocation_input(request, locale)
+    rows, raw_weights, weight_error = await _allocation_input(
+        request, locale, allocation_mode, asset_class_id
+    )
     values = {
         "name": name,
         "symbol": symbol,
@@ -623,6 +656,8 @@ async def instrument_update(
         "provider_symbol": provider_symbol,
         "risk_tier_override": risk_tier_override,
         "weights": raw_weights,
+        "allocation_mode": allocation_mode,
+        "asset_class_id": asset_class_id,
     }
     if weight_error:
         item = await run_in_threadpool(_instrument_or_404, request, ctx, item_id, locale=locale)

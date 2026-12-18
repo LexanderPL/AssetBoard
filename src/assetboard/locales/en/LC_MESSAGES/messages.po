@@ -8784,23 +8784,38 @@ msgstr ""
 msgid "Unit prices and fees are in this currency."
 msgstr ""
 
-msgid "Risk tier override"
+msgid "Allocation"
 msgstr ""
 
+#, python-format
+msgid "One asset class (100%%)"
+msgstr ""
+
+msgid "Split across classes"
+msgstr ""
+
+msgid "Choose an asset class"
+msgstr ""
+
+#, python-format
 msgid ""
-"Blank uses the tier of each allocated asset class; an override puts the "
-"whole instrument in one tier."
+"How much of this instrument's value belongs to each asset class. Use 0 to"
+" leave a class out; the weights must total exactly 100%%."
 msgstr ""
 
-msgid "Unit label"
+#, python-format
+msgid "Weight (%%)"
 msgstr ""
 
-msgid ""
-"Leave empty for the type's default (share, coin, oz, property). A "
-"currency instrument always uses its currency code."
+#, python-format
+msgid "Weight for %(name)s"
 msgstr ""
 
-msgid "Price source"
+#, python-format
+msgid "Weights must total exactly 100%%."
+msgstr ""
+
+msgid "Automatic pricing"
 msgstr ""
 
 msgid "Provider"
@@ -8831,25 +8846,23 @@ msgstr ""
 msgid "Test lookup"
 msgstr ""
 
-msgid "Allocation"
+msgid "Risk tier and unit label"
 msgstr ""
 
-#, python-format
+msgid "Risk tier override"
+msgstr ""
+
 msgid ""
-"How much of this instrument's value belongs to each asset class. Use 0 to"
-" leave a class out; the weights must total exactly 100%%."
+"Blank uses the tier of each allocated asset class; an override puts the "
+"whole instrument in one tier."
 msgstr ""
 
-#, python-format
-msgid "Weight (%%)"
+msgid "Unit label"
 msgstr ""
 
-#, python-format
-msgid "Weight for %(name)s"
-msgstr ""
-
-#, python-format
-msgid "Weights must total exactly 100%%."
+msgid ""
+"Leave empty for the type's default (share, coin, oz, property). A "
+"currency instrument always uses its currency code."
 msgstr ""
 
 msgid "Save instrument"
@@ -15667,5 +15680,8 @@ msgstr ""
 #~ msgstr ""
 
 #~ msgid "Not defined: net worth at FIRE is not positive."
+#~ msgstr ""
+
+#~ msgid "Price source"
 #~ msgstr ""
 

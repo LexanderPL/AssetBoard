@@ -359,11 +359,15 @@ backfilled with adjusted closes may still show a step until it is backfilled aga
 
 ## Allocation
 
-Every instrument's value is split across one or more asset classes with weights in percent. The
-weights must total **exactly 100%**; an instrument with no allocation cannot be saved. The page
-shows the running total and blocks the save button while it is not 100%, and the server checks
-the same rule. A single instrument may be split, for example 80% Stocks and 20% Bonds for a
-mixed fund.
+Choose **One asset class (100%)** and select a class to allocate the entire holding.
+For a mixed fund, choose **Split across classes** and enter percentages, for example 80% Stocks
+and 20% Bonds. The running total must equal **exactly 100%**. The server checks the selected
+mode only. Existing splits reopen with their weights filled in.
+
+Manual prices are the default for market-priced instruments. Expand **Automatic pricing** to
+choose a provider, enter its symbol and test the lookup. Expand **Risk tier and unit label**
+to override the class risk tier or the standard unit. Saved settings and validation errors
+open the relevant sections automatically.
 
 An archived class that an instrument already uses stays visible in its allocation editor; you
 can keep the weight or remove it, but you cannot add a new allocation to an archived class.
