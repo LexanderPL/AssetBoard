@@ -106,6 +106,7 @@
             <td class="whitespace-nowrap py-2 text-right tabular-nums">
               {% if row.return_value %}{{ row.return_value }}{% else %}—{% endif %}
               <span class="block text-xs text-muted">{{ row.return_label }}</span>
+              {% if row.return_note %}<span class="mt-1 block text-xs text-muted" data-performance-return-note>{{ row.return_note }}</span>{% endif %}
               {% if row.incomplete %}<span class="mt-1 inline-block rounded-full bg-warning-soft px-2 py-0.5 text-xs text-warning-strong">{{ _("Incomplete data") }}</span>{% endif %}
             </td>
           </tr>
