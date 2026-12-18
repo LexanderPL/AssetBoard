@@ -260,8 +260,8 @@ record them.
 - [ ] The GitHub release body contains upgrade notes: back up the database and `secret_key`
       before upgrading. Migrations run at startup, and `/readyz` reports when they finish.
       An older image cannot read a database after it migrates to a schema revision that image
-      does not recognize. Check the revisions printed by the release checks. Roll back by
-      restoring the backup.
+      does not recognize. AssetBoard 0.8.2 and earlier predate the rehearsal schema revision.
+      Check the revisions printed by the release checks. Roll back by restoring the backup.
 - [ ] `docs/deployment.md` has the 1.0 upgrade notes and the image-tag rule. `README.md` and the
       install pages point at the current release.
 - [ ] F9.7's screenshot script has been run against the demo data in light/dark and
