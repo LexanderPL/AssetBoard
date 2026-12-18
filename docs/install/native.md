@@ -132,6 +132,12 @@ of the app with HTTPS, and:
 - if the proxy runs on **another** machine, make the app listen on the network too (below), and
   allow port 8000 only from the proxy (a firewall rule, or the Proxmox firewall).
 
+Follow the [deployment profiles](../deployment.md#deployment-profiles) before internet-facing
+use: HTTPS, only the proxy in `ASSETBOARD_TRUSTED_PROXIES`, administrator TOTP or provider MFA
+with tested recovery, and a separate instance for the public demo. See the
+[account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting)
+and [Your account](../accounts.md#account-protection-mfa-and-recovery-decisions).
+
 With Caddy on the same machine, the whole Caddyfile can be:
 
 ```text

@@ -33,7 +33,11 @@ and expect changes.
   workspace base currency only (multi-currency ledger entry is future work), no bank sync,
   account reconciliation, split transactions, generic bank-CSV mapping or trash view, and
   optional integrations (SMTP, OIDC, notifications, price providers, update check) that stay off
-  unless you configure them.
+  unless you configure them. Before exposing an instance beyond your machine, follow the
+  [deployment profiles](docs/deployment.md#deployment-profiles) and the
+  [account protection decisions](docs/security-checklist.md#account-protection-decisions-for-public-self-hosting):
+  HTTPS, a single trusted proxy, administrator MFA/recovery, and a separate instance for the
+  public demo.
 
 ## Quick start
 
@@ -54,7 +58,10 @@ database and generated secret in a named volume. See the [deployment guide](docs
 reverse proxies (recommended before exposing the app beyond your machine), bind mounts, image
 publishing, and the complete environment-variable reference. The
 [security checklist](docs/security-checklist.md) records the ASVS Level 1 review and the known
-gaps.
+gaps; before exposing an instance beyond your machine, choose a
+[deployment profile](docs/deployment.md#deployment-profiles) and review the
+[account protection decisions](docs/security-checklist.md#account-protection-decisions-for-public-self-hosting)
+for HTTPS, trusted proxies, administrator MFA/recovery and keeping the public demo separate.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -97,6 +104,7 @@ make check
 
 - [Install guides](docs/install/README.md): Docker Compose, native systemd, Proxmox LXC and rootless Podman.
 - [Deployment guide](docs/deployment.md): the complete environment reference, first run, reverse proxies, backups and upgrading.
+- [Deployment profiles](docs/deployment.md#deployment-profiles) and [account protection decisions](docs/security-checklist.md#account-protection-decisions-for-public-self-hosting): local-only vs internet-facing controls, administrator MFA/recovery and public-demo separation.
 - [First run and sign-in](docs/deployment.md#first-run-and-sign-in): the setup token and the first administrator.
 - [Reverse proxies](docs/deployment.md#reverse-proxies): nginx, Caddy and Traefik examples, TLS, trusted proxies and body limits.
 - [OIDC sign-in](docs/auth/oidc.md) and [proxy authentication](docs/auth/proxy-auth.md): SSO and header-based sign-in.

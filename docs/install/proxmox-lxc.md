@@ -107,6 +107,12 @@ The app listens only inside the container (`127.0.0.1`). Pick one:
   (delete the `127.0.0.1`). Restart, then open `http://<container-ip>:8000`. Do not forward this
   port from your router to the internet; use a reverse proxy with HTTPS for that.
 
+Before exposing it to the internet, follow the
+[deployment profiles](../deployment.md#deployment-profiles): HTTPS behind the proxy, list only
+the proxy in `ASSETBOARD_TRUSTED_PROXIES`, enable administrator TOTP or provider MFA with tested
+recovery, and keep any public demo on its own instance/volume. See the
+[account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting).
+
 `ip -4 addr show eth0` in the container shows its address.
 
 ## 5. First run

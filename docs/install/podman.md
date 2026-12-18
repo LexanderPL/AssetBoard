@@ -71,6 +71,12 @@ slirp4netns) and may differ from the proxy's own address; `ASSETBOARD_TRUSTED_PR
 name the address the app sees. This has not been checked yet. Rootless containers cannot
 publish ports below 1024.
 
+Before exposing the app beyond loopback, follow the
+[deployment profiles](../deployment.md#deployment-profiles): HTTPS, only the proxy address in
+`ASSETBOARD_TRUSTED_PROXIES`, administrator TOTP or provider MFA with tested recovery, and a
+separate container/volume for the public demo. See the
+[account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting).
+
 ## Data
 
 The database and secret key are in the Podman volume `assetboard-data`

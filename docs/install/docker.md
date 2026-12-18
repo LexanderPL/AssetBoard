@@ -40,7 +40,11 @@ to it. For any other setting (SMTP, OIDC and so on), copy the file to `compose.y
 variable under `environment:`. Compose publishes the app on
 `127.0.0.1:8000`; put a reverse proxy in front before exposing it, and set
 `ASSETBOARD_BASE_URL` and `ASSETBOARD_TRUSTED_PROXIES`
-([Reverse proxies](../deployment.md#reverse-proxies)).
+([Reverse proxies](../deployment.md#reverse-proxies)). For internet-facing use, follow the
+[deployment profiles](../deployment.md#deployment-profiles) and
+[account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting):
+HTTPS, a proxy-only trusted address, administrator MFA with tested recovery, and a separate
+instance/volume for the public demo.
 
 ## Upgrade
 
