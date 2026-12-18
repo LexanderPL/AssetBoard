@@ -52,6 +52,37 @@ def _spend(app: OwnerApp, category: UUID, amount: str, direction: str = "expense
     assert app.post(f"{MONTH}/transactions", form, token_from=MONTH).status_code == 303
 
 
+def _home_fragment(app: OwnerApp, key: str) -> str:
+    response = app.client.get(f"/dashboard/widgets/{key}", headers={"HX-Request": "true"})
+    assert response.status_code == 200, response.text
+    return response.text
+
+
+def _pending_once(
+    app: OwnerApp,
+    name: str,
+    category: UUID,
+    direction: str,
+    amount: str,
+    day: str = "20",
+) -> None:
+    form = {
+        "name": name,
+        "direction": direction,
+        "category_id": str(category),
+        "amount": amount,
+        "amount_mode": "estimate",
+        "start_date": f"2026-10-{day}",
+        "freq": "once",
+        "interval": "1",
+        "month_day": day,
+        "month": "1",
+        "weekend_policy": "none",
+    }
+    response = app.post("/recurring", form, token_from="/recurring/new")
+    assert response.status_code == 303, response.text
+
+
 def _htmx(app: OwnerApp, path: str, data: dict[str, str] | None = None) -> Any:
     headers = {"HX-Request": "true", "X-CSRF-Token": app.token(MONTH)}
     return app.client.post(path, data=data or {}, headers=headers, follow_redirects=False)
@@ -187,7 +218,7 @@ def test_nothing_earned_shows_no_savings_rate(summary: OwnerApp) -> None:
     # Nothing came in: the strip is all shortfall, the bar all spent; "Short by" in the header.
     assert _strip(block) == {"short": (0, 1000)}
     assert _flow(block) == {"spent": (0, 1000)}
-    assert "Short by €10.00: more went out than came in." in block
+    assert "Short by €10.00 including withdrawals: more went out than came in." in block
 
 
 def _flow(block: str) -> dict[str, tuple[int, int]]:
@@ -232,10 +263,12 @@ def test_the_flow_bar_splits_earnings(summary: OwnerApp) -> None:
                      r"25.0%</span> of income</p>", block)  # fmt: skip
     assert "<li>In €4,000.00: earned €4,000.00, withdrawn from savings €0.00.</li>" in block
     assert "<li>Out €3,000.00: spent €2,000.00, saved or invested €1,000.00.</li>" in block
-    assert "<li>Left €1,000.00.</li>" in block
+    assert "<li>Left €1,000.00 including withdrawals.</li>" in block
+    assert ">Left including withdrawals</dt>" in block
+    assert "data-left-note>Includes withdrawals from savings." in block
     # Nothing withdrawn: no breakdown in the header and no Withdrawn legend item.
     assert "data-kpi-breakdown" not in block and 'data-kpi="withdrawn"' not in block
-    assert ">Saved / invested</dt>" in block and "Short by" not in block
+    assert ">Saved / invested</dt>" in block and "Short by including withdrawals" not in block
 
 
 def test_withdrawals_count_as_money_in(summary: OwnerApp) -> None:
@@ -292,15 +325,141 @@ def test_withdrawals_count_as_money_in(summary: OwnerApp) -> None:
     )
 
 
+def test_the_withdrawal_example_on_home_and_month(summary: OwnerApp) -> None:
+    """Issue #502: €3,000 earned, €500 withdrawn, €3,200 spent: earned-only Home net is
+    -€200.00 while Month's cash left including withdrawals is €300.00."""
+    groceries = _category(summary, "Golden Groceries")
+    salary = _category(summary, "Golden Salary", "income")
+    drawdown = _category(summary, "Golden Drawdown", "income", treatment="savings")
+    _spend(summary, salary, "3000", "income")
+    _spend(summary, groceries, "3200")
+
+    # Without a withdrawal both views agree at -€200, with their distinct labels and notes.
+    home = _home_fragment(summary, "month-in-out")
+    month = _summary(summary.client.get(MONTH).text)
+    assert 'data-kpi="net">-€200.00<' in home
+    assert ">Left from earnings</dt>" in home
+    assert "data-net-note>Does not include withdrawals from savings." in home
+    assert "left from earnings -€200.00." in home
+    assert re.search(r'data-kpi="short">€200.00<', month)
+    assert ">Short by including withdrawals</dt>" in month
+    assert "data-left-note>Includes withdrawals from savings." in month
+    assert "<li>Short by €200.00 including withdrawals: more went out than came in.</li>" in month
+    # Saved 0 of €3,000 earned: 0.0% on the Month page and the Home planned-vs-actual widget.
+    assert re.search(
+        r'data-savings-rate>Saved / invested <span[^>]*data-kpi="savings-rate">0\.0%</span> '
+        r"of income</p>",
+        month,
+    )
+    assert 'data-kpi="savings-rate">0.0%<' in _home_fragment(summary, "month-plan")
+
+    # Add €500 withdrawn from savings: Month's left includes it; Home's earned-only net does not.
+    _spend(summary, drawdown, "500", "income")
+    home = _home_fragment(summary, "month-in-out")
+    month = _summary(summary.client.get(MONTH).text)
+    assert 'data-kpi="net">-€200.00<' in home
+    assert ">Left from earnings</dt>" in home
+    assert "data-net-note>Does not include withdrawals from savings." in home
+    assert "left from earnings -€200.00." in home
+    assert 'data-kpi="in">€3,500.00<' in month
+    assert "data-kpi-breakdown>earned €3,000.00 + withdrawn €500.00<" in month
+    assert 'data-kpi="left">€300.00<' in month
+    assert month.count(">Left including withdrawals</dt>") == 2  # header and legend
+    assert 'data-kpi="net">€300.00<' in month
+    assert "data-left-note>Includes withdrawals from savings." in month
+    assert "<li>In €3,500.00: earned €3,000.00, withdrawn from savings €500.00.</li>" in month
+    assert "<li>Out €3,200.00: spent €3,200.00, saved or invested €0.00.</li>" in month
+    assert "<li>Left €300.00 including withdrawals.</li>" in month
+    # The savings rate stays saved / earned: still 0.0% after the withdrawal.
+    assert 'data-kpi="savings-rate">0.0%<' in month
+    assert 'data-kpi="savings-rate">0.0%<' in _home_fragment(summary, "month-plan")
+
+
+def test_withdrawals_leave_the_savings_rate_at_saved_over_earned(summary: OwnerApp) -> None:
+    groceries = _category(summary, "Golden Groceries")
+    fund = _category(summary, "Golden Fund", treatment="savings")
+    salary = _category(summary, "Golden Salary", "income")
+    drawdown = _category(summary, "Golden Drawdown", "income", treatment="savings")
+    _spend(summary, salary, "3000", "income")
+    _spend(summary, groceries, "3200")
+    _spend(summary, fund, "300")
+
+    # Saved €300 of €3,000 earned is 10.0%, whether or not money was withdrawn from savings.
+    month = _summary(summary.client.get(MONTH).text)
+    assert 'data-kpi="short">€500.00<' in month
+    assert ">Short by including withdrawals</dt>" in month
+    assert re.search(
+        r'data-savings-rate>Saved / invested <span[^>]*data-kpi="savings-rate">10\.0%</span> '
+        r"of income</p>",
+        month,
+    )
+    home_plan = _home_fragment(summary, "month-plan")
+    assert 'data-kpi="savings-rate">10.0%<' in home_plan
+    assert 'data-kpi="net">-€500.00<' in _home_fragment(summary, "month-in-out")
+
+    _spend(summary, drawdown, "500", "income")
+    month = _summary(summary.client.get(MONTH).text)
+    assert 'data-kpi="left">€0.00<' in month
+    assert ">Left including withdrawals</dt>" in month
+    assert re.search(
+        r'data-savings-rate>Saved / invested <span[^>]*data-kpi="savings-rate">10\.0%</span> '
+        r"of income</p>",
+        month,
+    )
+    assert 'data-kpi="savings-rate">10.0%<' in _home_fragment(summary, "month-plan")
+    assert 'data-kpi="net">-€500.00<' in _home_fragment(summary, "month-in-out")
+
+
+def test_withdrawals_with_pending_entries_keep_their_forecast_wording(summary: OwnerApp) -> None:
+    groceries = _category(summary, "Golden Groceries")
+    salary = _category(summary, "Golden Salary", "income")
+    drawdown = _category(summary, "Golden Drawdown", "income", treatment="savings")
+    _spend(summary, salary, "3000", "income")
+    _spend(summary, drawdown, "500", "income")
+    _spend(summary, groceries, "3200")
+    _pending_once(summary, "Golden Pending Drawdown", drawdown, "income", "50")
+    _pending_once(summary, "Golden Pending Food", groceries, "expense", "100")
+
+    month = _summary(summary.client.get(MONTH).text)
+    # Confirmed left stays €300; the pending forecast includes the pending withdrawal:
+    # 300 + 50 pending in - 100 pending out = 250.
+    assert re.search(r'data-kpi="in">€3,500.00<', month)
+    assert re.search(r'data-pending data-kpi-pending="in">\+ €50.00 pending<', month)
+    assert re.search(r'data-kpi="left">€300.00<', month)
+    assert ">Left including withdrawals</dt>" in month
+    assert re.search(
+        r'data-pending data-kpi-pending="net">€250.00 including withdrawals '
+        r"if everything pending arrives<",
+        month,
+    )
+    assert (
+        "Pending: in €50.00 (earned €0.00, withdrawn €50.00), out €100.00 (spent €100.00, "
+        "saved or invested €0.00). If everything pending arrives, left €250.00 including "
+        "withdrawals." in month
+    )
+    assert "data-left-note>Includes withdrawals from savings." in month
+    # Home keeps its confirmed-only flow and earned-only net, with the withdrawal note.
+    home = _home_fragment(summary, "month-in-out")
+    assert 'data-kpi="net">-€200.00<' in home
+    assert ">Left from earnings</dt>" in home
+    assert "data-net-note>Does not include withdrawals from savings." in home
+    assert "data-pending" not in home
+    home_plan = _home_fragment(summary, "month-plan")
+    assert "Forecast spent €3,300.00 · forecast earned €3,000.00." in home_plan
+
+
 def test_the_flow_bar_shows_overspending(summary: OwnerApp) -> None:
     _golden(summary)
     block = _summary(summary.client.get(MONTH).text)
     # Out 4 873, In 3 400: out is the scale; the strip ends at 697, then the dashed shortfall.
     assert _flow(block) == {"spent": (0, 1000)}
     assert _strip(block) == {"earned": (0, 697), "short": (697, 303)}
-    assert re.search(r'stroke-dasharray="5 3"[^>]*data-strip-segment="short"', block)
-    assert re.search(r'text-danger">Short by</dt>\s*<dd[^>]*data-kpi="short">€1,473.00<', block)
-    assert "Short by €1,473.00: more went out than came in." in block
+    assert re.search(r"stroke-dasharray=\"5 3\"[^>]*data-strip-segment=\"short\"", block)
+    assert re.search(
+        r'text-danger">Short by including withdrawals</dt>\s*<dd[^>]*data-kpi="short">€1,473.00<',
+        block,
+    )
+    assert "Short by €1,473.00 including withdrawals: more went out than came in." in block
     net = re.search(r'<dd class="([^"]*)" data-kpi="net">', block)
     assert net is not None and "text-danger" in net.group(1)
     summary.client.headers["Accept-Language"] = "pl"

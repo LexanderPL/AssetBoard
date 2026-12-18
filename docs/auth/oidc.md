@@ -61,6 +61,24 @@ for those steps.
    provider, a code the provider refused) are in the application log only.
 7. **Optionally turn off passwords** with `ASSETBOARD_OIDC_ONLY=true` (see below).
 
+## Account protection and recovery
+
+Provider MFA is the delegated control: enable MFA at the identity provider for every account
+that can administer AssetBoard, and require it for internet-facing deployments; AssetBoard's
+local TOTP covers password sign-in only, not OIDC sessions. Before turning on
+`ASSETBOARD_OIDC_ONLY=true`, verify that an administrator can sign in through the provider and
+keep a tested break-glass route. Set `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN=true` to keep
+`/login/local` for instance administrators with a local password; use `assetboard create-admin`
+or `assetboard reset-password <email>` from a shell to create or restore that password. Those
+shell commands alone do not bypass `ASSETBOARD_OIDC_ONLY`: if local break-glass login was not
+enabled, enable it or turn `ASSETBOARD_OIDC_ONLY` off in the environment and restart before
+signing in. OIDC is optional and no external service becomes required: the [deployment
+profiles](../deployment.md#deployment-profiles) describe the local-only and internet-facing
+choices, the [account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting)
+record the accepted gaps and follow-ups, and [Your account](../accounts.md#account-protection-mfa-and-recovery-decisions)
+covers recovery codes and administrator MFA reset. Account-change notification emails are not
+sent yet; SMTP is used only for the optional registration and password-reset links.
+
 ## Administrators from a group
 
 Set `ASSETBOARD_OIDC_ADMIN_GROUP` to a group name, and members of that group become instance
@@ -84,8 +102,10 @@ Before turning it on, make sure an administrator can sign in through the provide
 `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN=true` keeps password sign-in for instance administrators
 at `/login/local`, which no page links to. It has the same throttling and the same messages
 as `/login`; a non-administrator's correct password fails exactly like a wrong one. If
-the provider is down and you did not enable it, `assetboard create-admin` still works from the
-command line.
+the provider is down and you did not enable it, create or reset an administrator password with
+`assetboard create-admin` or `assetboard reset-password <email>`, then enable
+`ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN` or turn off `ASSETBOARD_OIDC_ONLY` and restart to sign in
+locally; the shell commands alone do not bypass `ASSETBOARD_OIDC_ONLY`.
 
 ## Signing out at the provider
 
