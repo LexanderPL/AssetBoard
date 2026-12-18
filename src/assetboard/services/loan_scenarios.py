@@ -241,6 +241,7 @@ def _lifetime_for_schedule(
         recorded_payments,
         coverage_start=replay.coverage_start,
         prior_unknown=replay.prior_unknown,
+        checkpoint_dates=tuple(row.as_of for row in inputs.view.checkpoints),
     )
 
 

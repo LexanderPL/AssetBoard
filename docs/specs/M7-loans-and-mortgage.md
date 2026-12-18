@@ -699,10 +699,9 @@ pay interest only on the money actually drawn; during the first years I may pay 
   remaining interest/costs; the new fields add `coverage_start` / `coverage_end`, `prior_unknown`
   (also exposed as prior interest/cost flags), recorded/estimated/lifetime totals and the
   remaining totals. Recorded payments dated on or before `as_of` are known history: an
-  installment on a projected row's date replaces that row once (several payments on the date
-  aggregate), while off-cycle installments and overpayment-only rows remain unmatched recorded
-  history that does not remove projected rows; overpayments count toward paid without inventing
-  interest or costs. Later-dated recorded payments are excluded.
+  installment replaces the first projected row on or after the payment date in the same
+  checkpoint segment. Multiple payments against one row replace it once. Unmatched
+  installments and standalone overpayments remain recorded without removing projected rows. Later-dated recorded payments are excluded.
 - `services/loan_schedule.py` replays original-balance projections from origination across
   matching, changed and off-cycle checkpoints and keeps prior segments. A current-balance loan
   starts coverage at its earliest checkpoint and marks the prefix unknown; an earlier segment
@@ -711,7 +710,8 @@ pay interest only on the money actually drawn; during the first years I may pay 
   not drawn. `LoanScheduleData.lifetime` carries the summary while `summary` remains
   `summarize_schedule(schedule, as_of)`.
 - `services/loan_scenarios.py` builds the replay and recorded payments once and shares them
-  across baseline, current, saved and what-if rows; variations apply only forward. `total_interest`
+  across baseline, current, saved and what-if rows. Each row projects from the latest balance
+  checkpoint or loan start, preserving the existing comparison semantics. `total_interest`
   is lifetime interest, `interest_saved` remains the lifetime interest difference and
   `total_paid` uses recorded plus estimated amounts. The overview and scenario templates add
   accessible coverage notes, the recorded/estimated/lifetime breakdown, recorded count/date

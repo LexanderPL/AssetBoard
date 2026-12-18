@@ -597,6 +597,7 @@ def loan_schedule(factory: sessionmaker[Session], ctx: Context, loan_id: UUID) -
             tuple(_recorded_payment(payment) for payment in actual_payments),
             coverage_start=replay.coverage_start,
             prior_unknown=replay.prior_unknown,
+            checkpoint_dates=tuple(row.as_of for row in inputs.view.checkpoints),
         )
     except (ScheduleError, LoanValidationError) as exc:
         view = loans.get_loan(factory, ctx, loan_id)

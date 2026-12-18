@@ -124,7 +124,7 @@ def test_overview_shows_lifetime_coverage_recorded_and_estimated_breakdown_in_en
     assert "data-lifetime-summary" in text
     assert 'data-coverage-start="2026-01-01"' in text
     assert 'data-coverage-end="2028-01-01"' in text
-    assert "Interest and costs cover Jan 1, 2026 to Jan 1, 2028." in text
+    assert "Interest and costs can be estimated from Jan 1, 2026 to Jan 1, 2028." in text
     assert 'data-lifetime-interest="764336"' in text
     assert 'data-lifetime-costs="1000"' in text
     assert "data-overview-interest-remaining" in text
@@ -163,12 +163,12 @@ def test_overview_shows_lifetime_coverage_recorded_and_estimated_breakdown_in_en
     assert "data-lifetime-breakdown" in polish
     assert 'data-lifetime-interest="764336"' in polish
     assert "Zakres i podział" in polish
-    assert "Odsetki i koszty obejmują okres od" in polish
+    assert "Odsetki i koszty można oszacować od" in polish
     assert "Zarejestrowane" in polish
     assert "Szacowane" in polish
     assert "Łącznie" in polish
     assert "Zarejestrowano 1 płatność dnia" in polish
-    assert "Interest and costs cover" not in polish
+    assert "Interest and costs can be estimated from" not in polish
 
 
 def test_current_balance_entry_shows_unknown_prior_interest_and_costs_note(
@@ -203,13 +203,10 @@ def test_current_balance_entry_shows_unknown_prior_interest_and_costs_note(
     assert page.status_code == 200
     text = page.text
     assert 'data-coverage-start="2026-02-01"' in text
-    assert "Interest and costs cover Feb 1, 2026 to" in text
+    assert "Interest and costs can be estimated from Feb 1, 2026 to" in text
     assert "data-lifetime-prior-unknown" in text
     assert 'role="note"' in text
-    assert (
-        "Interest and costs before Feb 1, 2026 are unknown and are not included in these totals."
-        in text
-    )
+    assert "Interest and costs before Feb 1, 2026 are included only where recorded." in text
     # Costs are still estimated for the covered rows, but no earlier cost is invented.
     assert "data-lifetime-costs-estimated>€120.00<" in text
     assert "data-lifetime-costs-recorded>€0.00<" in text
@@ -221,10 +218,9 @@ def test_current_balance_entry_shows_unknown_prior_interest_and_costs_note(
     finally:
         del owner.client.headers["Accept-Language"]
     assert "data-lifetime-prior-unknown" in polish
-    assert "są nieznane" in polish
-    assert "nie zostały uwzględnione" in polish
+    assert "uwzględniono tylko wtedy" in polish
     assert "data-scenario-prior-unknown" in scenarios
-    assert "są nieznane" in scenarios
+    assert "uwzględniono tylko wtedy" in scenarios
 
 
 def test_scenario_page_shows_shared_recorded_history_and_coverage(owner: OwnerApp) -> None:
@@ -251,12 +247,12 @@ def test_scenario_page_shows_shared_recorded_history_and_coverage(owner: OwnerAp
     assert "data-scenario-comparison" in text
     assert "data-scenario-coverage" in text
     assert 'data-coverage-start="2026-01-01"' in text
-    assert "Interest and costs cover Jan 1, 2026 to each row's payoff date." in text
+    assert "Interest and costs can be estimated from Jan 1, 2026 to each row's payoff date." in text
     assert 'data-recorded-count="1"' in text
     assert 'data-recorded-start="2026-02-01"' in text
     assert "1 recorded payment on Feb 1, 2026." in text
     assert "data-scenario-shared-history" in text
-    assert "Every row shares the same recorded and historical amounts" in text
+    assert "Every row uses the same recorded payments and earlier projections" in text
     assert "data-scenario-prior-unknown" not in text
     assert 'data-scenario-row="1"' in text
     assert 'data-scenario-payoff="' in text
@@ -271,6 +267,6 @@ def test_scenario_page_shows_shared_recorded_history_and_coverage(owner: OwnerAp
     finally:
         del owner.client.headers["Accept-Language"]
     assert "data-scenario-coverage" in polish
-    assert "Odsetki i koszty obejmują okres od" in polish
-    assert "Każdy wiersz współdzieli" in polish
-    assert "Interest and costs cover" not in polish
+    assert "Odsetki i koszty można oszacować od" in polish
+    assert "Każdy wiersz korzysta" in polish
+    assert "Interest and costs can be estimated from" not in polish

@@ -67,9 +67,9 @@
   <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" data-scenario-coverage{% if comparison.coverage_start %} data-coverage-start="{{ comparison.coverage_start.isoformat() }}"{% endif %}>
     <p>
       {% if comparison.coverage_start %}
-      {{ _("Interest and costs cover %(start)s to each row's payoff date.", start=format_day(comparison.coverage_start, locale)) }}
+      {{ _("Interest and costs can be estimated from %(start)s to each row's payoff date.", start=format_day(comparison.coverage_start, locale)) }}
       {% else %}
-      {{ _("No interest or costs are covered yet.") }}
+      {{ _("No interest or costs can be estimated yet.") }}
       {% endif %}
     </p>
     <p data-scenario-recorded data-recorded-count="{{ comparison.recorded_count }}"{% if comparison.recorded_start %} data-recorded-start="{{ comparison.recorded_start.isoformat() }}"{% endif %}{% if comparison.recorded_end %} data-recorded-end="{{ comparison.recorded_end.isoformat() }}"{% endif %}>
@@ -80,13 +80,13 @@
         {{ ngettext("%(num)d recorded payment from %(start)s to %(end)s.", "%(num)d recorded payments from %(start)s to %(end)s.", comparison.recorded_count, num=comparison.recorded_count, start=format_day(comparison.recorded_start, locale), end=format_day(comparison.recorded_end, locale)) }}
         {% endif %}
       {% else %}
-      {{ _("No recorded payments in the covered period.") }}
+      {{ _("No recorded payments to date.") }}
       {% endif %}
     </p>
   </div>
-  <p class="mt-1 text-xs text-muted" data-scenario-shared-history>{{ _("Every row shares the same recorded and historical amounts; a what-if changes future payments only. Total interest and total paid combine recorded and estimated amounts.") }}</p>
+  <p class="mt-1 text-xs text-muted" data-scenario-shared-history>{{ _("Every row uses the same recorded payments and earlier projections. Each scenario estimates payments from the latest balance checkpoint or the loan start.") }}</p>
   {% if comparison.prior_unknown and comparison.coverage_start %}
-  <p class="mt-1 text-xs text-warning-strong" role="note" data-scenario-prior-unknown>{{ _("Interest and costs before %(date)s are unknown and are not included in these totals.", date=format_day(comparison.coverage_start, locale)) }}</p>
+  <p class="mt-1 text-xs text-warning-strong" role="note" data-scenario-prior-unknown>{{ _("Interest and costs before %(date)s are included only where recorded.", date=format_day(comparison.coverage_start, locale)) }}</p>
   {% endif %}
   {% endif %}
 </section>

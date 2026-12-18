@@ -9,6 +9,7 @@ work is the annuity payment formula, rounded once per component.
 from __future__ import annotations
 
 import calendar
+from bisect import bisect_left
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -549,8 +550,8 @@ class RecordedLoanPayment:
 class LoanLifetimeSummary:
     """Coverage and recorded/estimated/lifetime totals for a loan at ``as_of``.
 
-    ``coverage_start``/``coverage_end`` bound the period the interest and cost totals describe.
-    ``prior_unknown`` says that interest and costs before ``coverage_start`` cannot be known (a
+    ``coverage_start``/``coverage_end`` bound the period that could be projected.
+    ``prior_unknown`` says that projections before ``coverage_start`` are unavailable (a
     current-balance entry, or an earlier replay segment that could not be rebuilt). ``recorded_*``
     covers actual payments through ``as_of``; ``estimated_*`` covers projected rows not replaced
     by a matching recorded payment; ``lifetime_*`` is their sum. ``remaining_*`` mirrors
@@ -1519,15 +1520,16 @@ def summarize_lifetime(
     coverage_start: date | None = None,
     coverage_end: date | None = None,
     prior_unknown: bool = False,
+    checkpoint_dates: Sequence[date] = (),
 ) -> LoanLifetimeSummary:
     """Recorded, estimated, lifetime and remaining totals over the covered period.
 
     ``history_rows`` are projected rows from earlier replay segments before the current
     schedule's anchor; ``schedule.rows`` are the current forward projection. Recorded payments
-    dated on or before ``schedule.as_of`` form known history: an installment payment on the
-    same date as a projected row replaces that row in the estimate (several payments on one
-    date replace it once), while off-cycle or overpayment-only payments are known recorded
-    history and leave every projected row in place. Later recorded payments are ignored.
+    dated on or before ``schedule.as_of`` form known history. Each recorded installment
+    replaces the projected row on or after the payment date in the same checkpoint segment.
+    Multiple payments against one row replace it once. Payments outside projection coverage
+    and standalone overpayments are recorded history and leave projected rows in place.
     """
     as_of = schedule.as_of
     valid_date(as_of, "as_of")
@@ -1535,13 +1537,21 @@ def summarize_lifetime(
     summary = summarize_schedule(schedule, as_of)
     combined_rows = (*history_rows, *schedule.rows)
     recorded = [payment for payment in recorded_payments if payment.date <= as_of]
-    projected_dates = {row.date for row in combined_rows}
-    matched_dates = {
-        payment.date
-        for payment in recorded
-        if LoanPaymentKind(payment.kind) is LoanPaymentKind.INSTALLMENT
-        and payment.date in projected_dates
-    }
+    projected_dates = sorted({row.date for row in combined_rows})
+    boundaries = sorted({day for day in checkpoint_dates if day <= schedule.anchor_date})
+    matched_dates: set[date] = set()
+    for payment in recorded:
+        if LoanPaymentKind(payment.kind) is not LoanPaymentKind.INSTALLMENT:
+            continue
+        if coverage_start is not None and payment.date < coverage_start:
+            continue
+        index = bisect_left(projected_dates, payment.date)
+        if index == len(projected_dates):
+            continue
+        due = projected_dates[index]
+        boundary = bisect_left(boundaries, payment.date)
+        if boundary == len(boundaries) or due <= boundaries[boundary]:
+            matched_dates.add(due)
     estimated_rows = [row for row in combined_rows if row.date not in matched_dates]
     estimated_principal = sum(row.principal.amount_minor for row in estimated_rows)
     estimated_interest = sum(row.interest.amount_minor for row in estimated_rows)

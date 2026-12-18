@@ -685,7 +685,8 @@ def test_lifetime_coverage_breakdown_and_scenario_pages_at_desktop_and_phone_wid
                 page.goto(f"{base}/loans/{original_id}/scenarios", wait_until="networkidle")
                 expect(page.locator("[data-scenario-coverage]")).to_be_visible()
                 expect(page.locator("[data-scenario-coverage]")).to_contain_text(
-                    "Interest and costs cover Jan 1, 2026 to each row's payoff date."
+                    "Interest and costs can be estimated from Jan 1, 2026 "
+                    "to each row's payoff date."
                 )
                 expect(page.locator("[data-scenario-recorded]")).to_contain_text(
                     "1 recorded payment on Feb 1, 2026."
@@ -702,7 +703,7 @@ def test_lifetime_coverage_breakdown_and_scenario_pages_at_desktop_and_phone_wid
                 expect(page.locator("[data-lifetime-coverage]")).to_contain_text("Feb 1, 2026")
                 expect(page.locator("[data-lifetime-prior-unknown]")).to_be_visible()
                 expect(page.locator("[data-lifetime-prior-unknown]")).to_contain_text(
-                    "Interest and costs before Feb 1, 2026 are unknown"
+                    "Interest and costs before Feb 1, 2026 are included only where recorded."
                 )
                 expect(page.locator("[data-lifetime-costs-estimated]")).to_contain_text("120.00")
                 _no_page_overflow(page)

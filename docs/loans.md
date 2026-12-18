@@ -100,7 +100,7 @@ history with the forward projection, while the **remaining** cards stay checkpoi
 loan entered from its original terms replays projections from origination across checkpoints;
 repeated, off-cycle and changed checkpoints keep their earlier segments. A loan entered from a
 current balance starts coverage at its earliest balance checkpoint and keeps interest and costs
-before it explicitly unknown (never zero or invented). If an earlier projection cannot be
+before it unknown except for recorded payments. If an earlier projection cannot be
 replayed, the prefix before the next usable checkpoint stays unknown the same way. The overview
 shows the covered period, a recorded / estimated / lifetime breakdown for interest and costs,
 the number and date range of recorded payments, and a note whenever earlier interest and costs
@@ -292,11 +292,10 @@ are tables that scroll inside their own container if needed.
   components and an **Actual** badge. Dates before today without a payment stay **Projected**;
   future rows are unmarked. The closing column remains the projection from the terms.
 - **Lifetime recorded amounts**: recorded payments dated on or before today are known history;
-  later-dated payments are excluded. An installment payment on a projected row's date replaces
-  that row in the estimated total once (several payments on that date replace it once
-  together). Off-cycle installments and overpayment-only rows are unmatched known recorded
-  history: they keep every projected row in the estimate, and an overpayment adds to paid
-  without inventing interest or costs. Recorded and estimated components always sum to the
+  later-dated payments are excluded. An installment payment replaces the first projected row
+  on or after its date within the same checkpoint segment, including an early payment.
+  Multiple payments against one row replace it once. Unmatched installments and standalone
+  overpayments remain in the recorded history without removing any projected rows. Recorded and estimated components always sum to the
   lifetime totals shown in the breakdown.
 - **Payment variance**: every actual installment shows its total and principal variance against
   the projected row on the same date, or the first later row (the same rule as the split). The
@@ -388,8 +387,9 @@ not the only cue. The full comparison table and the chart below still compare ev
 baseline.
 
 The comparison table shows the payoff date, months saved against the baseline, total interest,
-interest saved against the baseline and total paid. Every row shares the same replayed history
-and recorded payments; a what-if variation applies only to future payments. **Total interest**
+interest saved against the baseline and total paid. Every row uses the same recorded
+payments and earlier projections. Each scenario estimates payments from the latest balance
+checkpoint or the loan start. **Total interest**
 is the lifetime recorded plus estimated interest, **interest saved** is the baseline's lifetime
 interest minus the variation's lifetime interest, and **total paid** uses the same recorded
 plus estimated basis. A note above the chart states the covered start, the shared recorded

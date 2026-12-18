@@ -202,7 +202,7 @@ def test_recorded_payments_on_or_before_as_of_replace_matching_rows_once() -> No
             costs=250,
             overpayment=250,
         ),
-        # An off-cycle installment is unmatched known history.
+        # An early installment replaces the next projected due row.
         _recorded(
             date(2026, 2, 15),
             principal=1_500,
@@ -239,16 +239,16 @@ def test_recorded_payments_on_or_before_as_of_replace_matching_rows_once() -> No
     assert lifetime.recorded_principal == _money(6_000 + 4_000 + 1_500)
     assert lifetime.recorded_overpayment == _money(500 + 250 + 250 + 700)
     assert lifetime.recorded_total == _money(9_000 + 5_500 + 2_000 + 700)
-    # Only the first projected row is replaced; the off-cycle and overpayment rows leave
-    # every projected row in the estimate, so the projected second/third rows stay once each.
-    assert lifetime.estimated_principal == _money(10_000 + 10_000)
+    # The first row is replaced once, the early installment replaces the second,
+    # and the standalone overpayment does not replace any row.
+    assert lifetime.estimated_principal == _money(10_000)
     assert lifetime.estimated_interest == _money(0)
     assert lifetime.estimated_costs == _money(0)
     assert lifetime.estimated_overpayment == _money(0)
-    assert lifetime.estimated_total == _money(20_000)
+    assert lifetime.estimated_total == _money(10_000)
     assert lifetime.lifetime_interest == lifetime.recorded_interest
     assert lifetime.lifetime_costs == lifetime.recorded_costs
-    assert lifetime.lifetime_paid == _money(17_200 + 20_000)
+    assert lifetime.lifetime_paid == _money(17_200 + 10_000)
     assert lifetime.estimated_total + lifetime.recorded_total == lifetime.lifetime_paid
 
 
@@ -395,3 +395,54 @@ def test_future_recorded_payments_are_excluded(kind: LoanPaymentKind) -> None:
     assert lifetime.estimated_total == _money(
         sum(row.installment_total.amount_minor for row in schedule.rows)
     )
+
+
+def test_full_installment_paid_early_does_not_duplicate_estimated_costs() -> None:
+    schedule = _schedule(
+        costs=[
+            CostPeriod(
+                value=PercentOrFixed.fixed_amount(_money(1_000)),
+                effective_from=date(2026, 1, 1),
+            )
+        ],
+        as_of=date(2026, 2, 28),
+    )
+    row = schedule.rows[1]
+    payment = _recorded(
+        schedule.as_of,
+        principal=row.principal.amount_minor,
+        interest=row.interest.amount_minor,
+        costs=row.costs.amount_minor,
+    )
+    lifetime = summarize_lifetime(schedule, recorded_payments=(payment,))
+    summary = summarize_schedule(schedule, schedule.as_of)
+
+    assert payment.date < row.date
+    assert lifetime.recorded_interest == row.interest
+    assert lifetime.lifetime_interest == summary.total_interest
+    assert lifetime.lifetime_costs == summary.total_costs
+    assert lifetime.lifetime_paid == summary.total_paid
+
+
+@pytest.mark.parametrize("prior_unknown", [True, False])
+def test_payment_before_checkpoint_does_not_replace_future_segment(
+    prior_unknown: bool,
+) -> None:
+    checkpoint = date(2026, 2, 15)
+    schedule = _schedule(
+        anchor=ScheduleAnchor(checkpoint, _money(11_000_000)),
+    )
+    payment = _recorded(date(2026, 2, 14), principal=10_000, interest=500, costs=250)
+    lifetime = summarize_lifetime(
+        schedule,
+        recorded_payments=[payment],
+        coverage_start=checkpoint if prior_unknown else date(2026, 1, 1),
+        prior_unknown=prior_unknown,
+        checkpoint_dates=[checkpoint],
+    )
+    summary = summarize_schedule(schedule, schedule.as_of)
+
+    assert lifetime.prior_unknown is prior_unknown
+    assert lifetime.estimated_interest == summary.total_interest
+    assert lifetime.lifetime_interest == summary.total_interest + payment.interest
+    assert lifetime.lifetime_costs == summary.total_costs + payment.costs

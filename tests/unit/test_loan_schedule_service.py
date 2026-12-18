@@ -961,16 +961,16 @@ def test_recorded_payments_replace_matching_rows_without_double_counting(
     assert lifetime.recorded_principal == _money(11_500)
     assert lifetime.recorded_overpayment == _money(1_700)
     assert lifetime.recorded_total == _money(17_200)
-    # The matched first row is removed once; the off-cycle and overpayment rows leave all
-    # other projected rows (including the second row on the overpayment's date) in estimates.
-    assert lifetime.estimated_principal == _money(20_000)
+    # The first row is replaced once, the early installment replaces the second,
+    # and the standalone overpayment does not replace any row.
+    assert lifetime.estimated_principal == _money(10_000)
     assert lifetime.estimated_interest == _money(0)
     assert lifetime.estimated_costs == _money(0)
     assert lifetime.estimated_overpayment == _money(0)
-    assert lifetime.estimated_total == _money(20_000)
+    assert lifetime.estimated_total == _money(10_000)
     assert lifetime.lifetime_interest == _money(3_200)
     assert lifetime.lifetime_costs == _money(800)
-    assert lifetime.lifetime_paid == _money(37_200)
+    assert lifetime.lifetime_paid == _money(27_200)
     assert lifetime.remaining_interest == _money(0)
     assert lifetime.remaining_costs == _money(0)
 
