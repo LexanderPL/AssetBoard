@@ -133,6 +133,7 @@ def _naive_schedule(
             one_off_index += 1
         if index == terms.term_months:
             principal = balance
+            regular = 0
             overpayment = 0
         else:
             principal = min(base_principal, balance)
@@ -161,6 +162,7 @@ def _naive_schedule(
                 costs=Money(cost_total, currency),
                 installment_total=Money(interest + principal + overpayment + cost_total, currency),
                 closing=Money(closing, currency),
+                regular_overpayment_minor=min(regular, balance - principal),
             )
         )
         balance = closing

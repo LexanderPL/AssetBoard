@@ -7,7 +7,7 @@
     {% if loans_heading %}<h2 id="fire-loans-heading" class="text-base font-semibold">{{ _("Loans") }}</h2>{% endif %}
     {% if section %}<p class="text-xs text-muted" data-fire-loans-asof>{{ _("Live loan data as of %(date)s", date=section.as_of_label) }}</p>{% endif %}
   </div>
-  <p class="mt-1 text-sm text-muted">{{ _("Your annual expenses are expected to include these loan payments. An included loan is removed from the projection from its payoff year; an ignored loan stays in the forecast through the horizon. Loan payments are fixed nominal amounts and are not inflated.") }}</p>
+  <p class="mt-1 text-sm text-muted">{{ _("Include loan payments in your annual expenses. We multiply the next installment by 12, including regular extras and excluding one-off overpayments. Included loans drop out in their payoff year. Ignored loans stay in the forecast.") }}</p>
   {% if loans_editable %}<p class="mt-2 text-xs text-muted" data-fire-loans-saved-note>{{ _("These cards show the saved choices and their effect. The preview above shows the choices and totals from the form before you save; Save changes applies them.") }}</p>{% endif %}
 
   {% if not section %}

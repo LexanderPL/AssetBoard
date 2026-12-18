@@ -155,10 +155,11 @@ The plan reads the active loan schedules from **Loans** every time it is viewed 
 does not save a loan-payoff event and there is no button to create one: changing a loan's rate,
 term or overpayment plan changes the next FIRE calculation.
 
-- **Annual payment** is the next scheduled monthly payment times twelve. It includes interest,
-  principal, costs and the loan's regular overpayment. A future one-off overpayment changes the
-  projected payoff date only; it is not part of the recurring annual payment. The planner does
-  not sum the remaining twelve months and does not prorate a payoff inside a year.
+- **Annual payment** is twelve times the recurring part of the next installment after today.
+  This includes interest, principal, costs and regular extras. A one-off overpayment can
+  shorten the term or lower later installments. For example, a one-off planned for February 27
+  and applied on March 15 never counts as a monthly expense. On March 15 the planner starts
+  using the new April installment. The planner does not prorate a payoff inside a year.
 - **Included** loans are part of the expenses the plan already contains. From the projected
   payoff year onward the planner removes their annual payment, so the expense line and the FIRE
   metrics reflect the lower spending. A payoff in the current year removes the full annual

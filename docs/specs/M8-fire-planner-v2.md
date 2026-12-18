@@ -290,7 +290,7 @@ For each active loan in the plan currency:
 - Show the name, **annual payment**, **projected payoff year**, and the current balance if
   useful. The annual payment is the next scheduled monthly payment × 12, using its recurring
   components (interest + principal + costs + regular overpayment) and excluding one-off
-  overpayments, which affect only the payoff date.
+  overpayments, which can affect the payoff date and later installments.
 - **Include in plan** (default on): the loan payment is part of the expenses the plan
   already contains; from the projected payoff year onward the projection removes that
   annual payment. This is the expense drop.
@@ -310,11 +310,11 @@ For each active loan in the plan currency:
   loan portion so a user who enters expenses without loan payments can correct it. The
   suggested expenses include the loan payments found in the ledger.
 
-Resolved in F8.12: the annual payment is the next scheduled monthly payment in a schedule
-that keeps past/current one-off overpayments but excludes future ones, multiplied by twelve.
-It includes interest, principal, costs and the regular overpayment. A future one-off changes
-only the projected payoff year. The drop starts in the payoff year, is not prorated and is not
-inflated. The ignored-loan choice is persisted per plan and archived in format 2.1.
+Resolved in F8.12: use the first installment strictly after today. Multiply its recurring
+components by twelve. Exclude one-offs even between their planned date and the installment
+where M7 applies them. On the installment date, use the following row, which reflects any
+change in principal and any installment recalculation. The drop starts in the payoff year and
+is neither prorated nor inflated. The ignored-loan choice is persisted per plan and archived in format 2.1.
 
 ---
 
@@ -726,14 +726,15 @@ UI. Remove the saved loan-payoff event action.
   included, with no `needs_review` change.
 - **Resolution.** `services.fire_loans` bulk-loads every schedule loan and its children once
   through the shared `load_loan_views_in_session` loader (the loan list uses the same loader
-  with strict rates; FIRE keeps tolerant rates; no per-loan SQL), builds the actual schedule and
-  a recurring schedule that keeps one-off overpayments dated on or before today but excludes
-  future ones. The next recurring row's interest + principal + costs + regular overpayment ×12
-  is the annual payment. The actual schedule's summary gives the payoff date. The resolver
-  returns included, ignored, archived, paid-off, not-drawn, currency-mismatch, schedule-error,
-  no-payment, amount-invalid and installment-plan rows with totals and payoff years; it never
-  writes. A tranche loan with no drawn balance and undrawn principal is **not drawn**, even when
-  it has a future transfer. The first-payoff line and payoff badges use included loans only.
+  with strict rates and FIRE uses tolerant rates). It builds one M7 schedule per loan. The
+  annual payment is twelve times
+  the next row's interest + principal + costs + applied regular overpayment, including fixed
+  extras or the top-up to a target total. Planned and recorded one-offs are excluded. The
+  schedule's summary gives the payoff date. The resolver returns included, ignored, archived,
+  paid-off, not-drawn, currency-mismatch, schedule-error, no-payment, amount-invalid and
+  installment-plan rows with totals and payoff years; it never writes. A tranche loan with no
+  drawn balance and undrawn principal is **not drawn**, even when it has a future transfer. The
+  first-payoff line and payoff badges use included loans only.
 - **Projection.** `ProjectionInputs.loans` and `ProjectionRow.loan_payment` /
   `real_loan_payment` were added. `ProjectionRow.expenses` is the net line after included
   loans stop being paid; `loan_payment` is the part still attributable to included loans before
