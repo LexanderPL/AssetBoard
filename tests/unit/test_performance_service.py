@@ -19,7 +19,7 @@ from assetboard.db.repositories import (
     InvestmentTransactionRepository,
     PricePointRepository,
 )
-from assetboard.domain.performance import period_return
+from assetboard.domain.performance import XirrFailure, period_return
 from assetboard.services.bonds import BondTermsInput, save_bond_terms
 from assetboard.services.context import Context
 from assetboard.services.investment_transactions import create_transaction
@@ -31,6 +31,7 @@ from assetboard.services.performance import (
     normalize_value_range,
     performance_page,
 )
+from assetboard.services.portfolio import portfolio_page
 from tests.tenant.workspace_db import WorkspaceDb, workspace_db
 
 
@@ -303,6 +304,58 @@ def test_undated_rows_are_counted_but_excluded(db: WorkspaceDb, team: WorkspaceD
     page = performance_page(db.factory, ctx)
     assert page.undated_count == 1
     assert page.chart[-1].net_invested.amount_minor == 90_000
+
+
+@pytest.mark.parametrize(("sold", "profit"), [("4", 8_000), ("10", 20_000)])
+def test_sale_from_undated_lot_preserves_current_holdings_but_not_returns(
+    db: WorkspaceDb, team: WorkspaceDb, sold: str, profit: int
+) -> None:
+    ctx = _owner(db)
+    legacy = _instrument(db, ctx, quote_currency="EUR")
+    with db.factory.begin() as session:
+        InvestmentTransactionRepository(session, ctx).create(
+            instrument_id=legacy.id,
+            date=None,
+            type="buy",
+            quantity=Decimal("10"),
+            unit_price=Decimal("100"),
+            quote_currency="EUR",
+            fee_minor=0,
+            fx_to_base=None,
+        )
+    _tx(db, ctx, legacy.id, type_value="sell", quantity=sold, unit_price="120", fx="1")
+    page = performance_page(db.factory, ctx)
+    assert page.undated_count == 1
+    assert page.incomplete_points == len(page.chart) > 0
+    assert page.chart[-1].value.amount_minor == page.chart[-1].net_invested.amount_minor == 0
+    assert page.periods
+    for period in page.periods:
+        assert period.incomplete and period.xirr.reason is XirrFailure.INCOMPLETE
+        assert period.display_rate is period.change_tenths is None
+
+    current = portfolio_page(db.factory, ctx)
+    assert current.realized.all_time.amount_minor == profit
+    if sold == "4":
+        (holding,) = current.valuation.rows
+        assert holding.quantity == 6
+        assert holding.cost_basis.amount_minor == 60_000
+        assert holding.value is not None and holding.value.amount_minor == 72_000
+    else:
+        assert not current.valuation.rows
+
+    bonds = _class_id(db, ctx, "Bonds")
+    unaffected = _instrument(
+        db, ctx, name="Bond ETF", quote_currency="EUR", allocations=[(bonds, 10_000)]
+    )
+    _tx(db, ctx, unaffected.id, fx="1")
+    whole = performance_page(db.factory, ctx).chart[-1]
+    assert (
+        whole.incomplete and whole.value.amount_minor == whole.net_invested.amount_minor == 100_000
+    )
+    filtered = performance_page(db.factory, ctx, asset_class_id=bonds)
+    assert filtered.incomplete_points == 0
+    assert filtered.chart[-1].value == whole.value
+    assert not any(row.incomplete for row in filtered.periods)
 
 
 def test_bond_model_is_priced_from_terms_at_each_point(db: WorkspaceDb, team: WorkspaceDb) -> None:

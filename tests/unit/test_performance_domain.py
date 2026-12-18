@@ -271,6 +271,49 @@ def test_series_adjusts_a_pre_split_price_and_has_no_jump() -> None:
     assert [point.value for point in points] == [Money(100_000, "EUR")] * 3
 
 
+def test_sale_after_split_can_reveal_unknown_quantity_between_samples() -> None:
+    instrument = uuid4()
+    transactions = (
+        _tx(instrument_id=instrument, day=None, quantity="3"),
+        _tx(instrument_id=instrument, quantity="2"),
+        _tx(
+            instrument_id=instrument,
+            day=date(2020, 1, 2),
+            type="split",
+            quantity="2",
+            unit_price="1",
+        ),
+        _tx(
+            instrument_id=instrument,
+            day=date(2020, 1, 3),
+            type="sell",
+            quantity="4",
+            unit_price="50",
+        ),
+        _tx(
+            instrument_id=instrument,
+            day=date(2020, 1, 4),
+            type="sell",
+            quantity="1",
+            unit_price="50",
+        ),
+        _tx(instrument_id=instrument, day=date(2020, 1, 5), quantity="1", unit_price="50"),
+    )
+    before, after = portfolio_series(
+        transactions,
+        {instrument: _price((DAY, "100"))},
+        {},
+        DAY,
+        date(2020, 1, 6),
+        Step.DAY,
+        dates=[date(2020, 1, 3), date(2020, 1, 6)],
+        base_currency="EUR",
+    )
+    assert not before.incomplete
+    # Both dated quantity and net flows are back to zero, but the opening is still unknown.
+    assert after.incomplete
+
+
 def test_a_dividend_is_a_positive_cash_flow_and_a_split_is_not() -> None:
     instrument_id = uuid4()
     transactions = (
@@ -519,6 +562,7 @@ def test_class_net_invested_uses_each_transaction_total() -> None:
         _tx(instrument_id=instrument_id, quantity="10", fee=0),
         _tx(
             instrument_id=instrument_id,
+            day=date(2020, 1, 2),
             type="sell",
             quantity="5",
             unit_price="100",
@@ -529,8 +573,8 @@ def test_class_net_invested_uses_each_transaction_total() -> None:
         transactions,
         prices,
         {},
-        DAY,
-        DAY,
+        date(2020, 1, 2),
+        date(2020, 1, 2),
         Step.DAY,
         base_currency="EUR",
         allocations=allocations,

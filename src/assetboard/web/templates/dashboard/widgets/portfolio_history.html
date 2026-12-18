@@ -7,7 +7,7 @@
   <div class="mt-3 min-w-0" data-chart="performance" data-chart-json='{{ history.chart|tojson }}'>
     <div class="h-40 w-full" hidden aria-hidden="true" data-chart-canvas></div>
   </div>
-  {% if history.incomplete_points %}<p class="mt-2 text-xs text-warning-strong" data-portfolio-incomplete>{{ ngettext("%(num)d chart point is incomplete because an instrument has no price or FX rate.", "%(num)d chart points are incomplete because an instrument has no price or FX rate.", history.incomplete_points) }}</p>{% endif %}
+  {% if history.incomplete_points %}<p class="mt-2 text-xs text-warning-strong" data-portfolio-incomplete>{{ ngettext("%(num)d chart point is incomplete due to missing prices, FX rates or transaction history.", "%(num)d chart points are incomplete due to missing prices, FX rates or transaction history.", history.incomplete_points) }}</p>{% endif %}
   <details class="mt-3" data-portfolio-history-table>
     <summary class="cursor-pointer text-sm font-medium text-primary-ink">{{ _("Plotted data") }}</summary>
     <div class="mt-2 overflow-x-auto">

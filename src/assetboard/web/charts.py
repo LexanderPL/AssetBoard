@@ -204,7 +204,7 @@ def build_performance_chart(
     complete = [value for value in (*values, *invested) if value is not None]
     low, high, step, axis_labels = _axis(complete, page.currency, locale)
     dash = "—"
-    incomplete_text = gettext("Incomplete: an instrument has no price or FX rate.", locale)
+    incomplete_text = gettext("Missing price, FX rate or transaction history.", locale)
     tooltips: list[list[str]] = []
     for point in page.chart:
         if point.incomplete:

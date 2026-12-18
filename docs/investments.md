@@ -471,6 +471,12 @@ time, and the money-weighted return for standard periods. It is read-only.
   has no observation on or before a point, the chart backfills it from the first known later
   observation, so a price history that starts after the purchase does not draw a zero dip. A
   transaction-derived price and FX rate cover every instrument from its first buy.
+- **Undated purchases**: historical balances use only dated trades while those trades cover
+  all sales after splits. If a sale needs units from an undated purchase, the chart shows a
+  gap from that sale onward, even after later buys. The affected holding and its asset classes
+  also become unavailable in historical net worth. Other classes remain available. Recording
+  the correct purchase date restores the history. Current holdings, cost basis and realized
+  profit still include undated purchases.
 - **Dividends and splits**: a dividend's net amount in the base currency is a positive XIRR cash
   flow and reduces net invested capital; splits are not cash flows. Neither is used as a
   transaction-price observation.
@@ -491,7 +497,7 @@ time, and the money-weighted return for standard periods. It is read-only.
   backfill, both its value and its net invested contribution are left out there and the point is
   marked incomplete. The chart draws a gap there (it does not connect across it) and the
   plotted-data table shows “—”, so missing data never appears as a fake zero. A period whose
-  start or end is incomplete shows its value change with a warning and its XIRR is undefined.
+  start or end is incomplete shows a warning and dashes for changes, flows and returns.
 - **Periods**: 1 month, 3 months, year to date, 1 year and all time. The table shows start and
   end value, absolute and percentage value change, net flows, **Δ value − net flows** (the gain
   not explained by deposits or withdrawals), and the return.

@@ -213,7 +213,7 @@ def test_chart_json_uses_nulls_and_the_table_uses_a_dash_for_incomplete_points(
     assert data["value"] == [None]
     assert data["invested"] == [None]
     assert data["gain"] == [None]
-    assert data["tooltips"] == [["Incomplete: an instrument has no price or FX rate."]]
+    assert data["tooltips"] == [["Missing price, FX rate or transaction history."]]
     assert "data-performance-incomplete" in page
     assert '<td class="whitespace-nowrap py-1.5 pr-3 text-right tabular-nums">—</td>' in page
     assert "Incomplete data" in page
