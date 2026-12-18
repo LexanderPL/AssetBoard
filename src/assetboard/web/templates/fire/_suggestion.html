@@ -18,9 +18,15 @@
 {% endfor %}
 {% endmacro %}
 
-{% macro saved_note(saved, suggested, locale) %}
+{% macro saved_note(saved, suggested, locale, recorded=none) %}
 {% if saved is not none and suggested is not none %}
-<p class="mt-2 text-xs text-muted" data-fire-suggestion-differs="{{ '1' if saved.amount_minor != suggested.amount_minor else '0' }}" data-fire-suggestion-saved-minor="{{ saved.amount_minor }}" data-fire-suggested-minor="{{ suggested.amount_minor }}">{% if saved.amount_minor == suggested.amount_minor %}{{ _("Saved: %(amount)s. This matches the suggestion.", amount=format_money(saved, locale)) }}{% else %}{{ _("Saved: %(amount)s. This differs from the suggestion; the saved amount changes only when you save.", amount=format_money(saved, locale)) }}{% endif %}</p>
+{% if recorded is not none and recorded.amount_minor != suggested.amount_minor %}
+{% set matches_recorded = saved.amount_minor == recorded.amount_minor %}
+{% set matches_scaled = saved.amount_minor == suggested.amount_minor %}
+<p class="mt-2 text-xs text-muted" data-fire-suggestion-differs="{{ '0' if matches_scaled else '1' }}" data-fire-suggestion-saved-minor="{{ saved.amount_minor }}" data-fire-suggested-minor="{{ suggested.amount_minor }}" data-fire-suggestion-recorded-minor="{{ recorded.amount_minor }}" data-fire-suggestion-saved-match="{{ 'recorded' if matches_recorded else ('scaled' if matches_scaled else 'differs') }}">{% if matches_recorded %}{{ _("Saved: %(amount)s. This matches the recorded total used as a full year.", amount=format_money(saved, locale)) }}{% elif matches_scaled %}{{ _("Saved: %(amount)s. This matches the scaled annual estimate.", amount=format_money(saved, locale)) }}{% else %}{{ _("Saved: %(amount)s. This differs from both the recorded total and the scaled annual estimate; the saved amount changes only when you save.", amount=format_money(saved, locale)) }}{% endif %}</p>
+{% else %}
+<p class="mt-2 text-xs text-muted" data-fire-suggestion-differs="{{ '1' if saved.amount_minor != suggested.amount_minor else '0' }}" data-fire-suggestion-saved-minor="{{ saved.amount_minor }}" data-fire-suggested-minor="{{ suggested.amount_minor }}" data-fire-suggestion-saved-match="{{ 'suggestion' if saved.amount_minor == suggested.amount_minor else 'differs' }}">{% if saved.amount_minor == suggested.amount_minor %}{{ _("Saved: %(amount)s. This matches the suggestion.", amount=format_money(saved, locale)) }}{% else %}{{ _("Saved: %(amount)s. This differs from the suggestion; the saved amount changes only when you save.", amount=format_money(saved, locale)) }}{% endif %}</p>
+{% endif %}
 {% endif %}
 {% endmacro %}
 
@@ -32,25 +38,76 @@
 {% endif %}
 {% endmacro %}
 
-{% macro amount_suggestion(suggestions, field, kind, title, locale, show_categories=false, categories_caption=none, messages={}, fallback="", warning_text=none, saved=none, copy_input=none, scheduled_loan_total=none, scheduled_loan_count=0) %}
+{% macro partial_totals(series, kind, locale) %}
+<div class="mt-2 grid gap-2 border-t border-line pt-2 text-sm" data-fire-suggestion-totals>
+  <div class="min-w-0" data-fire-suggestion-recorded-total>
+    <p class="flex flex-wrap items-baseline gap-x-2">
+      <span class="text-xs text-muted">{{ _("Recorded total") }}</span>
+      <span class="break-words font-semibold tabular-nums" data-fire-recorded-minor="{{ series.raw_total.amount_minor }}">{{ format_money(series.raw_total, locale) }}</span>
+    </p>
+    <p class="mt-0.5 text-xs text-muted" data-fire-recorded-coverage>{% if kind == "income" %}{{ _("Recorded in %(months)d of 12 months with data (%(missing)d missing). Using it as a full year assumes the missing months have no income.", months=series.months_available, missing=series.months_missing) }}{% else %}{{ _("Recorded in %(months)d of 12 months with data (%(missing)d missing). Using it as a full year assumes the missing months have no expenses.", months=series.months_available, missing=series.months_missing) }}{% endif %}</p>
+  </div>
+  <div class="min-w-0" data-fire-suggestion-scaled-total>
+    <p class="flex flex-wrap items-baseline gap-x-2">
+      <span class="text-xs text-muted">{{ _("Scaled annual estimate") }}</span>
+      <span class="break-words font-semibold tabular-nums" data-suggested-minor="{{ series.annual_total.amount_minor }}">{{ format_money(series.annual_total, locale) }}</span>
+    </p>
+    <p class="mt-0.5 text-xs text-muted" data-fire-scaled-coverage>{{ _("Annualizes the months with data and assumes the missing months look like the months with data.") }}</p>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro partial_actions(field, title, recorded_input=none, scaled_input=none) %}
+<div class="mt-3 flex flex-wrap gap-2" data-fire-suggestion-actions="{{ field }}">
+{% if recorded_input is not none and scaled_input is not none %}
+<button type="button" class="btn-sm" data-use-suggestion="{{ field }}" data-use-suggestion-basis="recorded" data-suggested-input="{{ recorded_input }}">{{ _("Use recorded total as a full year") }}<span class="sr-only"> {{ _("for %(label)s", label=title) }}</span></button>
+<button type="button" class="btn-sm" data-use-suggestion="{{ field }}" data-use-suggestion-basis="scaled" data-suggested-input="{{ scaled_input }}">{{ _("Use scaled annual estimate") }}<span class="sr-only"> {{ _("for %(label)s", label=title) }}</span></button>
+{% else %}
+<button type="submit" name="use" value="{{ field }}" formnovalidate formaction="{{ scoped_url(request, 'fire_wizard_step') }}?use_basis=recorded" class="btn-sm" data-use-suggestion="{{ field }}" data-use-suggestion-basis="recorded">{{ _("Use recorded total as a full year") }}<span class="sr-only"> {{ _("for %(label)s", label=title) }}</span></button>
+<button type="submit" name="use" value="{{ field }}" formnovalidate formaction="{{ scoped_url(request, 'fire_wizard_step') }}?use_basis=scaled" class="btn-sm" data-use-suggestion="{{ field }}" data-use-suggestion-basis="scaled">{{ _("Use scaled annual estimate") }}<span class="sr-only"> {{ _("for %(label)s", label=title) }}</span></button>
+{% endif %}
+</div>
+{% endmacro %}
+
+{% macro partial_selected_note(kind, selected_basis) %}
+{% if selected_basis == "recorded" %}
+<p class="mt-2 text-xs text-muted" role="status" data-fire-suggestion-selected="recorded">{% if kind == "income" %}{{ _("Using the recorded total as a full year. This assumes the missing months have no income.") }}{% else %}{{ _("Using the recorded total as a full year. This assumes the missing months have no expenses.") }}{% endif %}</p>
+{% elif selected_basis == "scaled" %}
+<p class="mt-2 text-xs text-muted" role="status" data-fire-suggestion-selected="scaled">{{ _("Using the scaled annual estimate. This assumes the missing months look like the months with data.") }}</p>
+{% endif %}
+{% endmacro %}
+
+{% macro amount_suggestion(suggestions, field, kind, title, locale, show_categories=false, categories_caption=none, messages={}, fallback="", warning_text=none, saved=none, copy_input=none, recorded_input=none, selected_basis=none, scheduled_loan_total=none, scheduled_loan_count=0) %}
 {% set series = suggestions.income if kind == "income" else suggestions.expenses %}
 {% set warning_series = "income" if kind == "income" else "expense" %}
 {% set blocked = suggestions.blocks | selectattr("field", "equalto", field) | list %}
-<section class="border border-line bg-subtle p-4" aria-labelledby="suggestion-{{ kind }}-heading" data-fire-suggestion="{{ kind }}">
+<section class="border border-line bg-subtle p-4" aria-labelledby="suggestion-{{ kind }}-heading" data-fire-suggestion="{{ kind }}"{% if series %} data-fire-suggestion-coverage="{{ series.coverage }}" data-fire-suggestion-missing-months="{{ series.months_missing }}"{% endif %}>
   <div class="flex flex-wrap items-baseline justify-between gap-2">
     <h3 id="suggestion-{{ kind }}-heading" class="text-sm font-semibold">{{ title }}</h3>
     {% if series %}
+    {% if series.coverage == "partial" %}
+    <span class="text-xs font-medium text-warning-strong" data-fire-suggestion-partial>{{ _("Partial year") }}</span>
+    {% else %}
     <p class="text-lg font-semibold tabular-nums" data-suggested-minor="{{ series.annual_total.amount_minor }}">{{ format_money(series.annual_total, locale) }}<span class="text-xs font-normal text-muted"> {{ _("per year") }}</span></p>
+    {% endif %}
     {% endif %}
   </div>
   {% if series %}
   <p class="mt-1 text-xs text-muted" data-fire-suggestion-window>{{ _("Window %(start)s – %(end)s · %(months)d months with data · window total %(total)s.", start=format_day(series.window.first_day, locale), end=format_day(series.window.last_day, locale), months=series.months_available, total=format_money(series.raw_total, locale)) }}</p>
+  {% if series.coverage == "partial" %}{{ partial_totals(series, kind, locale) }}{% endif %}
   <p class="mt-1 text-xs text-muted" data-fire-suggestion-as-of>{{ _("Data as of %(day)s.", day=format_day(suggestions.as_of, locale)) }}</p>
   {% endif %}
   {{ suggestion_blocks(suggestions, field, messages, fallback) }}
   {{ suggestion_warnings(suggestions, warning_series, warning_text) }}
-  {% if series and not blocked %}{{ use_button(field, title, copy_input) }}{% endif %}
-  {% if saved is not none and series and not blocked %}{{ saved_note(saved, series.annual_total, locale) }}{% endif %}
+  {% if series and not blocked %}
+    {% if series.coverage == "partial" %}
+    {{ partial_actions(field, title, recorded_input, copy_input) }}
+    {{ partial_selected_note(kind, selected_basis) }}
+    {% elif series.coverage == "full" %}
+    {{ use_button(field, title, copy_input) }}
+    {% endif %}
+  {% endif %}
+  {% if saved is not none and series and not blocked %}{{ saved_note(saved, series.annual_total, locale, recorded=series.raw_total if series.coverage == "partial" else none) }}{% endif %}
   {% if show_categories and series %}
   <details class="mt-4 border-t border-line pt-3" data-fire-suggestion-categories-details="{{ kind }}">
     <summary class="cursor-pointer text-sm font-medium">{{ _("Where this value comes from") }}</summary>

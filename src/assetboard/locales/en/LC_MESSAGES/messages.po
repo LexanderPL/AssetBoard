@@ -3576,8 +3576,9 @@ msgstr ""
 
 #, python-format
 msgid ""
-"Only %(months)d of the last 12 full months have data. The yearly amount "
-"is scaled from those months."
+"Months with data: %(months)d of the last 12 full months; missing months: "
+"%(missing)d. The scaled estimate assumes the missing months resemble the "
+"months with data."
 msgstr ""
 
 #, python-format
@@ -7445,6 +7446,20 @@ msgid "The grid always uses the saved plan, not unsaved changes."
 msgstr ""
 
 #, python-format
+msgid "Saved: %(amount)s. This matches the recorded total used as a full year."
+msgstr ""
+
+#, python-format
+msgid "Saved: %(amount)s. This matches the scaled annual estimate."
+msgstr ""
+
+#, python-format
+msgid ""
+"Saved: %(amount)s. This differs from both the recorded total and the "
+"scaled annual estimate; the saved amount changes only when you save."
+msgstr ""
+
+#, python-format
 msgid "Saved: %(amount)s. This matches the suggestion."
 msgstr ""
 
@@ -7459,6 +7474,53 @@ msgstr ""
 
 #, python-format
 msgid "for %(label)s"
+msgstr ""
+
+msgid "Recorded total"
+msgstr ""
+
+#, python-format
+msgid ""
+"Recorded in %(months)d of 12 months with data (%(missing)d missing). "
+"Using it as a full year assumes the missing months have no income."
+msgstr ""
+
+#, python-format
+msgid ""
+"Recorded in %(months)d of 12 months with data (%(missing)d missing). "
+"Using it as a full year assumes the missing months have no expenses."
+msgstr ""
+
+msgid "Scaled annual estimate"
+msgstr ""
+
+msgid ""
+"Annualizes the months with data and assumes the missing months look like "
+"the months with data."
+msgstr ""
+
+msgid "Use recorded total as a full year"
+msgstr ""
+
+msgid "Use scaled annual estimate"
+msgstr ""
+
+msgid ""
+"Using the recorded total as a full year. This assumes the missing months "
+"have no income."
+msgstr ""
+
+msgid ""
+"Using the recorded total as a full year. This assumes the missing months "
+"have no expenses."
+msgstr ""
+
+msgid ""
+"Using the scaled annual estimate. This assumes the missing months look "
+"like the months with data."
+msgstr ""
+
+msgid "Partial year"
 msgstr ""
 
 msgid "per year"
@@ -15667,5 +15729,11 @@ msgstr ""
 #~ msgstr ""
 
 #~ msgid "Not defined: net worth at FIRE is not positive."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Only %(months)d of the last 12 "
+#~ "full months have data. The yearly "
+#~ "amount is scaled from those months."
 #~ msgstr ""
 

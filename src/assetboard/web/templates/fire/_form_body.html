@@ -79,7 +79,7 @@
             <input id="income_manual" name="income_manual" value="{{ values.get('income_manual', '') }}" inputmode="decimal" required class="{{ input_class }} font-normal"{{ field_attrs(error_field, "income_manual") }}>
             {{ field_error(error_field, "income_manual", error) }}
           </div>
-          {% if suggestions %}{{ amount_suggestion(suggestions, "income_manual", "income", _("Suggested annual income"), locale, show_categories=true, categories_caption=_("Income by category in the window"), messages=suggestion_block_messages, fallback=suggestion_block_fallback, warning_text=suggestion_warning_text, saved=saved_amounts.get("income_manual"), copy_input=suggested_inputs.get("income_manual")) }}{% endif %}
+          {% if suggestions %}{{ amount_suggestion(suggestions, "income_manual", "income", _("Suggested annual income"), locale, show_categories=true, categories_caption=_("Income by category in the window"), messages=suggestion_block_messages, fallback=suggestion_block_fallback, warning_text=suggestion_warning_text, saved=saved_amounts.get("income_manual"), copy_input=suggested_inputs.get("income_manual"), recorded_input=recorded_inputs.get("income_manual")) }}{% endif %}
         </div>
         <div class="grid content-start gap-3">
           <div class="grid gap-1" data-fire-field="expenses_manual">
@@ -87,7 +87,7 @@
             <input id="expenses_manual" name="expenses_manual" value="{{ values.get('expenses_manual', '') }}" inputmode="decimal" required class="{{ input_class }} font-normal"{{ field_attrs(error_field, "expenses_manual", "expenses_manual-hint") }}>
             {{ field_error(error_field, "expenses_manual", error) }}
           </div>
-          {% if suggestions %}{{ amount_suggestion(suggestions, "expenses_manual", "expenses", _("Suggested annual expenses"), locale, show_categories=true, categories_caption=_("Expenses by category in the window"), messages=suggestion_block_messages, fallback=suggestion_block_fallback, warning_text=suggestion_warning_text, saved=saved_amounts.get("expenses_manual"), copy_input=suggested_inputs.get("expenses_manual"), scheduled_loan_total=loan_section.active_total_label if loan_section and loan_section.rows else none, scheduled_loan_count=loan_section.rows|length if loan_section else 0) }}{% endif %}
+          {% if suggestions %}{{ amount_suggestion(suggestions, "expenses_manual", "expenses", _("Suggested annual expenses"), locale, show_categories=true, categories_caption=_("Expenses by category in the window"), messages=suggestion_block_messages, fallback=suggestion_block_fallback, warning_text=suggestion_warning_text, saved=saved_amounts.get("expenses_manual"), copy_input=suggested_inputs.get("expenses_manual"), recorded_input=recorded_inputs.get("expenses_manual"), scheduled_loan_total=loan_section.active_total_label if loan_section and loan_section.rows else none, scheduled_loan_count=loan_section.rows|length if loan_section else 0) }}{% endif %}
         </div>
         <div class="grid content-start gap-3 lg:col-span-2">
           <div class="grid gap-1" data-fire-field="portfolio_manual">
