@@ -177,13 +177,17 @@ term or overpayment plan changes the next FIRE calculation.
   shorten the term or lower later installments. For example, a one-off planned for February 27
   and applied on March 15 never counts as a monthly expense. On March 15 the planner starts
   using the new April installment. The planner does not prorate a payoff inside a year.
-- **Included** loans are part of the expenses the plan already contains. From the projected
-  payoff year onward the planner removes their annual payment, so the expense line and the FIRE
-  metrics reflect the lower spending. A payoff in the current year removes the full annual
-  payment from that year.
-- **Ignored** loans are shown in the plan but produce no expense drop; their payment stays in the
-  baseline through the horizon. Ignore a loan only when its payment is not part of the expenses
-  you entered, or when you deliberately do not want its payoff to affect the forecast.
+- **Included** loans are part of the expenses the plan already contains. The planner subtracts
+  each included loan's annual payment from your entered expenses to form the living baseline
+  that inflates, then adds the loan's fixed nominal annual payment only through the year before
+  its projected payoff. From the payoff year onward the payment is gone, leaving the inflated
+  living baseline and expense changes. A payoff in the current year removes the payment from the
+  first projected row, and the payment never inflates. The FIRE metrics reflect the lower
+  spending after payoff.
+- **Ignored** loans are shown in the plan but stay entirely in the expenses you entered and
+  inflate with them: there is no subtraction, fixed payment or payoff drop. Ignore a loan when
+  its payment is not part of the expenses you entered, or when you deliberately do not want its
+  payoff or fixed-payment treatment to affect the forecast.
 - The loan choice is saved per plan with **Save changes**; **Discard changes** restores the saved
   choice and a preview never writes. Existing plans treat every loan as included until you
   change it. In edit mode the results summary at the top of the page is the live preview of the
@@ -198,14 +202,18 @@ term or overpayment plan changes the next FIRE calculation.
   choice; a request that tries to change an excluded loan's choice is rejected rather than
   silently rewriting that saved choice.
 - If the scheduled loan payments are larger than the entered annual expenses, the page warns
-  that the expenses may not include them. The planner does not cap the drop. If removing an
-  included loan payment (or an annual expense change) would make the expense line negative in
-  a year, the projection is blocked and names that year; the plan cannot declare FIRE from a
-  negative expense line.
-- Loan payments are fixed nominal amounts; the rest of the expense line inflates with the plan's
-  inflation rate. This is an approximation, especially for a loan whose rate or payment changes
-  in the future. Sensitivity scaling applies to the whole expense line, including the loan
-  component; payoff years stay as projected.
+  that the expenses may not include them. Because the planner subtracts included loan payments
+  from the entered expenses before inflating, a living baseline that would make the expense line
+  negative in a year blocks the projection and names that year; the warning stays visible and
+  the planner does not cap or clamp the line. An annual expense change that makes the line
+  negative is blocked the same way. The plan cannot declare FIRE from a negative expense line.
+- Included loan payments are fixed nominal amounts through the year before payoff; the living
+  baseline (entered expenses minus the included loan payments) inflates with the plan's inflation
+  rate, and expense changes inflate with it from the start year. Ignored loan payments stay in the
+  inflating entered expenses. This is an approximation, especially for a loan whose rate or
+  payment changes in the future. Sensitivity scaling multiplies the entered expenses, every
+  annual expense change and every loan's recurring payment with one rounding per component;
+  payoff years and include/ignore choices stay as projected.
 - A final contractual row that contains a balloon payment is annualised as the next scheduled
   payment times twelve, as specified; the page can therefore overstate the recurring payment in
   that final period.
@@ -258,9 +266,10 @@ check the values and save to clear the review banner.
   shown as zero. Income and expenses are the amounts recorded in your ledger. Income may be
   gross; expenses should include the taxes you actually pay. The projection does not model taxes
   separately, including income-tax disappearance when income stops or capital-gains tax.
-- Expenses are expected to include your loan payments. The planner removes an included loan's
-  recurring annual payment from its projected payoff year onward; an ignored loan stays in the
-  forecast through the horizon.
+- Expenses are expected to include your loan payments. For an included loan, the planner
+  subtracts its recurring annual payment from the entered expenses before applying inflation,
+  then adds that payment as a fixed nominal amount through the year before its projected payoff;
+  an ignored loan stays in the entered expenses and inflates with them through the horizon.
 
 ## Rates
 
@@ -396,10 +405,12 @@ the reason and the year instead of a misleading FIRE cell. The editor additional
 **Refresh grid**, which re-fetches the grid from the saved plan; it is hidden without JavaScript
 because the grid is already rendered.
 
-Each expense level scales the whole expense line: the starting expenses, every annual expense
-change and every loan's recurring payment, with one rounding for each component. Income, cash
-flows and saving overrides keep their saved values. The saved plan's own expense level therefore
-matches the direct projection exactly.
+Each expense level scales every expense component: the entered starting expenses, every annual
+expense change and every loan's recurring payment, with one rounding for each component. The
+signed living baseline and the fixed included loan payments therefore scale together while each
+loan's payoff year and include/ignore flag stay fixed. Income, cash flows and saving overrides
+keep their saved values. The saved plan's own expense level therefore matches the direct
+projection exactly.
 
 ## Archive and restore
 

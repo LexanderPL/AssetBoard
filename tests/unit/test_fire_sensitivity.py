@@ -190,7 +190,7 @@ def test_a_live_loan_scales_with_the_expense_factor_and_keeps_its_payoff(
     assert (base.fire_age, base.fire_year) == (expected.fire_age, expected.fire_year)
 
 
-def test_a_zero_expense_factor_leaves_no_loan_payment_to_drop(
+def test_a_zero_expense_factor_leaves_no_fixed_loan_payment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     inputs = replace(
@@ -210,6 +210,69 @@ def test_a_zero_expense_factor_leaves_no_loan_payment_to_drop(
     assert zero.loans == ()
     base = next(item for item in captured if item.start_expenses.amount_minor == 3_000_000)
     assert base.loans == inputs.loans
+
+
+def test_every_nominal_expense_component_scales_with_payoff_and_include_flags_fixed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    inputs = replace(
+        _inputs(start_expenses=Money(1_000_001, "EUR")),
+        events=(
+            fire.ProjectionEvent(
+                year=2026,
+                kind=fire.EventKind.EXPENSE_CHANGE,
+                amount=Money(200_001, "EUR"),
+            ),
+        ),
+        loans=(
+            ProjectionLoan(Money(333_337, "EUR"), 2030, True),
+            ProjectionLoan(Money(100_001, "EUR"), 2028, False),
+        ),
+    )
+    captured: list[ProjectionInputs] = []
+    real_project = fire.project
+
+    def recording(value: ProjectionInputs) -> fire.Projection:
+        captured.append(value)
+        return real_project(value)
+
+    monkeypatch.setattr(fire, "project", recording)
+    sensitivity(inputs, (0,), (5_000, 10_000, 15_000))
+    by_expenses = {item.start_expenses.amount_minor: item for item in captured}
+    assert set(by_expenses) == {500_001, 1_000_001, 1_500_002}
+    assert [
+        (by_expenses[expenses].events[0].amount.amount_minor)
+        for expenses in (500_001, 1_000_001, 1_500_002)
+    ] == [100_001, 200_001, 300_002]
+    assert [
+        [
+            (loan.annual_payment.amount_minor, loan.payoff_year, loan.included)
+            for loan in by_expenses[expenses].loans
+        ]
+        for expenses in (500_001, 1_000_001, 1_500_002)
+    ] == [
+        [(166_669, 2030, True), (50_001, 2028, False)],
+        [(333_337, 2030, True), (100_001, 2028, False)],
+        [(500_006, 2030, True), (150_002, 2028, False)],
+    ]
+    half = real_project(by_expenses[500_001])
+    base = real_project(by_expenses[1_000_001])
+    one_half = real_project(by_expenses[1_500_002])
+    # All components scale with one rounding each: the living baseline (entered expenses minus
+    # the included loan total), the active fixed included payment, the ignored payment kept in
+    # the baseline, and the expense-change event.
+    assert half.rows[0].expenses == Money(600_002, "EUR")
+    assert base.rows[0].expenses == Money(1_200_002, "EUR")
+    assert one_half.rows[0].expenses == Money(1_800_004, "EUR")
+    assert half.rows[0].loan_payment == Money(216_670, "EUR")
+    assert base.rows[0].loan_payment == Money(433_338, "EUR")
+    assert one_half.rows[0].loan_payment == Money(650_008, "EUR")
+    # At the included payoff year the fixed payment is gone while the ignored loan still stays
+    # in the scaled baseline and reporting.
+    assert half.rows[4].expenses == Money(478_318, "EUR")
+    assert base.rows[4].expenses == Money(956_636, "EUR")
+    assert one_half.rows[4].expenses == Money(1_434_954, "EUR")
+    assert one_half.rows[4].loan_payment == Money(150_002, "EUR")
 
 
 def test_never_cells_keep_none_and_the_age_range_covers_reached_cells_only() -> None:
@@ -361,9 +424,10 @@ def test_the_base_cell_equals_the_direct_projection_with_expense_events() -> Non
 
 
 def test_a_scaled_cell_with_negative_expenses_fails_the_grid() -> None:
-    # Two included loans of 1 each are removed from starting expenses of 2 at the base factor.
-    # At half the expense level, half-up scales the base line to 1 but each loan to 1, so the
-    # effective line is -1 and the grid must fail instead of producing a false FIRE cell.
+    # Two included loans of 1 each both end in the current year, so the base living baseline is
+    # 2 - 2 = 0 and the current-year expense line is zero. At half the expense level half-up
+    # scales the entered expenses to 1 and each loan to 1, giving a signed baseline of -1 and a
+    # negative line; the grid must fail instead of producing a false FIRE cell.
     inputs = replace(
         _inputs(
             start_expenses=Money(2, "EUR"),
@@ -384,6 +448,27 @@ def test_a_scaled_cell_with_negative_expenses_fails_the_grid() -> None:
         "expense_factors_bp",
         "expenses_negative",
         2026,
+    )
+
+
+def test_a_base_plan_with_included_loans_above_expenses_keeps_the_projection_error() -> None:
+    # The saved plan itself has a negative signed living baseline at the payoff year, so the
+    # grid reports the direct projection's error rather than a scaled-cell error.
+    inputs = replace(
+        _inputs(
+            start_expenses=Money(1_000, "EUR"),
+            start_portfolio=Money(0, "EUR"),
+            rule=Rule.SWR,
+            swr_bp=400,
+        ),
+        loans=(ProjectionLoan(Money(2_000, "EUR"), 2030, True),),
+    )
+    with pytest.raises(fire.FireProjectionError) as error:
+        sensitivity(inputs, DEFAULT_RETURN_DELTAS_BP, (10_000,))
+    assert (error.value.field, error.value.code, error.value.year) == (
+        "loans",
+        "expenses_negative",
+        2030,
     )
 
 

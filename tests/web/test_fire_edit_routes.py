@@ -2218,14 +2218,17 @@ def test_preview_loan_warning_uses_the_posted_expenses_and_writes_nothing(owner)
     assert page.status_code == 200
     assert "data-fire-loans-expense-warning" not in page.text
     assert _loan_settings(owner, plan_id) == []
-    # 26,000 is below the loan's annual payment but the inflated expense line still covers the
-    # payment when it is removed at payoff, so the preview stays valid and shows the warning.
+    # 26,000 is below the loan's annual payment, so the signed living baseline is negative and
+    # the preview projection errors at the payoff year; the error path must still show the
+    # understated-expenses warning for the posted expenses and write nothing.
     low = owner.post(
         "/fire/edit/preview",
         _form(expenses_manual="26000"),
         token_from="/fire/edit",
     )
     assert low.status_code == 200
+    assert "data-fire-preview-error" in low.text
+    assert 'data-fire-preview-error-field="loans"' in low.text
     assert "data-fire-loans-expense-warning" in low.text
     high = owner.post(
         "/fire/edit/preview",
@@ -2233,6 +2236,7 @@ def test_preview_loan_warning_uses_the_posted_expenses_and_writes_nothing(owner)
         token_from="/fire/edit",
     )
     assert high.status_code == 200
+    assert "data-fire-preview-error" not in high.text
     assert "data-fire-loans-expense-warning" not in high.text
     assert _loan_settings(owner, plan_id) == []
 

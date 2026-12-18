@@ -894,6 +894,9 @@ def test_the_view_shows_live_loans_and_their_effect(owner) -> None:
     assert "data-fire-loan-annual" in page.text
     assert "data-fire-loan-payoff" in page.text
     assert "data-fire-loan-effect" in page.text
+    assert "data-fire-loans-help" in page.text
+    assert "An included loan adds a fixed nominal payment" in page.text
+    assert "Included loans drop out in their payoff year." not in page.text
     assert 'name="loan_include_' not in page.text
     # F8.15 removed the loan-payments table column and the totals line; the loan badge and panel
     # remain.
@@ -976,6 +979,8 @@ def test_a_loan_payment_warning_is_shown_when_expenses_are_too_low(owner) -> Non
     create_loan(owner)
     page = owner.client.get("/fire")
     assert page.status_code == 200
+    assert 'data-fire-blocked="expenses_negative"' in page.text
+    assert 'data-fire-block-field="loans"' in page.text
     assert "data-fire-loans-expense-warning" in page.text
 
 
@@ -1036,6 +1041,7 @@ def test_the_loan_panel_is_translated(owner) -> None:
     assert "Uwzględnione w planie" in page.text
     assert "Rata roczna" in page.text or "Roczna rata" in page.text
     assert "Zarchiwizowany w Kredytach; nie jest częścią planu." in page.text
+    assert "Uwzględniony kredyt dodaje stałą nominalną ratę" in page.text
 
 
 def test_a_plan_currency_mismatch_explains_the_loan_block(owner) -> None:

@@ -437,6 +437,10 @@ def test_a_live_loan_is_in_expenses_and_drops_at_its_payoff_year(team: Workspace
     assert by_year[2026].loan_payment.amount_minor == annual
     assert by_year[2027].loan_payment.amount_minor == annual
     assert by_year[2028].loan_payment.amount_minor == 0
+    # The entered expenses include the loan: the first row is the full amount, the fixed payment
+    # stays nominal while the living baseline inflates, and the payoff drops it.
+    assert by_year[2026].expenses.amount_minor == 3_000_000
+    assert by_year[2027].expenses.amount_minor > by_year[2026].expenses.amount_minor
     drop = by_year[2027].expenses.amount_minor - by_year[2028].expenses.amount_minor
     assert 0 < drop < annual
     assert drop > annual * 9 // 10
@@ -454,6 +458,11 @@ def test_ignoring_a_loan_keeps_its_payment_in_the_projection(team: WorkspaceDb) 
     assert row.annual_payment is not None
     annual = row.annual_payment.amount_minor
     assert all(item.loan_payment.amount_minor == annual for item in results.projection.rows)
+    by_year = {item.year: item for item in results.projection.rows}
+    # An ignored loan stays inside the entered expenses baseline and inflates with it; there is
+    # no subtraction, fixed component or payoff drop.
+    assert by_year[2026].expenses.amount_minor == 3_000_000
+    assert by_year[2027].expenses.amount_minor == 3_075_000
     assert results.loans.included_annual_total.amount_minor == 0
     assert results.loans.ignored_annual_total.amount_minor == annual
 

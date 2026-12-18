@@ -742,8 +742,15 @@ def _results_context(
     in_editor: bool = False,
     preview_error: str | None = None,
     preview_error_field: str | None = None,
+    loan_expenses: Money | None = None,
 ) -> dict[str, object]:
     projection = results.projection
+    if loan_expenses is None:
+        loan_expenses = (
+            results.projection.inputs.start_expenses
+            if results.projection is not None
+            else results.detail.plan.expenses
+        )
     return {
         "results": results,
         "detail": results.detail,
@@ -762,12 +769,9 @@ def _results_context(
                 currency=results.detail.plan.currency,
                 last_year=results.detail.plan.last_year,
                 # Preview results carry the validated posted amounts; the saved plan is the
-                # fallback when a blocked projection has no inputs to read.
-                expenses=(
-                    results.projection.inputs.start_expenses
-                    if results.projection is not None
-                    else results.detail.plan.expenses
-                ),
+                # fallback when a blocked projection has no inputs to read. A preview error
+                # still names the posted expenses so an understated-loan warning is not lost.
+                expenses=loan_expenses,
                 locale=request.state.locale,
             )
             if results.loans is not None
@@ -1395,6 +1399,7 @@ async def fire_edit_preview(request: Request, ctx: CurrentContext) -> Response:
     )
     if detail is None:
         raise NotFound
+    plan: fire_service.FirePlanInput | None = None
     try:
         plan = _plan_input(values, request.state.locale, detail.plan.currency)
         results = await run_in_threadpool(
@@ -1419,6 +1424,7 @@ async def fire_edit_preview(request: Request, ctx: CurrentContext) -> Response:
             in_editor=True,
             preview_error=_error(request, exc.code, year=exc.year),
             preview_error_field=_preview_error_field(exc),
+            loan_expenses=plan.expenses if plan is not None else None,
         )
         return render_template(request, "fire/_preview.html", context=context)
     context = await run_in_threadpool(
