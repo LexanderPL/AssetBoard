@@ -421,8 +421,10 @@ def compare_loan_scenarios(
             overpayment_mode=OverpaymentMode.NONE,
             overpayment_amount=None,
         )
+        # No future overpayments, but recorded linked overpayments are shared known history.
+        baseline_overpayments = [item for item in inputs.overpayments if item.recorded]
         baseline_schedule = loan_schedule.build_inputs_schedule(
-            inputs, terms=baseline_terms, overpayments=[], replay=replay
+            inputs, terms=baseline_terms, overpayments=baseline_overpayments, replay=replay
         )
     except (ScheduleError, LoanValidationError) as exc:
         return LoanScenarioComparison(

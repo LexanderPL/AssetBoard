@@ -518,6 +518,85 @@ def test_scenarios_share_recorded_history_and_apply_variations_forward(
     assert what_if.total_interest.amount_minor > comparison.current.total_interest.amount_minor
 
 
+def test_scenarios_share_linked_recorded_overpayments_including_the_baseline(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        name="Recorded overpayment mortgage",
+        principal_original=_money(12_000_000),
+        fixed_rate_bp=600,
+        term_months=24,
+    )
+    owner = team.ctx("owner", "owner")
+    loans.add_overpayment(
+        team.factory,
+        owner,
+        loan_id,
+        date_value=date(2026, 2, 1),
+        amount=_money(1_200_000),
+        note="Bonus",
+    )
+    plan = loans.get_loan(team.factory, owner, loan_id).overpayments[0]
+    loan_payments.create_loan_payment(
+        team.factory,
+        owner,
+        loan_id,
+        date_value=date(2026, 2, 1),
+        kind="overpayment",
+        total=_money(1_200_000),
+        planned_overpayment_id=plan.id,
+    )
+    loan_scenarios.create_or_update_loan_scenario(
+        team.factory,
+        owner,
+        loan_id,
+        _params(
+            name="Extra",
+            overpayment_mode=OverpaymentMode.FIXED_EXTRA,
+            overpayment_amount=_money(25_000),
+        ),
+    )
+    comparison = loan_scenarios.compare_loan_scenarios(
+        team.factory,
+        owner,
+        loan_id,
+        [_params(rate_shift_bp=100, rate_shift_from=date(2026, 4, 1))],
+    )
+    assert comparison.error_code is None
+    assert comparison.baseline is not None and comparison.current is not None
+    saved = comparison.saved[0]
+    what_if = comparison.ephemeral[0]
+    rows = [comparison.baseline, comparison.current, saved, what_if]
+    for row in rows:
+        assert row.error_code is None and row.lifetime is not None and row.total_paid is not None
+        lifetime = row.lifetime
+        assert lifetime.recorded_count == 1
+        assert lifetime.recorded_overpayment == _money(1_200_000)
+        assert lifetime.recorded_total == _money(1_200_000)
+        assert lifetime.recorded_principal == _money(0)
+        assert lifetime.recorded_interest == _money(0)
+        assert lifetime.recorded_costs == _money(0)
+        assert row.total_paid == lifetime.lifetime_paid
+        assert row.total_interest is not None
+        # The recorded overpayment is shared history, not double-counted or ignored by baseline.
+        assert row.total_paid.amount_minor == 12_000_000 + row.total_interest.amount_minor
+    baseline = comparison.baseline
+    current = comparison.current
+    assert baseline.lifetime is not None
+    assert baseline.total_interest is not None and baseline.total_paid is not None
+    assert current.total_paid is not None
+    assert baseline.schedule == current.schedule
+    assert baseline.payoff_date == current.payoff_date
+    assert baseline.total_interest == current.total_interest
+    assert baseline.total_paid == current.total_paid
+    assert baseline.total_paid.amount_minor == (
+        baseline.lifetime.recorded_total.amount_minor
+        + baseline.lifetime.estimated_total.amount_minor
+    )
+    assert baseline.total_paid.amount_minor < 13_200_000
+
+
 def test_scenarios_share_history_when_the_current_plan_has_regular_overpayments(
     team: WorkspaceDb,
 ) -> None:
