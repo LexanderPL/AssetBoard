@@ -72,6 +72,6 @@ Justify new runtime dependencies in the PR description, including purpose, licen
 and why the standard library or existing dependencies are insufficient. Dependencies and vendored
 assets must be compatible with AGPL-3.0-or-later; retain required license and notice files.
 
-See [Dependency updates](docs/dependency-updates.md) for lockfile, license and Docker base-image
+See [docs/dependency-updates.md](docs/dependency-updates.md) for lockfile, license and Docker base-image
 checks. See [verification and release maintenance](docs/verification.md#dependencies-and-release-maintenance)
 for review cadence, Dependabot overlap, the release hold and upgrade rehearsals.
