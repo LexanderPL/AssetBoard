@@ -391,6 +391,7 @@ class ScheduleRow:
     installment_total: Money
     closing: Money
     recorded_overpayment_minor: int = 0
+    regular_overpayment_minor: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1196,6 +1197,7 @@ def build_schedule(
         last_contractual = index == terms.term_months
         if last_contractual:
             principal = unpaid_balance
+            regular = 0
             overpayment = 0
         elif interest_only:
             principal = 0
@@ -1315,6 +1317,8 @@ def build_schedule(
                 ),
                 closing=_money(closing, currency),
                 recorded_overpayment_minor=recorded_minor,
+                # Allocate the capped extra to the regular amount before planned one-offs.
+                regular_overpayment_minor=min(regular, overpayment),
             )
         )
         balance = closing

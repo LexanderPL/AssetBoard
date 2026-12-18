@@ -193,13 +193,7 @@ def _resolve_loan(
             payoff_year=summary.payoff_date.year if summary.payoff_date else None,
         )
 
-    recurring_overpayments = [row for row in inputs.overpayments if row.date <= today]
-    recurring = (
-        actual
-        if len(recurring_overpayments) == len(inputs.overpayments)
-        else build_inputs_schedule(inputs, overpayments=recurring_overpayments)
-    )
-    next_payment = _next_row(recurring.rows, today)
+    next_payment = _next_row(actual.rows, today)
     if next_payment is None:
         return replace(
             base,
@@ -213,7 +207,7 @@ def _resolve_loan(
         next_payment.interest.amount_minor
         + next_payment.principal.amount_minor
         + next_payment.costs.amount_minor
-        + next_payment.overpayment.amount_minor
+        + next_payment.regular_overpayment_minor
     )
     annual_minor = monthly_minor * 12
     if monthly_minor <= 0 or annual_minor > MAX_AMOUNT_MINOR:

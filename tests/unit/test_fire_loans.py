@@ -8,7 +8,7 @@ import pytest
 
 from assetboard.domain.loans import ScheduleError
 from assetboard.domain.money import Money
-from assetboard.services import fire_loans, loan_schedule, loans
+from assetboard.services import fire_loans, loan_payments, loan_schedule, loans
 from assetboard.web import fire_loans as fire_loan_web
 from tests.tenant.workspace_db import WorkspaceDb, workspace_db
 
@@ -348,3 +348,101 @@ def test_an_interest_only_next_payment_is_flagged(team: WorkspaceDb) -> None:
     assert row.interest_only
     assert row.monthly_payment is not None and row.annual_payment is not None
     assert row.annual_payment.amount_minor == row.monthly_payment.amount_minor * 12
+
+
+@pytest.mark.parametrize(
+    ("mode", "extra", "strategy", "march", "april", "payoff"),
+    [
+        ("none", None, "reduce_term", 531_848, 531_848, date(2027, 7, 15)),
+        ("none", None, "reduce_installment", 531_848, 387_506, date(2028, 1, 15)),
+        ("fixed_extra", 100_000, "reduce_term", 631_848, 631_847, date(2027, 4, 15)),
+        ("target_total", 700_000, "reduce_term", 700_000, 700_000, date(2027, 3, 15)),
+    ],
+)
+def test_one_off_is_never_annualised_across_plan_and_due_dates(
+    team: WorkspaceDb,
+    mode: str,
+    extra: int | None,
+    strategy: str,
+    march: int,
+    april: int,
+    payoff: date,
+) -> None:
+    loan_id = _create(
+        team,
+        origination_date=date(2026, 1, 15),
+        first_payment_date=date(2026, 2, 15),
+        payment_day=15,
+        overpayment_mode=mode,
+        overpayment_amount=_money(extra) if extra else None,
+        overpayment_strategy=strategy,
+    )
+    loans.add_overpayment(
+        team.factory,
+        team.ctx("owner", "owner"),
+        loan_id,
+        date_value=date(2026, 2, 27),
+        amount=_money(3_000_000),
+        note="Bonus",
+    )
+    # M7 rounds interest and principal separately. March is €576.41 + €4,742.07
+    # without regular extras. The €30,000 first reduces principal on March 15.
+    for month, day in ((2, 26), (2, 27), (2, 28), (3, 1), (3, 14), (3, 15), (3, 16)):
+        today = date(2026, month, day)
+        data = _load(team, today=today)
+        row = _row(data, loan_id)
+        monthly = march if today < date(2026, 3, 15) else april
+        assert row.monthly_payment == _money(monthly), today
+        assert row.annual_payment == data.included_annual_total == _money(monthly * 12)
+        assert row.payoff_date == payoff
+
+
+def test_capped_one_off_preserves_regular_extra_on_interest_only_row(team: WorkspaceDb) -> None:
+    loan_id = _create(
+        team,
+        interest_only_months=6,
+        overpayment_mode="fixed_extra",
+        overpayment_amount=_money(100_000),
+    )
+    ctx = team.ctx("owner", "owner")
+    for day in (10, 12):
+        loans.add_overpayment(
+            team.factory,
+            ctx,
+            loan_id,
+            date_value=date(2026, 1, day),
+            amount=_money(6_000_000),
+            note="Partial bonus",
+        )
+    row = _row(_load(team, today=date(2026, 1, 20)), loan_id)
+    assert row.interest_only
+    assert row.payoff_date == date(2026, 2, 1)
+    # €600 interest + €1,000 regular extra. Only €119,000 of the two plans fits.
+    assert row.annual_payment == _money(160_000 * 12)
+
+
+def test_partial_reconciliation_excludes_both_paid_and_pending_one_off(team: WorkspaceDb) -> None:
+    loan_id = _create(team, fixed_rate_bp=0)
+    ctx = team.ctx("owner", "owner")
+    loans.add_overpayment(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=date(2026, 1, 10),
+        amount=_money(3_000_000),
+        note="Bonus",
+    )
+    plan = loans.get_loan(team.factory, ctx, loan_id).overpayments[0].id
+    loan_payments.create_loan_payment(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=date(2026, 1, 12),
+        kind="overpayment",
+        total=_money(1_000_000),
+        planned_overpayment_id=plan,
+    )
+    row = _row(_load(team, today=date(2026, 1, 20)), loan_id)
+    assert row.current_balance == _money(11_000_000)
+    assert row.annual_payment == _money(500_000 * 12)
+    assert row.payoff_date == date(2027, 7, 1)

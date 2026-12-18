@@ -142,7 +142,9 @@ The pure schedule engine lives in `src/assetboard/domain/loans.py`:
 - `fixed_extra` adds the configured amount. `target_total` uses
   `max(0, target - principal - interest - costs)` and is capped so the closing balance cannot go
   negative. One-off overpayments apply at the first due date on or after their date, only when
-  their date is strictly after the anchor, and are ignored after payoff.
+  their date is strictly after the anchor, and are ignored after payoff. Within each row's
+  capped overpayment, allocate the regular extra first (`regular_overpayment_minor`). The
+  remaining amount is the applied planned one-off component.
 - The final contractual row clears any remaining balance; rows stop as soon as the closing
   balance is zero. `installment_total = interest + principal + overpayment + costs`.
 - `summarize_schedule(schedule, as_of)`: a payment on `as_of` is treated as made. Remaining
