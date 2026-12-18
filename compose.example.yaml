@@ -10,6 +10,9 @@ services:
     environment:
       ASSETBOARD_ENV: prod
       ASSETBOARD_DATA_DIR: /data
+      # Before exposing beyond loopback, follow docs/deployment.md#deployment-profiles:
+      # HTTPS BASE_URL, TRUSTED_PROXIES set to the proxy only, administrator MFA/recovery,
+      # and never enable demo mode on a volume holding personal data.
       ASSETBOARD_BASE_URL: ${ASSETBOARD_BASE_URL:-http://localhost:8000}
       ASSETBOARD_DEFAULT_LOCALE: ${ASSETBOARD_DEFAULT_LOCALE:-en}
       ASSETBOARD_DEFAULT_CURRENCY: ${ASSETBOARD_DEFAULT_CURRENCY:-EUR}
@@ -17,8 +20,9 @@ services:
       # Your reverse proxy's IP or CIDR. Empty trusts no proxy; see docs/deployment.md.
       ASSETBOARD_TRUSTED_PROXIES: ${ASSETBOARD_TRUSTED_PROXIES:-}
       ASSETBOARD_AUTO_MIGRATE: "true"
-      # Optional public demo mode. Anyone who can reach the instance can sign in to a shared
-      # workspace without a password, so never enable it on an instance with real data.
+      # Optional public demo mode. Anyone who can reach the instance can sign in to a shared,
+      # writable workspace without a password, so never enable it on an instance with real data
+      # or reuse its volume; use a separate instance/volume (docs/demo-mode.md#keeping-public-demo-separate-from-personal-data).
       #ASSETBOARD_DEMO_ENABLED: "true"
       #ASSETBOARD_DEMO_RESET_TIME: "03:00"
       #ASSETBOARD_DEMO_TIMEZONE: "UTC"

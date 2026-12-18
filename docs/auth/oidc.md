@@ -61,6 +61,21 @@ for those steps.
    provider, a code the provider refused) are in the application log only.
 7. **Optionally turn off passwords** with `ASSETBOARD_OIDC_ONLY=true` (see below).
 
+## Account protection and recovery
+
+Provider MFA is the delegated control: enable MFA at the identity provider for every account
+that can administer AssetBoard, and require it for internet-facing deployments; AssetBoard's
+local TOTP covers password sign-in only, not OIDC sessions. Before turning on
+`ASSETBOARD_OIDC_ONLY=true`, verify that an administrator can sign in through the provider and
+keep a tested break-glass route: `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN=true` for `/login/local`,
+or shell access to `assetboard create-admin` and `assetboard reset-password <email>`. OIDC is
+optional and no external service becomes required: the [deployment
+profiles](../deployment.md#deployment-profiles) describe the local-only and internet-facing
+choices, the [account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting)
+record the accepted gaps and follow-ups, and [Your account](../accounts.md#account-protection-mfa-and-recovery-decisions)
+covers recovery codes and administrator MFA reset. Account-change notification emails are not
+sent yet; SMTP is used only for the optional registration and password-reset links.
+
 ## Administrators from a group
 
 Set `ASSETBOARD_OIDC_ADMIN_GROUP` to a group name, and members of that group become instance

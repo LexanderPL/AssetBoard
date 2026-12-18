@@ -46,6 +46,20 @@ problem. Detailed behaviour lives in the linked guides.
   when `ASSETBOARD_BASE_URL` starts with `https://`. Reach the app over HTTPS at exactly that
   host name; plain HTTP to a LAN address will not keep the session. Check that the proxy passes
   the original `Host` header.
+- **Locked out after losing an authenticator or enabling workspace MFA.** Use a saved recovery
+  code, or have another instance administrator reset the factor in **Users**. An operator with
+  shell access can run `assetboard reset-mfa <email>`; the user then signs in with their
+  password and enrolls again. A workspace that requires two-factor authentication stays
+  inaccessible until they do. Keep `secret_key` with the database backup, and see
+  [Your account](accounts.md#account-protection-mfa-and-recovery-decisions).
+- **No email arrived after a password, MFA or identity-provider change.** Those changes are
+  audited in the instance log, but outbound account-change notices are not sent yet; only
+  optional registration and "Forgot your password?" links use SMTP. SMTP and external identity
+  providers are optional, and CLI or administrator recovery works without them.
+- **A short password or an administrator without MFA still works.** The defaults intentionally
+  did not change: no existing account is locked out or forced to enroll. Internet-facing
+  recommendations and follow-ups are in the
+  [account protection decisions](security-checklist.md#account-protection-decisions-for-public-self-hosting).
 - **The authenticator code is rejected after moving the data.** The TOTP secret is encrypted
   with the instance secret key. Restore `secret_key` (or `ASSETBOARD_SECRET_KEY`) together with
   the database. A recovery code still works; an administrator can run
@@ -78,6 +92,16 @@ problem. Detailed behaviour lives in the linked guides.
 - **HSTS or an old certificate sticks in the browser.** The app sends HSTS on HTTPS responses.
   Test a new certificate in a private window and remove the HSTS entry from the browser if a
   self-signed certificate was used on that host name.
+- **HSTS does not cover subdomains.** The app deliberately sends `max-age=31536000` without
+  `includeSubDomains` because a self-hosted instance may share a parent domain. If the
+  deployment owns the whole parent domain and serves only this app, configure the complete HSTS
+  header at the reverse proxy (and do not add a second conflicting header). Track the opt-in
+  app control in the [decision matrix](security-checklist.md#account-protection-decisions-for-public-self-hosting).
+- **Exposing a new instance beyond the LAN.** Check the
+  [deployment profiles](deployment.md#deployment-profiles) first: HTTPS and matching
+  `ASSETBOARD_BASE_URL`, only the proxy in `ASSETBOARD_TRUSTED_PROXIES`, proxy rate/body limits,
+  administrator TOTP or provider MFA with tested recovery, and a setup token from a secret file
+  completed promptly.
 
 ## Notifications
 
@@ -150,6 +174,11 @@ problem. Detailed behaviour lives in the linked guides.
   blocks startup. See [Demo workspace](demo-mode.md#reset).
 - **Turning demo mode off did not delete data.** It intentionally keeps the workspace and user
   so an administrator can inspect them; use **Delete demo data** on Instance settings.
+- **A public demo must not share a personal instance.** `ASSETBOARD_DEMO_ENABLED` is a shared,
+  writable, passwordless sample workspace and must run in a separate instance, data volume and
+  backups from real data. Never point it at a personal database or reuse that volume for real
+  data without deleting the demo data first; see
+  [Demo workspace](demo-mode.md#keeping-public-demo-separate-from-personal-data).
 
 ## Phone, PWA and the browser
 

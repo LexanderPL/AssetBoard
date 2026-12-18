@@ -9,6 +9,34 @@ operator turns on for visitors.
 > to the demo workspace without a password, and everything a visitor enters there is visible to
 > other visitors until the next reset. Never enable it on an instance that holds real data.
 
+## Keeping public demo separate from personal data
+
+Demo mode is a shared, writable, passwordless sample workspace, not a private preview of a
+personal instance. The safe separation is at the instance and volume level:
+
+- **Never enable `ASSETBOARD_DEMO_ENABLED` on a personal instance or a data directory/volume
+  that holds real data.** Use a separate instance, data directory or Docker/Podman volume,
+  hostname and backups. Do not share `DATA_DIR`, `assetboard.db`, `secret_key`, notification
+  channels, price-provider settings or backup copies between a personal instance and a demo
+  instance; the demo's database contains the same instance secret and administrator accounts.
+- **Keep the public demo behind the internet-facing controls.** A public demo instance still
+  needs HTTPS with a matching `https://` `ASSETBOARD_BASE_URL`, a reverse proxy, only the
+  proxy's address in `ASSETBOARD_TRUSTED_PROXIES`, and administrator TOTP or provider MFA with
+  tested recovery. See [Deployment profiles](deployment.md#deployment-profiles) and the
+  [account protection decisions](security-checklist.md#account-protection-decisions-for-public-self-hosting).
+  Email/SMTP is not needed for the demo: demo accounts cannot receive or send mail.
+- **Do not reuse the demo volume for personal data.** Turning demo mode off removes the login
+  button and route, revokes demo sessions and deactivates the demo user, but leaves the workspace
+  and user in place. Use **Delete demo data** on **Instance settings** (or discard the volume)
+  before reusing storage; the administrator's explicit delete removes the demo workspace, its
+  rows and the demo user. The seeded sample data is synthetic, but the instance database,
+  `secret_key` and backups are still instance secrets.
+- **The demo user is confined, not an administrator.** `demo@assetboard.invalid` has no
+  password, is not an instance administrator, is hidden from the user list and workspace
+  switchers, and is subject to the demo restrictions at the service layer. That confinement
+  does not make it safe to expose a personal instance: keep real and public data apart by
+  deployment, not by trust in the demo account.
+
 ## Configuration
 
 Demo mode is off by default and only the operator can turn it on (there is no in-app switch).

@@ -99,7 +99,10 @@ the sign-in page to the LAN; put a reverse proxy with HTTPS in front before expo
 While no user exists, every page redirects to `/setup`. The setup form asks for a setup token:
 `ASSETBOARD_SETUP_TOKEN` if you set it (never logged), otherwise a random token generated at each
 process start and printed once at `WARNING` in the application log. Anyone who can read the log
-can complete setup until it is done, so finish setup promptly or set the token yourself. Setup
+can complete setup until it is done, so finish setup promptly or set the token yourself.
+Internet-facing deployments should set `ASSETBOARD_SETUP_TOKEN` (preferably through the `_FILE`
+form or a secret store), complete setup immediately, and follow the
+[deployment profile](#deployment-profiles). Setup
 creates the administrator and the first workspace and signs you in; afterwards `/setup` returns
 404 and signed-out visitors are sent to `/login`. `assetboard create-admin` (below) is an
 alternative that needs no token.
@@ -307,17 +310,64 @@ The container runs as UID/GID `10001:10001`. A named Docker volume is initialize
 For a host bind mount, create the directory and run `chown 10001:10001` on it before starting
 Compose. The startup check reports this command when `DATA_DIR` is not writable.
 
+## Deployment profiles
+
+Choose the profile that matches who can reach the app. These are operator requirements and
+recommendations, not new defaults: no existing administrator is locked out, no setting becomes
+mandatory and no external service is required. The full decision matrix and priorities for
+the 15 security-checklist gaps are in
+[Account protection decisions for public self-hosting](security-checklist.md#account-protection-decisions-for-public-self-hosting).
+
+| Control | Local-only (loopback or trusted home LAN) | Internet-facing (public or untrusted clients) |
+| --- | --- | --- |
+| Network and HTTPS | Loopback binding (`127.0.0.1`) or a trusted LAN address; HTTP is acceptable only here and `ASSETBOARD_BASE_URL` must match how people open it. | Put a reverse proxy with HTTPS in front, set `ASSETBOARD_BASE_URL` to that exact `https://` URL, pass the original `Host` header, apply proxy rate limits and the body cap, and never publish the app port directly. |
+| Trusted proxies | Leave `ASSETBOARD_TRUSTED_PROXIES` empty without a proxy, or list only a local proxy's address; never list a network that clients can reach directly. | List only the proxy's own address/CIDR, never `0.0.0.0/0` or a shared client network; use the header-stripping setup from [proxy authentication](auth/proxy-auth.md) if proxy sign-in is enabled. |
+| Accounts, MFA and recovery | Local passwords, optional OIDC or proxy sign-in; recommend TOTP to every administrator and use provider MFA where sign-in is delegated. | Recommend TOTP (or provider MFA for OIDC/proxy accounts) for every instance administrator; the app does not force MFA on admin pages by default. Test recovery codes, another administrator's reset, and `assetboard reset-password <email>`, `assetboard reset-mfa <email>` or `assetboard create-admin` before relying on it. Back up `secret_key` with the database. |
+| Email and setup | SMTP and self-service password reset are optional; CLI recovery works without email. Complete setup promptly and set `ASSETBOARD_SETUP_TOKEN` (or its `_FILE` form) if logs are accessible. | Configure SMTP only if self-service links are wanted; keep a break-glass path with `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN` under `ASSETBOARD_OIDC_ONLY` if needed. Set the setup token from a secret file and finish setup immediately, then remove the token if no longer needed. |
+| Public demo | Never enable demo mode on an instance or volume holding personal data. | Use a separate instance, data volume, hostname and backups; never share the database, `secret_key` or backups with a personal instance, and apply the HTTPS/proxy/administrator controls to the demo instance too. See [Demo workspace](demo-mode.md#keeping-public-demo-separate-from-personal-data). |
+| Outbound features | Notifications, price providers and the update check are optional; local notification targets such as ntfy or Gotify are normal. | Keep only the notification schemes you use and consider an egress/host restriction; built-in price providers call fixed HTTPS hosts, the update check is opt-in, and no external service is required. |
+
+See [Your account](accounts.md#account-protection-mfa-and-recovery-decisions) for the account
+recovery decisions and [Security and hardening](#security-and-hardening) for the short control
+list.
+
 ## Security and hardening
 
 The controls, their evidence and the known gaps are tracked in
-[docs/security-checklist.md](security-checklist.md) against OWASP ASVS 4.0.3 Level 1. The
-short version for operators:
+[docs/security-checklist.md](security-checklist.md) against OWASP ASVS 4.0.3 Level 1, with
+deployment-profile decisions in
+[Account protection decisions for public self-hosting](security-checklist.md#account-protection-decisions-for-public-self-hosting).
+The short version for operators:
 
 - **TLS.** Put AssetBoard behind HTTPS and set `ASSETBOARD_BASE_URL` to the public `https://`
   URL. Cookies become `Secure` and `__Host-` prefixed, and the app sends HSTS
   (`max-age=31536000`). HSTS deliberately omits `includeSubDomains`: a self-hosted instance
-  may share a parent domain. Plain HTTP is intended only for local development or a loopback
-  reverse proxy.
+  may share a parent domain. A single-host internet-facing deployment that owns its parent
+  domain can set the complete HSTS header at the reverse proxy; an opt-in app control is a
+  follow-up. Plain HTTP is intended only for local development or a loopback reverse proxy.
+- **Trusted proxies and exposure.** Bind to loopback by default (as `compose.example.yaml`
+  does) and set `ASSETBOARD_TRUSTED_PROXIES` to the reverse proxy's own address only. Never
+  list `0.0.0.0/0` or a network untrusted clients can reach: forwarded headers from those
+  addresses can spoof a client address. Apply proxy rate limits and the body cap before
+  exposure; see [Deployment profiles](#deployment-profiles) and
+  [Reverse proxies](#reverse-proxies).
+- **Administrator MFA and recovery.** Local TOTP is optional per account and a workspace can
+  require it, but instance-admin pages are not forced to require MFA by default. Recommend
+  TOTP for every instance administrator and use provider MFA for internet-facing OIDC or
+  proxy sign-in. Keep recovery paths tested: recovery codes, another administrator resetting
+  MFA in **Users**, or the CLI commands `assetboard reset-mfa <email>`,
+  `assetboard reset-password <email>` and `assetboard create-admin`; see
+  [Your account](accounts.md#account-protection-mfa-and-recovery-decisions). Existing
+  administrators, passwords and sessions are not invalidated by this guidance.
+- **Public demo separation.** Demo mode (`ASSETBOARD_DEMO_ENABLED`) is a shared, writable,
+  passwordless sample workspace and is for public sample-only instances. Never enable it on an
+  instance holding real data or share its data directory, database, secret key or backups with
+  a personal instance. Turning demo mode off does not delete its data; delete demo data before
+  reusing the volume. See [Demo workspace](demo-mode.md#keeping-public-demo-separate-from-personal-data).
+- **Optional services stay optional.** SMTP, OIDC, proxy authentication, notifications, price
+  providers, the update check, breach-list services and antivirus scanning are not required by
+  the defaults. Existing deployments do not need a new environment variable or external
+  service after upgrading.
 - **Container.** Run the published image with a read-only root filesystem, `cap_drop: [ALL]`,
   `no-new-privileges:true`, a writable `/data` volume and a `tmpfs` at `/tmp`, exactly as
   `compose.example.yaml` shows. The image runs as UID/GID `10001:10001` and contains no

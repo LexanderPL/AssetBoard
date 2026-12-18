@@ -8,6 +8,154 @@ workspace. (Workspace deletion was pulled forward on 2026-10-24, see ADR-0020.)
 
 ---
 
+## Account protection follow-ups for issue 496
+
+The [account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting)
+record the 15 ASVS gaps by deployment profile (local-only vs internet-facing) and priority.
+These follow-ups are not scheduled and are not part of 1.0. Every implementation must keep
+existing administrators and credentials usable (no forced reset, expiry or MFA enrollment
+without a grace period and break-glass recovery), keep SMTP, OIDC, proxy authentication,
+breach-list lookups, ClamAV and other external services optional, and update
+`docs/security-checklist.md` and the ADR-0012 amendments when a gap closes.
+
+### Password floor 12 and cap 128
+
+**Gaps:** 2.1.1, 2.1.2. **Internet-facing priority:** P2 (floor), P3 (cap).
+
+- Raise the minimum for newly set or changed passwords from 8 to 12 characters and cap them at
+  128 (permitting at least 64), updating `validate_password`, password forms and messages, the
+  password policy tests and the ADR-0012 amendment.
+- Existing accounts with 8–11 or over-128-character passwords keep signing in; do not reject
+  them at sign-in or force a reset. Apply the new policy on the next set/change and tell the
+  user on the change form why the new rule applies.
+- Keep no composition rules, keep paste/password-manager support, and translate every new
+  string (including `pl`).
+
+### Common-password recheck at sign-in
+
+**Gaps:** 2.1.7. **Internet-facing priority:** P2.
+
+- Keep the bundled local common-password list as the default check when a password is set or
+  changed; no network call is required.
+- Re-check the local list at sign-in and, when a list update makes an existing password
+  common, require a password change after the correct password is verified without ending
+  unrelated sessions before the change or locking out an administrator (keep break-glass
+  recovery).
+- Any HIBP-style breached-password lookup must be opt-in, use k-anonymity (never send the
+  password or its full hash), fail open on network errors if the operator enabled it, and stay
+  out of the default deployment.
+
+### Password strength hint and reveal control
+
+**Gaps:** 2.1.8, 2.1.12. **Internet-facing priority:** P3.
+
+- Add a non-blocking strength hint to password fields that reflects length, the local
+  common-password list and identity matching; it never blocks submission beyond the policy.
+- Add an accessible show/hide control that keeps the value masked by default, works with
+  keyboard and screen readers, and allows paste and password managers unchanged.
+- Any new UI strings go through gettext with a `pl` translation and remain CSP-compatible.
+
+### Optional account-change notifications
+
+**Gaps:** 2.2.3, 2.5.5. **Internet-facing priority:** P2.
+
+- When SMTP is already configured, optionally email the account's verified address after
+  password reset/change, MFA enrollment/disable/reset and identity-link/unlink events.
+- Never require SMTP, never fail or roll back the account action when mail is absent or
+  sending fails, never include secrets or token links in the notice, and skip demo accounts.
+- Keep the audit event authoritative; tests use the fake mailer only and cover a missing
+  address, SMTP failure and disabled mail.
+
+### Temporary-password expiry
+
+**Gaps:** 2.3.1. **Internet-facing priority:** P2.
+
+- Give administrator-created temporary passwords a short expiry for an unused temporary
+  credential, cleared when the password changes or the account is deactivated; a used password
+  becomes the user's own and never expires on a timer.
+- Never expire normal passwords, never silently deactivate an account, and keep recovery
+  possible: an administrator can create/reset a new temporary password and the CLI
+  `assetboard reset-password <email>` still works.
+- Document the expiry and show a clear message at sign-in when a temporary password expired;
+  existing temporary passwords get a compatible upgrade path (no surprise lockout where
+  practical).
+
+### Instance-wide administrator MFA requirement
+
+**Gaps:** 4.3.1. **Internet-facing priority:** P1.
+
+- Add an opt-in instance setting (off by default) that requires MFA for instance administrators'
+  password sessions; provider-delegated OIDC/proxy sessions rely on provider MFA as documented.
+- Do not lock out existing administrators: require an enrollment grace period or explicit
+  transition before enforcement, require saved recovery codes for enrollment, keep
+  `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN` break-glass, another administrator's reset and
+  `assetboard reset-mfa <email>` usable, and refuse a change that would leave no recoverable
+  administrator.
+- Confirm and audit setting changes; update accounts/deployment/security docs and tests.
+
+### Outbound notification host and egress policy
+
+**Gaps:** 5.2.6, 12.6.1. **Internet-facing priority:** P2.
+
+- Add an optional host allow-list and/or private-address block for user-configured notification
+  URLs while preserving local ntfy/Gotify use when the operator permits it; keep the URL scheme
+  allow-list and encrypt URLs as now.
+- Apply the same SSRF review to the future
+  [generic user-configured HTTP price provider](#generic-user-configured-http-price-provider)
+  and keep built-in providers restricted to their fixed HTTPS hosts.
+- Findings must not log URLs or service replies; tests use a fake HTTP layer and cover DNS
+  rebinding/private ranges/redirects as far as the plan requires. No external service is
+  required.
+
+### Setup token from a secret file only
+
+**Gaps:** 7.1.1. **Internet-facing priority:** P1.
+
+- Stop writing the generated first-run setup token to the log. When no
+  `ASSETBOARD_SETUP_TOKEN` or `_FILE` value is configured, generate the token and write it to a
+  mode-0600 file under `DATA_DIR` (logging only the path) or require an operator-supplied
+  secret; keep configured tokens never logged.
+- Existing completed setups are unaffected, and upgrades do not require a new variable. Update
+  first-run/troubleshooting docs and logging tests; `assetboard create-admin` remains the
+  no-token break-glass path.
+
+### Short-lived token exchange page
+
+**Gaps:** 8.3.1. **Internet-facing priority:** P2.
+
+- Replace bearer tokens in invitation and password-reset paths with a short-lived exchange
+  step: the one-use link is consumed server-side and sets short-lived HttpOnly state before
+  redirecting to a tokenless URL, so subsequent pages, links and `next` parameters carry no
+  token.
+- Preserve single-use, expiry, email identity lock, log redaction and `Referrer-Policy`
+  protections; keep GET-safe handling for mail scanners that prefetch links and keep the forms
+  POST-only. Document the residual browser-history exposure and provide a compatible
+  transition for unexpired old links.
+
+### Optional archive antivirus scan
+
+**Gaps:** 12.4.2. **Internet-facing priority:** P3.
+
+- Add an optional ClamAV scan hook before import/restore content is accepted, behind an
+  interface with a fake for tests. It is disabled by default and never requires a running
+  daemon or new runtime dependency for normal use.
+- Define timeout, failure and file-size behaviour in the plan (fail closed when the operator
+  enabled scanning), keep archive validation/size limits, and never log file contents or
+  amounts. Demo imports stay refused.
+
+### HSTS includeSubDomains opt-in
+
+**Gaps:** 14.4.5. **Internet-facing priority:** P3.
+
+- Add an explicit opt-in control (default off) that adds `includeSubDomains` to the HSTS
+  header only when the operator owns the whole parent domain; keep the default off so a shared
+  parent domain's sibling services are not broken. The complete proxy-header guidance is
+  already in the deployment and troubleshooting docs.
+- Test both header values and document the shared-domain risk and rollback (existing HSTS in
+  browsers persists until max-age expires).
+
+---
+
 ## Administrator password reset from the Users page
 
 Today an administrator can reset someone's password only on the command line
@@ -200,7 +348,8 @@ would invite the user to break them.
 - The form says plainly that the user is responsible for complying with the source's terms;
   the help text points at manual entry and the built-in providers as the supported paths.
 - Requests go to a user-chosen host, so the SSRF considerations of notification URLs
-  (ADR-0021) apply; the plan settles the details (scheme handling, error reporting).
+  (ADR-0021) apply; the plan settles the details (scheme handling, error reporting) and reuses
+  the [outbound host and egress policy](#outbound-notification-host-and-egress-policy).
 - Tests use a fake HTTP layer; no network in CI.
 
 **Agent prompt**
