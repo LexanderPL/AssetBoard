@@ -544,10 +544,8 @@ pre-tag and post-publish sequence, including the operator-only tag and publish s
 - **Migrations run on the first start.** `ASSETBOARD_AUTO_MIGRATE` is `true` by default and in
   `compose.example.yaml`. The log shows `database migrations applied at startup: <from> -> <to>`
   when the schema changes, and `/readyz` returns `{"status":"ok","database":"ready"}` when it is
-  done. A database written by 1.0 cannot be used by an older release whose schema revision
-  predates 1.0, such as the previous stable release (`v0.8.11`) or `v0.8.2`; check the
-  revisions printed by the release checks. To go back, restore the backup instead of
-  downgrading the image.
+  done. An older image cannot read a database at a schema revision it does not recognize.
+  Check the revisions printed by the release checks. To go back, restore the backup.
 - **The 1.0 image tags are `1.0.0`, `1.0`, `1`, and `latest`.** The major-only tag appears for
   the first time with this release; `latest` follows only stable releases.
 - **The release checks cover the upgrade path.** The tag workflow starts 1.0 with a populated

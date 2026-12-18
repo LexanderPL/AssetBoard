@@ -258,10 +258,10 @@ record them.
 ## 9. Notes, documentation, screenshots and i18n
 
 - [ ] The GitHub release body contains upgrade notes: back up the database and `secret_key`
-      before upgrading, migrations run at startup, `/readyz` reports when they finish, a
-      database written by 1.0 cannot be used by an older release whose schema revision
-      predates 1.0 (0.8.2 and earlier, and later pre-1.0 releases through `PREVIOUS_TAG`; check
-      the revisions printed by the release checks), and rollback means restoring the backup.
+      before upgrading. Migrations run at startup, and `/readyz` reports when they finish.
+      An older image cannot read a database after it migrates to a schema revision that image
+      does not recognize. Check the revisions printed by the release checks. Roll back by
+      restoring the backup.
 - [ ] `docs/deployment.md` has the 1.0 upgrade notes and the image-tag rule. `README.md` and the
       install pages point at the current release.
 - [ ] F9.7's screenshot script has been run against the demo data in light/dark and
