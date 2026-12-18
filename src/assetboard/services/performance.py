@@ -458,7 +458,11 @@ def _period(
         start_value=start_point.value,
         end_value=end_point.value,
         change=change,
-        change_tenths=ratio_tenths(change.amount_minor, start_point.value.amount_minor),
+        change_tenths=(
+            None
+            if incomplete
+            else ratio_tenths(change.amount_minor, start_point.value.amount_minor)
+        ),
         net_flows=net_flows,
         change_excluding_flows=change_excluding_flows,
         xirr=result,

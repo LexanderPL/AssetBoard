@@ -1153,7 +1153,7 @@ def _portfolio_series(
     links = [href_for(point.date) if href_for is not None else "" for point in page.chart]
     if chart is not None and any(links):
         chart["links"] = links
-    incomplete_note = gettext("Incomplete: an instrument has no price or FX rate.", locale)
+    incomplete_note = gettext("Missing price, FX rate or transaction history.", locale)
     rows = tuple(
         ReportSeriesRow(
             label=label,
@@ -1203,9 +1203,10 @@ def _portfolio_series(
     if page.incomplete_points:
         notes.append(
             ngettext(
-                "%(num)d chart point is incomplete because an instrument has no price or FX rate.",
-                "%(num)d chart points are incomplete because an instrument has no price "
-                "or FX rate.",
+                "%(num)d chart point is incomplete due to missing prices, FX rates "
+                "or transaction history.",
+                "%(num)d chart points are incomplete due to missing prices, FX rates "
+                "or transaction history.",
                 page.incomplete_points,
                 locale,
             )

@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, localcontext
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -32,7 +32,6 @@ from assetboard.db.repositories import (
 from assetboard.domain.holdings import (
     HoldingTransaction,
     InvestmentTransactionType,
-    quantize_quantity,
     split_factor,
 )
 from assetboard.domain.money import Money
@@ -40,6 +39,7 @@ from assetboard.domain.performance import (
     Observations,
     PriceObservation,
     RateObservation,
+    dated_quantity_after,
 )
 from assetboard.domain.portfolio import (
     PortfolioAllocation,
@@ -158,7 +158,7 @@ def historical_values(data: HistoricalPortfolio, dates: Collection[date]) -> His
     for row in data.transactions:
         if InvestmentTransactionType(row.type) is InvestmentTransactionType.SPLIT:
             splits_by_instrument.setdefault(row.instrument_id, []).append(row)
-    quantities: dict[UUID, Decimal] = {}
+    quantities: dict[UUID, Decimal | None] = {}
     pointer = 0
     class_ids = {
         allocation.asset_class_id for values in data.allocations.values() for allocation in values
@@ -171,37 +171,25 @@ def historical_values(data: HistoricalPortfolio, dates: Collection[date]) -> His
             if row_date > day:
                 break
             pointer += 1
-            kind = InvestmentTransactionType(row.type)
-            if kind is InvestmentTransactionType.BUY:
-                quantities[row.instrument_id] = (
-                    quantities.get(row.instrument_id, Decimal(0)) + row.quantity
-                )
-            elif kind is InvestmentTransactionType.SELL:
-                quantities[row.instrument_id] = (
-                    quantities.get(row.instrument_id, Decimal(0)) - row.quantity
-                )
-            elif kind is InvestmentTransactionType.SPLIT:
-                with localcontext() as context:
-                    context.prec = max(context.prec, 80)
-                    ratio = row.quantity / row.unit_price
-                    quantities[row.instrument_id] = quantize_quantity(
-                        quantities.get(row.instrument_id, Decimal(0)) * ratio
-                    )
-
-        held = [
-            instrument
-            for instrument in data.instruments
-            if quantities.get(instrument.id, Decimal(0)) > 0
-        ]
-        holdings = [
-            PortfolioHolding(
-                instrument_id=instrument.id,
-                quantity=quantities[instrument.id],
-                cost_basis=Money(0, data.currency),
-                quote_currency=instrument.quote_currency,
+            quantities[row.instrument_id] = dated_quantity_after(
+                quantities.get(row.instrument_id, Decimal(0)), row
             )
-            for instrument in held
-        ]
+
+        held: list[Instrument] = []
+        holdings: list[PortfolioHolding] = []
+        for instrument in data.instruments:
+            quantity = quantities.get(instrument.id, Decimal(0))
+            if quantity is None or quantity == 0:
+                continue
+            held.append(instrument)
+            holdings.append(
+                PortfolioHolding(
+                    instrument_id=instrument.id,
+                    quantity=quantity,
+                    cost_basis=Money(0, data.currency),
+                    quote_currency=instrument.quote_currency,
+                )
+            )
         price_map: list[PortfolioPrice] = []
         for instrument in held:
             series = data.prices.get(instrument.id)
@@ -234,7 +222,9 @@ def historical_values(data: HistoricalPortfolio, dates: Collection[date]) -> His
         row_by_id = {row.instrument_id: row for row in valuation.rows}
         for instrument in data.instruments:
             row = row_by_id.get(instrument.id)
-            if row is None:
+            if quantities.get(instrument.id, Decimal(0)) is None:
+                instrument_values[(instrument.id, day)] = None
+            elif row is None:
                 instrument_values[(instrument.id, day)] = Money(0, data.currency)
             elif row.missing is not None:
                 instrument_values[(instrument.id, day)] = None
@@ -242,12 +232,12 @@ def historical_values(data: HistoricalPortfolio, dates: Collection[date]) -> His
                 instrument_values[(instrument.id, day)] = row.value
         for class_id in class_ids:
             missing = any(
-                row.missing is not None
+                instrument_values[(instrument.id, day)] is None
                 and any(
-                    allocation.asset_class_id == class_id
-                    for allocation in data.allocations.get(row.instrument_id, ())
+                    allocation.asset_class_id == class_id and allocation.weight_bp > 0
+                    for allocation in data.allocations.get(instrument.id, ())
                 )
-                for row in valuation.rows
+                for instrument in data.instruments
             )
             class_values[(class_id, day)] = (
                 None if missing else Money(valuation.class_value(class_id), data.currency)

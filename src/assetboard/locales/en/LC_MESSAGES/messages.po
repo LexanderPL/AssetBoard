@@ -2903,7 +2903,7 @@ msgid "Nothing is valued in the portfolio yet."
 msgstr ""
 
 #, fuzzy
-msgid "Incomplete: an instrument has no price or FX rate."
+msgid "Missing price, FX rate or transaction history."
 msgstr ""
 
 msgid "Value"
@@ -5323,11 +5323,11 @@ msgstr[1] ""
 
 #, fuzzy, python-format
 msgid ""
-"%(num)d chart point is incomplete because an instrument has no price or "
-"FX rate."
+"%(num)d chart point is incomplete due to missing prices, FX rates or "
+"transaction history."
 msgid_plural ""
-"%(num)d chart points are incomplete because an instrument has no price or"
-" FX rate."
+"%(num)d chart points are incomplete due to missing prices, FX rates or "
+"transaction history."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -8943,11 +8943,11 @@ msgstr ""
 
 #, fuzzy, python-format
 msgid ""
-"%(count)s chart point is incomplete because an instrument has no price or"
-" FX rate."
+"%(count)s chart point is incomplete due to missing prices, FX rates or "
+"transaction history."
 msgid_plural ""
-"%(count)s chart points are incomplete because an instrument has no price "
-"or FX rate."
+"%(count)s chart points are incomplete due to missing prices, FX rates or "
+"transaction history."
 msgstr[0] ""
 msgstr[1] ""
 

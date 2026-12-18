@@ -187,6 +187,25 @@ def _value_minor(quantity: Decimal, price: Decimal, rate: Decimal, currency: str
     return Money.from_decimal(exact, currency).amount_minor
 
 
+def dated_quantity_after(quantity: Decimal | None, row: HoldingTransaction) -> Decimal | None:
+    """Apply one dated transaction. A sale requiring undated units invalidates later balances.
+
+    Even a subsequent purchase cannot reveal how many units were held before the sale.
+    """
+    if quantity is None:
+        return None
+    kind = InvestmentTransactionType(row.type)
+    if kind is InvestmentTransactionType.BUY:
+        return quantity + row.quantity
+    if kind is InvestmentTransactionType.SELL:
+        return quantity - row.quantity if quantity >= row.quantity else None
+    if kind is InvestmentTransactionType.SPLIT:
+        with localcontext() as context:
+            context.prec = max(context.prec, _DECIMAL_PRECISION)
+            return quantize_quantity(quantity * (row.quantity / row.unit_price))
+    return quantity
+
+
 def portfolio_series(
     transactions: Sequence[HoldingTransaction],
     prices: Mapping[UUID, Sequence[PriceObservation]],
@@ -206,7 +225,7 @@ def portfolio_series(
     Transactions before ``start`` still establish the opening quantity and net invested.
     ``asset_class_id`` selects a look-through class; values and transaction totals are split
     with the same largest-remainder rule as the portfolio page. A point is incomplete when a
-    held instrument has no price or FX; that instrument is omitted from both lines there.
+    held instrument lacks a price, FX rate or reconstructable quantity. Both lines omit it.
     ``backfill_leading`` values a leading gap (no observation on or before the point) from the
     earliest later observation. Carry-forward stays the primary rule; genuinely missing data
     stays incomplete. ``dates`` overrides the step dates for callers that need exact period
@@ -232,7 +251,7 @@ def portfolio_series(
     for row in dated:
         if InvestmentTransactionType(row.type) is InvestmentTransactionType.SPLIT:
             splits_by_instrument.setdefault(row.instrument_id, []).append(row)
-    quantities: dict[UUID, Decimal] = {}
+    quantities: dict[UUID, Decimal | None] = {}
     net_invested: dict[UUID, int] = {}
     class_invested: dict[UUID, int] = {}
     pointer = 0
@@ -252,34 +271,16 @@ def portfolio_series(
                 break
             pointer += 1
             kind = InvestmentTransactionType(row.type)
-            if kind is InvestmentTransactionType.SPLIT:
-                with localcontext() as context:
-                    context.prec = max(context.prec, _DECIMAL_PRECISION)
-                    ratio = row.quantity / row.unit_price
-                    quantities[row.instrument_id] = quantize_quantity(
-                        quantities.get(row.instrument_id, Decimal(0)) * ratio
-                    )
-                continue
-            if kind not in (
-                InvestmentTransactionType.BUY,
-                InvestmentTransactionType.SELL,
-                InvestmentTransactionType.DIVIDEND,
-            ):
-                continue
+            quantities[row.instrument_id] = dated_quantity_after(
+                quantities.get(row.instrument_id, Decimal(0)), row
+            )
             if kind is InvestmentTransactionType.DIVIDEND:
                 signed_total = -dividend_amounts(row, base_currency).net.amount_minor
+            elif kind in (InvestmentTransactionType.BUY, InvestmentTransactionType.SELL):
+                total = transaction_total(row, base_currency).amount_minor
+                signed_total = total if kind is InvestmentTransactionType.BUY else -total
             else:
-                total = transaction_total(row, base_currency)
-                if kind is InvestmentTransactionType.BUY:
-                    quantities[row.instrument_id] = (
-                        quantities.get(row.instrument_id, Decimal(0)) + row.quantity
-                    )
-                    signed_total = total.amount_minor
-                else:
-                    quantities[row.instrument_id] = (
-                        quantities.get(row.instrument_id, Decimal(0)) - row.quantity
-                    )
-                    signed_total = -total.amount_minor
+                continue
             net_invested[row.instrument_id] = net_invested.get(row.instrument_id, 0) + signed_total
             if asset_class_id is not None:
                 class_invested[row.instrument_id] = class_invested.get(
@@ -309,9 +310,12 @@ def portfolio_series(
                     0,
                 )
             )
-            if quantity == 0 and invested == 0:
-                continue
             if weight_bp == 0:
+                continue
+            if quantity is None:
+                incomplete = True
+                continue
+            if quantity == 0 and invested == 0:
                 continue
             price = price_series.get(instrument_id)
             currency = rows[0].quote_currency

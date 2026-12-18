@@ -321,6 +321,24 @@ def test_today_uses_the_current_portfolio_and_past_dates_use_the_series(
     assert history_holding[(instrument, MONTH_END)] == Money(110_000, "EUR")
 
 
+def test_sale_from_undated_lot_makes_only_affected_historical_links_unavailable(
+    team: WorkspaceDb,
+) -> None:
+    stocks = _class(team)
+    legacy = _instrument(team, stocks)
+    _undated(team, legacy, quantity="10", price="100")
+    _trade(team, legacy, kind="sell", quantity="4", price="120")
+    bonds = _class(team, "Bonds")
+    fund = _instrument(team, bonds, name="Bond ETF")
+    _trade(team, fund)
+
+    classes = _resolve(team, CLASS_LINK, [stocks, bonds], [MONTH_END, TODAY])
+    holdings = _resolve(team, HOLDING_LINK, [legacy, fund], [MONTH_END, TODAY])
+    assert classes[(stocks, MONTH_END)] is holdings[(legacy, MONTH_END)] is UNAVAILABLE
+    assert classes[(stocks, TODAY)] == holdings[(legacy, TODAY)] == Money(72_000, "EUR")
+    assert classes[(bonds, MONTH_END)] == holdings[(fund, MONTH_END)] == Money(100_000, "EUR")
+
+
 def test_a_split_adjusts_the_historical_carried_forward_price(team: WorkspaceDb) -> None:
     stocks = _class(team)
     instrument = _instrument(team, stocks)
