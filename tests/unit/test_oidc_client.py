@@ -506,6 +506,8 @@ def test_the_urllib_transport_honours_proxy_variables_and_never_redirects(
 
     from assetboard.services.oidc import UrllibTransport
 
+    # urllib gives lowercase proxy variables precedence over uppercase ones.
+    monkeypatch.delenv("https_proxy", raising=False)
     monkeypatch.setenv("HTTPS_PROXY", "http://proxy.internal:3128")
     transport = UrllibTransport()
     opener: Any = transport._opener  # pyright: ignore[reportPrivateUsage]
