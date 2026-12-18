@@ -42,14 +42,15 @@
   <section class="panel mt-4 p-4 sm:p-6" aria-labelledby="plan-progress-heading" data-fire-progress="plan" data-progress-bp="{{ progress_bp if progress_bp is not none else '' }}">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
-        <h2 id="plan-progress-heading" class="text-base font-semibold">{{ _("Plan progress") }} {% if horizon_rule %}{{ hint(_("Not used by Portfolio lasts to the horizon: the rule has no net-worth target at FIRE.")) }}{% else %}{{ hint(_("Starting portfolio divided by the projected nominal net worth at FIRE. 100%% means the plan has reached its FIRE net-worth target.")) }}{% endif %}</h2>
+        <h2 id="plan-progress-heading" class="text-base font-semibold">{{ _("Plan progress") }} {% if horizon_rule %}{{ hint(_("Not used by Portfolio lasts to the horizon: the rule has no rate-based FIRE number.")) }}{% else %}{{ hint(_("Starting portfolio divided by the FIRE number for the projected FIRE year. Check Years to FIRE for timing. Under Returns cover expenses, the portfolio must exceed the threshold, so 100%% alone does not establish readiness.")) }}{% endif %}</h2>
         <p class="mt-1 text-3xl font-semibold tabular-nums" data-fire-progress-label>{% if progress_bp is none %}—{% else %}{{ format_rate_short(progress_bp, locale) }}{% endif %}</p>
       </div>
     </div>
     <div class="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <p class="flex items-baseline gap-2 text-sm text-muted"><span class="inline-block h-2.5 w-2.5 rounded-full bg-success" aria-hidden="true"></span>{{ _("Starting portfolio") }} <span class="text-lg font-semibold tabular-nums text-ink" data-fire-progress-starting>{{ format_money(projection.inputs.start_portfolio, locale) }}</span></p>
-      <p class="flex items-baseline gap-2 text-sm text-muted"><span class="inline-block h-2.5 w-2.5 rounded-full border border-line-strong bg-subtle" aria-hidden="true"></span>{{ _("Net worth at FIRE") }} <span class="font-semibold tabular-nums text-ink" data-fire-progress-target>{% if projection.networth_at_fire is not none %}{{ format_money(projection.networth_at_fire, locale) }}{% else %}—{% endif %}</span></p>
+      <p class="flex items-baseline gap-2 text-sm text-muted"><span class="inline-block h-2.5 w-2.5 rounded-full border border-line-strong bg-subtle" aria-hidden="true"></span>{{ _("FIRE number") }} <span class="font-semibold tabular-nums text-ink" data-fire-progress-target>{% if projection.fire_number is not none %}{{ format_money(projection.fire_number, locale) }}{% else %}—{% endif %}</span></p>
     </div>
+    <p class="mt-1 flex items-baseline gap-2 text-sm text-muted"><span class="inline-block h-2 w-2 rounded-full border border-line-strong bg-subtle" aria-hidden="true"></span>{{ _("Net worth at FIRE") }} <span class="font-semibold tabular-nums text-ink" data-fire-progress-wealth>{% if projection.networth_at_fire is not none %}{{ format_money(projection.networth_at_fire, locale) }}{% else %}—{% endif %}</span></p>
     <svg class="mt-2 h-8 w-full overflow-visible{% if progress_bp is none %} opacity-60{% endif %}" viewBox="0 0 100 32" preserveAspectRatio="none" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ bar_width if progress_bp is not none else 0 }}" aria-valuetext="{{ format_rate_short(progress_bp, locale) if progress_bp is not none else _('Not defined') }}" aria-label="{{ _('Plan progress') }}" data-fire-progress-bar>
       <rect x="0" y="0" width="100" height="32" class="fill-subtle stroke-line-strong" stroke-width="1" vector-effect="non-scaling-stroke"></rect>
       {% if progress_bp is not none and bar_width > 0 %}
@@ -57,7 +58,7 @@
       {% endif %}
     </svg>
     {% if progress_bp is none %}
-    <p class="mt-1 text-sm text-muted" data-fire-progress-note>{% if projection.fire_age is none %}{{ _("Not defined: this plan does not reach FIRE.") }}{% elif horizon_rule %}{{ _("Not defined for this rule: it does not use a net-worth target.") }}{% else %}{{ _("Not defined: net worth at FIRE is not positive.") }}{% endif %}</p>
+    <p class="mt-1 text-sm text-muted" data-fire-progress-note>{% if projection.fire_age is none %}{{ _("Not defined: this plan does not reach FIRE.") }}{% elif horizon_rule %}{{ _("Not defined for this rule: it does not use a rate-based FIRE number.") }}{% else %}{{ _("Not defined: the FIRE number is not positive.") }}{% endif %}</p>
     {% endif %}
   </section>
 </section>

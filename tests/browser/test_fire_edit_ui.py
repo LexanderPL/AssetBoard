@@ -257,6 +257,8 @@ def test_view_and_edit_modes_in_a_browser(tmp_path: Path) -> None:
             expect(page.locator("[data-fire-progress-bar]")).to_be_visible()
             expect(page.locator("[data-fire-progress-starting]")).to_contain_text("€")
             expect(page.locator("[data-fire-progress-target]")).to_be_visible()
+            expect(page.locator("[data-fire-progress-wealth]")).to_contain_text("€")
+            expect(page.locator("[data-fire-progress='plan']")).to_contain_text("FIRE number")
             expect(page.locator("[data-fire-progress='plan']")).to_contain_text("Net worth at FIRE")
             expect(page.locator("[data-fire-progress='today']")).to_have_count(0)
             expect(page.locator("[data-fire-basis-toggle]")).to_have_count(0)

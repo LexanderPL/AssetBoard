@@ -177,24 +177,29 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
         rows[fire_index] = replace(rows[fire_index], is_fire=True)
 
     fire_row = rows[fire_index] if fire_index is not None else None
+    rate_bp = inputs.swr_bp if inputs.rule is Rule.SWR else inputs.real_return_bp
     fire_number: Money | None = None
-    if fire_row is not None and inputs.rule is not Rule.LASTS_TO_HORIZON:
-        rate_bp = inputs.swr_bp if inputs.rule is Rule.SWR else inputs.real_return_bp
-        if rate_bp is not None and rate_bp > 0:
-            fire_number = _eur(
-                _half_up(Fraction(fire_row.expenses.amount_minor) / Fraction(rate_bp, 10_000))
-            )
+    if (
+        fire_row is not None
+        and inputs.rule is not Rule.LASTS_TO_HORIZON
+        and rate_bp is not None
+        and rate_bp > 0
+    ):
+        fire_number = _eur(
+            _half_up(Fraction(fire_row.expenses.amount_minor) / Fraction(rate_bp, 10_000))
+        )
 
     plan_progress: int | None = None
     if (
         fire_row is not None
         and inputs.rule is not Rule.LASTS_TO_HORIZON
-        and fire_row.net_worth.amount_minor > 0
+        and rate_bp is not None
+        and rate_bp > 0
+        and fire_row.expenses.amount_minor > 0
     ):
         plan_progress = _half_up(
-            Fraction(inputs.start_portfolio.amount_minor)
-            / Fraction(fire_row.net_worth.amount_minor)
-            * 10_000
+            Fraction(inputs.start_portfolio.amount_minor * rate_bp)
+            / Fraction(fire_row.expenses.amount_minor)
         )
 
     retirement_start = max(1, inputs.stop_working_age - current_age)
@@ -358,8 +363,8 @@ def test_t0_and_key_metrics_are_hand_checkable() -> None:
     assert result.years_to_fire == 12
     # 5,379,555 / 5% = 107,591,100, using the FIRE row's nominal expenses and real return.
     assert result.fire_number == _eur(107_591_100)
-    # 30,000,000 / 124,568,658 = 24.083...%, using the starting portfolio, not row 0.
-    assert result.plan_progress_bp == 2408
+    # 30,000,000 * 5% / 5,379,555 = 27.883...%, the starting portfolio over the FIRE threshold.
+    assert result.plan_progress_bp == 2788
     assert result.depletion_age is None
     assert result.rows[-1].year == 2075
 
@@ -756,6 +761,22 @@ def test_returns_rule_uses_strictly_greater_and_the_previous_net_worth() -> None
     # expenses.
     assert result.rows[1].is_fire
     assert result.fire_index == 1
+    # Progress uses the FIRE row's threshold (100,000 / 10% = 1,000,000), not closing wealth.
+    assert result.fire_number == _eur(1_000_000)
+    assert result.plan_progress_bp == 10_000
+
+    # A strict overshoot at t=0 fires now and reports above 100%.
+    overshoot = project(
+        _edge(
+            horizon_age=43,
+            real_return_bp=1_000,
+            start_expenses=_eur(100_000),
+            start_portfolio=_eur(1_050_000),
+        )
+    )
+    assert overshoot.fire_index == 0
+    assert overshoot.plan_progress_bp == 10_500
+    assert overshoot.fire_number == _eur(1_000_000)
 
 
 def test_swr_rule_is_inclusive_and_uses_the_previous_net_worth() -> None:
@@ -767,9 +788,12 @@ def test_swr_rule_is_inclusive_and_uses_the_previous_net_worth() -> None:
         start_portfolio=_eur(1_000_000),
     )
     result = project(boundary)
-    # 1,000,000 * 400 == 40,000 * 10,000 exactly: the >= boundary fires at t=0.
+    # 1,000,000 * 400 == 40,000 * 10,000 exactly: the >= boundary fires at t=0 and progress is
+    # exactly 100%.
     assert result.rows[0].is_fire
     assert result.fire_index == 0
+    assert result.fire_number == _eur(1_000_000)
+    assert result.plan_progress_bp == 10_000
 
     later = _edge(
         horizon_age=44,
@@ -879,7 +903,7 @@ def test_zero_expenses_with_a_positive_rate_give_a_zero_fire_number() -> None:
     result = project(swr_zero)
     assert result.fire_index == 0
     assert result.fire_number == _eur(0)
-    # The FIRE row's net worth is zero, so progress has no positive denominator.
+    # The FIRE number is zero, so progress has no positive threshold.
     assert result.plan_progress_bp is None
 
     returns_zero = _edge(
@@ -907,10 +931,20 @@ def test_a_negative_expense_line_is_never_a_fire_row_even_under_swr() -> None:
     assert (error.value.code, error.value.year) == ("expenses_negative", 2026)
 
 
-def test_plan_progress_uses_the_starting_portfolio_not_the_first_row() -> None:
+def test_plan_progress_uses_the_fire_number_threshold_not_closing_wealth() -> None:
     result = project(_RETURNS_FIRE)
     assert result.networth_at_fire is not None
+    assert result.fire_number is not None
+    assert result.fire_index is not None
+    fire_row = result.rows[result.fire_index]
     assert result.plan_progress_bp == _half_up(
+        Fraction(_RETURNS_FIRE.start_portfolio.amount_minor * _RETURNS_FIRE.real_return_bp)
+        / Fraction(fire_row.expenses.amount_minor)
+    )
+    # It is not starting portfolio / closing net worth at FIRE (30m / 124,568,658 = 24.08%),
+    # nor starting portfolio / first-row closing net worth.
+    assert result.plan_progress_bp == 2788
+    assert result.plan_progress_bp != _half_up(
         Fraction(
             _RETURNS_FIRE.start_portfolio.amount_minor * 10_000,
             result.networth_at_fire.amount_minor,
@@ -924,19 +958,110 @@ def test_plan_progress_uses_the_starting_portfolio_not_the_first_row() -> None:
     )
 
 
+def test_swr_progress_at_the_exact_threshold_is_100_percent_issue_492() -> None:
+    # €900,000 portfolio, €36,000 expenses, 4% SWR, 3% inflation and 4% real return: the
+    # opening portfolio meets the threshold now. The old closing-wealth formula reported 93.35%
+    # because the first row's 7.12% nominal gain raised its closing net worth to €964,080.
+    inputs = _edge(
+        inflation_bp=300,
+        real_return_bp=400,
+        rule=Rule.SWR,
+        swr_bp=400,
+        start_expenses=_eur(3_600_000),
+        start_portfolio=_eur(90_000_000),
+    )
+    result = project(inputs)
+    assert result.fire_index == 0
+    assert result.rows[0].is_fire
+    networth_at_fire = result.networth_at_fire
+    assert networth_at_fire is not None
+    assert networth_at_fire == _eur(96_408_000)
+    assert result.fire_number == _eur(90_000_000)
+    assert result.plan_progress_bp == 10_000
+    assert result.plan_progress_bp != _half_up(
+        Fraction(inputs.start_portfolio.amount_minor * 10_000)
+        / Fraction(networth_at_fire.amount_minor)
+    )
+
+
+def test_swr_progress_overshoot_is_above_100_percent() -> None:
+    result = project(
+        _edge(
+            inflation_bp=300,
+            real_return_bp=400,
+            rule=Rule.SWR,
+            swr_bp=400,
+            start_expenses=_eur(3_600_000),
+            start_portfolio=_eur(100_000_000),
+        )
+    )
+    assert result.fire_index == 0
+    assert result.fire_number == _eur(90_000_000)
+    # 100,000,000 * 400 / 3,600,000 = 111.111...%, rounded once.
+    assert result.plan_progress_bp == 11_111
+    assert result.networth_at_fire == _eur(107_120_000)
+
+
+def test_swr_progress_without_a_crossing_is_undefined() -> None:
+    result = project(
+        _edge(
+            horizon_age=43,
+            inflation_bp=300,
+            real_return_bp=400,
+            rule=Rule.SWR,
+            swr_bp=400,
+            start_expenses=_eur(3_600_000),
+            start_portfolio=_eur(80_000_000),
+        )
+    )
+    assert result.fire_index is None
+    assert result.fire_number is None
+    assert result.networth_at_fire is None
+    assert result.plan_progress_bp is None
+
+
+def test_swr_progress_uses_the_fire_row_threshold_for_a_future_fire() -> None:
+    # FIRE first happens in a later row; progress compares the starting portfolio with that
+    # row's nominal threshold (its expenses divided by the SWR), not its closing net worth.
+    result = project(
+        _edge(
+            horizon_age=45,
+            inflation_bp=300,
+            real_return_bp=500,
+            rule=Rule.SWR,
+            swr_bp=400,
+            start_income=_eur(4_000_000),
+            start_expenses=_eur(4_000_000),
+            start_portfolio=_eur(90_000_000),
+        )
+    )
+    assert result.fire_index is not None and result.fire_index > 0
+    assert result.fire_number is not None
+    fire_row = result.rows[result.fire_index]
+    assert result.fire_number == _eur(
+        _half_up(Fraction(fire_row.expenses.amount_minor * 10_000, 400))
+    )
+    assert result.plan_progress_bp == _half_up(
+        Fraction(90_000_000 * 400, fire_row.expenses.amount_minor)
+    )
+    assert result.plan_progress_bp != _half_up(
+        Fraction(90_000_000 * 10_000, fire_row.net_worth.amount_minor)
+    )
+
+
 def test_live_loan_payoff_changes_the_nominal_metrics() -> None:
     included = project(replace(_RETURNS_FIRE, loans=(ProjectionLoan(_eur(1_000_000), 2030, True),)))
     ignored = project(replace(_RETURNS_FIRE, loans=(ProjectionLoan(_eur(1_000_000), 2030, False),)))
     assert (included.fire_index, included.fire_year) == (8, 2034)
     assert included.fire_number == _eur(77_472_240)
-    assert included.plan_progress_bp == 3383
+    assert included.plan_progress_bp == 3872
     included_index = included.fire_index
     assert included_index is not None
     assert included.rows[included_index].loan_payment == _eur(0)
 
     assert (ignored.fire_index, ignored.fire_year) == (12, 2038)
     assert ignored.fire_number == _eur(107_591_100)
-    assert ignored.plan_progress_bp == 2408
+    assert ignored.plan_progress_bp == 2788
     ignored_index = ignored.fire_index
     assert ignored_index is not None
     assert ignored.rows[ignored_index].loan_payment == _eur(1_000_000)

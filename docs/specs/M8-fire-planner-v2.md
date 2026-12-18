@@ -209,8 +209,11 @@ the payoff year onward; it is not added on top. An ignored loan has no drop.
   returns-cover-expenses), rounded once. Shown with its year and a plain-language definition;
   `—` when FIRE is never reached or the rate is not positive. This replaces the v1 "today's
   money" FIRE number.
-- **Plan progress:** starting portfolio divided by net worth at FIRE, shown as a percentage
-  with the definition; `—` when FIRE is never reached. **Today's-money progress** is removed.
+- **Plan progress:** starting portfolio divided by the rate-based FIRE number threshold at the
+  FIRE row (that row's nominal expenses divided by the rule's rate), rounded once, shown as a
+  percentage with the definition; projected net worth at FIRE is shown separately. `—` when FIRE
+  is never reached, the FIRE number is not positive, or the rule has no rate-based FIRE number
+  (`lasts_to_horizon`). **Today's-money progress** is removed.
 - **Sustainability:** depletion age and lowest net worth after income stops; nominal.
 - **No real/today's-money fields or columns.** Charts, sensitivity and the result pages show
   nominal values only.
@@ -813,7 +816,9 @@ the UI and user docs.
   net worth is not positive. Both use nominal values only. Sustainability still reports the
   nominal depletion age and lowest net worth after income stops. **Superseded by F8.19:** the
   returns-cover predicate and FIRE number now use the return above inflation, and the gain
-  compounds exactly instead of adding the two rates.
+  compounds exactly instead of adding the two rates. **Superseded by #492:** plan progress now
+  uses the starting portfolio divided by the rate-based FIRE number threshold at the FIRE row,
+  not net worth at FIRE; projected net worth at FIRE stays visible separately.
 - **Results.** The basis toggle, `basis` query parameter and all basis links/radios/hidden
   fields and redirect plumbing were removed; an old `?basis=real` request renders the nominal
   page, and legacy id redirects drop the parameter. Charts always use `net_worth` and the
@@ -1004,7 +1009,9 @@ Keep models, migrations, archive, dependencies and projection/loan math unchange
   non-positive-target states render a muted track, `aria-valuetext="Not defined"`, a zero value
   and an explanation. The duplicate never-FIRE banner and the old “Bar capped at 100%, exact
   value …” sentence are gone; the undefined note carries the reason and the accessible value
-  keeps the exact percentage for defined values. No arithmetic moved into JavaScript.
+  keeps the exact percentage for defined values. No arithmetic moved into JavaScript. **Updated
+  by #492:** the legend target is the FIRE number threshold (`data-fire-progress-target`) and
+  projected net worth at FIRE is shown separately (`data-fire-progress-wealth`).
 - **Unusual rates.** The checkbox and its error field are gone from `_form_body.html` and the
   wizard. Preview keeps `data-fire-extreme-warning` only when `needs_extreme_confirmation` is
   true. The edit save route strips a confirmation unless the posted rate digest matches the one
@@ -1378,7 +1385,7 @@ dependencies, projection math and loan math unchanged.
   configured income-stop age. The rule cannot choose an age later than the configured
   income-stop age or the horizon. If base income has already stopped, today is the only
   candidate.
-- The rule has no rate-based FIRE number and no net-worth-target progress. Both metrics show
+- The rule has no rate-based FIRE number and no threshold-based progress. Both metrics show
   as not defined with rule-specific explanations; net worth at FIRE remains visible.
 - **Returns cover expenses** remains the default for new plans. Existing plans keep their saved
   rule unless the user selects another; selecting the horizon rule and saving stores
@@ -1427,6 +1434,26 @@ tests. Keep loan math, money/rounding rules, the other rules and dependencies un
   without an SWR and the metrics notes; the archive round-trip is covered in the FIRE archive
   tests. The browser wizard checks the selection and the inactive rate field. `docs/fire.md`,
   `docs/archive-format.md`, the overview range and ADR-0027 were updated.
+
+### Fix #492 — Plan progress consistent with the independence threshold
+
+- **Progress domain.** `plan_progress_bp` is `round_ratio(start_portfolio * rate_bp,
+  fire_row.expenses)`: the starting portfolio divided by the rate-based FIRE-number threshold at
+  the FIRE row (the SWR, or the return above inflation under returns-cover-expenses), using exact
+  integer arithmetic and one half-up rounding. It is `None` when FIRE is never reached, the FIRE
+  number is not positive, or the rule has no rate-based threshold (`lasts_to_horizon`). The
+  readiness predicates, FIRE age/year, FIRE number and `networth_at_fire` are unchanged.
+- **UI.** The progress card legend shows **Starting portfolio** and **FIRE number**
+  (`data-fire-progress-target`); projected **Net worth at FIRE** stays visible separately
+  (`data-fire-progress-wealth`). The hint and undefined notes describe the threshold definition;
+  the accessible percentage, visual 100% cap, muted undefined state and horizon-only explanation
+  remain.
+- **Tests and docs.** Unit/oracle/golden/property tests cover the issue's €900,000 / €36,000 /
+  4% SWR / 3% inflation / 4% real return case (100.00%, not 93.35%), exact threshold, overshoot,
+  no crossing, strict returns-cover equality, future FIRE, zero threshold and horizon-only plans.
+  Web/browser tests assert the labels, hooks and accessible text, including separate projected
+  wealth. `docs/fire.md`, the earlier as-built notes, ADR-0027 and the `pl` catalog were updated.
+  No schema, migration, archive, dependency, readiness-math or loan-math change.
 
 ---
 

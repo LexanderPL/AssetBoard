@@ -7301,14 +7301,16 @@ msgid "Not checked: no years after income stops fall inside the horizon."
 msgstr ""
 
 msgid ""
-"Not used by Portfolio lasts to the horizon: the rule has no net-worth "
-"target at FIRE."
+"Not used by Portfolio lasts to the horizon: the rule has no rate-based "
+"FIRE number."
 msgstr ""
 
 #, python-format
 msgid ""
-"Starting portfolio divided by the projected nominal net worth at FIRE. "
-"100%% means the plan has reached its FIRE net-worth target."
+"Starting portfolio divided by the FIRE number for the projected FIRE "
+"year. Check Years to FIRE for timing. Under Returns cover expenses, the "
+"portfolio must exceed the threshold, so 100%% alone does not establish "
+"readiness."
 msgstr ""
 
 msgid "Net worth at FIRE"
@@ -7320,10 +7322,10 @@ msgstr ""
 msgid "Not defined: this plan does not reach FIRE."
 msgstr ""
 
-msgid "Not defined for this rule: it does not use a net-worth target."
+msgid "Not defined for this rule: it does not use a rate-based FIRE number."
 msgstr ""
 
-msgid "Not defined: net worth at FIRE is not positive."
+msgid "Not defined: the FIRE number is not positive."
 msgstr ""
 
 msgid "Plan values, adjustments and loans"
@@ -15646,5 +15648,24 @@ msgstr ""
 #~ "A marked day counts 1 by default;"
 #~ " enter a half day (0.5) or "
 #~ "hours instead, up to 24."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Not used by Portfolio lasts to the"
+#~ " horizon: the rule has no net-"
+#~ "worth target at FIRE."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Starting portfolio divided by the "
+#~ "projected nominal net worth at FIRE. "
+#~ "100%% means the plan has reached "
+#~ "its FIRE net-worth target."
+#~ msgstr ""
+
+#~ msgid "Not defined for this rule: it does not use a net-worth target."
+#~ msgstr ""
+
+#~ msgid "Not defined: net worth at FIRE is not positive."
 #~ msgstr ""
 

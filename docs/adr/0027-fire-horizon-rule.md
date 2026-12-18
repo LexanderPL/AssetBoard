@@ -29,8 +29,10 @@ earlier retirement age; otherwise future salary would make an early retirement l
   tests whether the portfolio lasts from today.
 - The displayed projection still follows the configured income-stop age. The rule's counterfactual
   is visible only through the FIRE marker, FIRE age/year and years-to-FIRE metrics.
-- The rule has no rate-based FIRE number and no net-worth-target plan progress. Both are `None`
-  with a rule-specific explanation; net worth at FIRE remains available.
+- The rule has no rate-based FIRE number and no threshold-based plan progress. Both are `None`
+  with a rule-specific explanation; net worth at FIRE remains available. (Amended by #492:
+  plan progress divides the starting portfolio by the rate-based FIRE number threshold at the
+  FIRE row; the horizon rule has none, so its progress stays undefined.)
 - The database check constraints accept the value and require a null `swr_bp`. The downgrade
   converts horizon-rule plans to `returns_cover_expenses` because the old schema cannot represent
   the choice.
