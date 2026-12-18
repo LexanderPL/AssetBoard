@@ -17,6 +17,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import secrets
 import socket
 import threading
 import time
@@ -80,7 +81,7 @@ def _seed_instance(data_dir: Path, reference: date) -> tuple[Any, int]:
         _env_file=None,
         data_dir=data_dir,
         database_url=f"sqlite:///{data_dir / 'screenshots.db'}",
-        secret_key="screenshot-instance-key",
+        secret_key=secrets.token_urlsafe(32),
         base_url=base_url,
         scheduler_enabled=False,
         # Ambient ASSETBOARD_* variables must not change the committed gallery.
