@@ -176,6 +176,39 @@ def test_the_plan_contains_both_loan_entry_paths_and_a_reference_rate() -> None:
     )
 
 
+def test_demo_fixed_loans_seed_one_starting_rate() -> None:
+    reference = date(2026, 11, 20)
+    plan = _plan(reference)
+    by_name = {row.name: row for row in plan.loans}
+    mortgage = by_name["Mortgage"]
+    car = by_name["Car loan"]
+    renovation = by_name["Renovation loan"]
+
+    assert mortgage.rate_changes == (
+        (date(2023, 11, 1), 550),
+        (date(2025, 11, 1), 600),
+    )
+    assert renovation.origination_date == date(2025, 5, 1)
+    assert renovation.rate_changes == ((date(2025, 5, 1), 650),)
+    assert renovation.fixed_rate_bp == 650
+    assert renovation.principal_original is not None
+    assert renovation.principal_original.amount_minor == 12_000_000
+    assert [(day, amount.amount_minor) for day, amount, _note in renovation.transfers] == [
+        (date(2025, 5, 1), 8_000_000),
+        (date(2025, 11, 1), 2_000_000),
+    ]
+
+    assert car.rate_mode == "variable"
+    assert car.fixed_rate_bp is None
+    assert car.reference_rate_name == "Sample reference rate"
+    assert car.margin_bp == 150
+    assert car.rate_changes == ()
+
+    for loan in plan.loans:
+        effective_dates = [day for day, _rate_bp in loan.rate_changes]
+        assert len(effective_dates) == len(set(effective_dates))
+
+
 def test_the_plan_has_a_live_fire_plan_with_events_and_a_loan_choice() -> None:
     reference = date(2026, 11, 20)
     plan = _plan(reference, currency="PLN")

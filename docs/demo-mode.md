@@ -122,6 +122,10 @@ assetboard demo-seed --workspace <workspace-id> [--date YYYY-MM-DD]
   and overdue occurrences;
 - an hourly income source with a filled work calendar for `M-3`…`M0` and an attached tax rule
   (the Taxes switch is on, so the rule and its payments are reachable);
+- three active loans: a fixed mortgage from its original terms (with a later fixed-rate change),
+  a variable car loan from its current balance, and a fixed tranched renovation loan with its
+  starting rate effective once at origination. All three have valid schedules; the car loan is
+  explicitly excluded from FIRE, while the mortgage and renovation loan are included;
 - net worth items (current account, savings, emergency fund, car, apartment, a mortgage and a
   car loan linked to their Loans entries, and a manual credit card); the manual items have
   monthly valuations (one deliberate gap) and the linked loans derive from their schedules, so

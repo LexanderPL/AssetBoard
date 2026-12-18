@@ -78,6 +78,19 @@ def test_the_demo_workspace_shows_the_seeded_taxes(web: WebHarness) -> None:
         assert "data-income-taxes-link" in income.text
 
 
+def test_the_demo_loans_page_includes_all_three_active_loans(web: WebHarness) -> None:
+    app = _demo_app(web)
+    with TestClient(app) as client:
+        _sign_in_demo(web, app, client)
+        page = client.get("/loans")
+        assert page.status_code == 200
+        assert 'data-loan-status="active"' in page.text
+        assert page.text.count('data-loan-status="active"') == 3
+        for name in ("Mortgage", "Car loan", "Renovation loan"):
+            assert f"data-open-loan>{name}</a>" in page.text
+        assert "data-portfolio-unavailable" not in page.text
+
+
 def test_startup_creates_the_demo_once_and_login_lands_on_home(web: WebHarness) -> None:
     app = _demo_app(web)
     with TestClient(app) as client:
@@ -132,7 +145,7 @@ def test_startup_catches_up_a_stale_or_versioned_demo_dataset(web: WebHarness) -
         )
         row = session.get(InstanceSettings, 1)
         assert row is not None
-        row.demo_dataset_version = 0
+        row.demo_dataset_version = DEMO_DATASET_VERSION - 1
 
     restarted = _demo_app(web)
     with TestClient(restarted):

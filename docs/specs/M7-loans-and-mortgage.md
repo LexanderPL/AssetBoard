@@ -78,9 +78,12 @@ The eight product-owner decisions implemented in F7.1:
 
 Implementation notes: the new loan tables also join the M4 archive emptiness checks so a restore
 cannot target a workspace that already has loans; F7.8 adds their archive files. The demo builder
-creates one fixed mortgage entered from original terms and one variable car loan entered from its
-current balance. `day_count`, the property link and the scheduled-item link remain out of F7.1;
-F7.6 uses a net-worth property item rather than the earlier `property_instrument_id` sketch.
+creates one fixed mortgage entered from original terms, one variable car loan entered from its
+current balance, and one fixed tranched renovation loan. Fixed demo loans store their starting
+rate once as a `LoanRateChange` effective at origination (the mortgage also keeps its later rate
+change); the variable car loan uses its reference rate and margin without fixed-rate rows.
+`day_count`, the property link and the scheduled-item link remain out of F7.1; F7.6 uses a
+net-worth property item rather than the earlier `property_instrument_id` sketch.
 
 ---
 

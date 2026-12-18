@@ -21,7 +21,7 @@ from assetboard.db.models.fire import FireScenario
 from assetboard.db.models.identity import User, Workspace
 from assetboard.db.models.import_batch import ImportBatch
 from assetboard.db.models.ledger import BudgetLine, MonthState, Transaction
-from assetboard.db.models.loans import Loan
+from assetboard.db.models.loans import Loan, LoanRateChange
 from assetboard.db.models.networth import NetWorthSnapshot
 from assetboard.db.models.prices import PricePoint
 from assetboard.db.models.scheduled import ScheduledItem, ScheduledOccurrence
@@ -31,9 +31,10 @@ from assetboard.db.repositories import (
     InvestmentTransactionRepository,
 )
 from assetboard.domain.archive import parse_archive
-from assetboard.domain.demo import DEMO_EXCLUDED_MODELS, DemoPlan
+from assetboard.domain.demo import DEMO_EXCLUDED_MODELS, DemoLoan, DemoPlan
+from assetboard.domain.money import Money
 from assetboard.domain.months import YearMonth
-from assetboard.services import loans, networth
+from assetboard.services import fire_loans, loan_schedule, loans, networth
 from assetboard.services.archive import export_workspace
 from assetboard.services.context import Context
 from assetboard.services.demo import (
@@ -107,6 +108,17 @@ def built(
             duration=duration,
             data_dir=data_dir,
         )
+
+
+def _demo_loan_plans(built: BuiltWorkspace) -> tuple[DemoLoan, DemoLoan, DemoLoan]:
+    mortgage = next(
+        row
+        for row in built.plan.loans
+        if row.entry_path == "original" and row.drawdown_mode == "full_at_origination"
+    )
+    car = next(row for row in built.plan.loans if row.entry_path == "current")
+    renovation = next(row for row in built.plan.loans if row.drawdown_mode == "tranches")
+    return mortgage, car, renovation
 
 
 def _count(db: WorkspaceDb, model: Any, *where: Any) -> int:
@@ -206,6 +218,122 @@ def test_holdings_compute_without_oversell_split_and_dividends_appear(
         assert any(row.type == "sell" for row in trades)
         assert any(row.settlement_currency is not None for row in trades)
         assert any(row.fx_to_base is not None and row.quote_currency == "USD" for row in trades)
+
+
+def test_demo_loans_store_each_effective_rate_once(built: BuiltWorkspace) -> None:
+    mortgage_plan, car_plan, renovation_plan = _demo_loan_plans(built)
+    with built.db.factory() as session:
+        loan_rows = list(
+            session.scalars(select(Loan).where(Loan.workspace_id == built.db.workspace_id))
+        )
+        change_rows = list(
+            session.scalars(
+                select(LoanRateChange).where(LoanRateChange.workspace_id == built.db.workspace_id)
+            )
+        )
+    names = {loan.id: loan.name for loan in loan_rows}
+    changes_by_loan: dict[str, list[tuple[date, int, str]]] = {loan.name: [] for loan in loan_rows}
+    for change in sorted(change_rows, key=lambda row: (names[row.loan_id], row.effective_from)):
+        changes_by_loan[names[change.loan_id]].append(
+            (change.effective_from, change.rate_bp or 0, change.mode)
+        )
+    assert changes_by_loan == {
+        mortgage_plan.name: [
+            (date(2023, 11, 1), 550, "fixed"),
+            (date(2025, 11, 1), 600, "fixed"),
+        ],
+        car_plan.name: [],
+        renovation_plan.name: [(date(2025, 5, 1), 650, "fixed")],
+    }
+
+
+def test_all_three_demo_loans_have_valid_schedules_and_are_in_the_total(
+    built: BuiltWorkspace,
+) -> None:
+    mortgage_plan, car_plan, renovation_plan = _demo_loan_plans(built)
+    expected_names = {mortgage_plan.name, car_plan.name, renovation_plan.name}
+    page = loans.list_loans(built.db.factory, built.ctx)
+    assert {row.loan.name for row in page.active} == expected_names
+    assert len(page.active) == 3
+    assert all(row.status == "active" for row in page.active)
+    assert all(row.figures.schedule_error is None for row in page.active)
+    for row in page.active:
+        data = loan_schedule.loan_schedule(built.db.factory, built.ctx, row.loan.id)
+        assert data.error_code is None
+        assert data.schedule is not None and data.schedule.rows
+        assert data.summary is not None
+        assert data.summary.remaining_principal.amount_minor > 0
+        assert row.figures.remaining_principal == data.summary.remaining_principal
+
+    by_name = {row.loan.name: row for row in page.active}
+    assert {name: row.figures.current_rate_bp for name, row in by_name.items()} == {
+        mortgage_plan.name: 600,
+        car_plan.name: 600,
+        renovation_plan.name: 650,
+    }
+    drawn_minor = sum(amount.amount_minor for _day, amount, _note in renovation_plan.transfers)
+    assert renovation_plan.principal_original is not None
+    renovation = by_name[renovation_plan.name]
+    assert renovation.figures.drawn_principal == Money(
+        drawn_minor, built.ctx.workspace.base_currency
+    )
+    assert renovation.figures.undrawn_principal == Money(
+        renovation_plan.principal_original.amount_minor - drawn_minor,
+        built.ctx.workspace.base_currency,
+    )
+
+    assert page.summary.unavailable_count == 0
+    expected_total = sum(
+        (
+            row.figures.remaining_principal
+            for row in page.active
+            if row.figures.remaining_principal is not None
+        ),
+        Money(0, built.ctx.workspace.base_currency),
+    )
+    assert page.summary.total_remaining == expected_total
+    mortgage_remaining = by_name[mortgage_plan.name].figures.remaining_principal
+    car_remaining = by_name[car_plan.name].figures.remaining_principal
+    assert mortgage_remaining is not None and car_remaining is not None
+    assert (
+        page.summary.total_remaining.amount_minor
+        > mortgage_remaining.amount_minor + car_remaining.amount_minor
+    )
+
+
+def test_demo_fire_loans_include_mortgage_and_renovation_and_exclude_car(
+    built: BuiltWorkspace,
+) -> None:
+    from assetboard.services.fire_projection import scenario_results
+    from assetboard.services.fire_scenarios import get_fire_plan
+
+    mortgage_plan, car_plan, renovation_plan = _demo_loan_plans(built)
+    page = loans.list_loans(built.db.factory, built.ctx)
+    by_name = {row.loan.name: row for row in page.active}
+    detail = get_fire_plan(built.db.factory, built.ctx)
+    car_id = by_name[car_plan.name].loan.id
+    with built.db.factory() as session:
+        settings = FireLoanSettingRepository(session, built.ctx).for_plan(detail.plan.id)
+    assert [(setting.loan_id, setting.included) for setting in settings] == [(car_id, False)]
+    assert detail.ignored_loan_ids == frozenset({car_id})
+
+    results = scenario_results(built.db.factory, built.ctx)
+    assert results.projection is not None
+    assert results.loans is not None
+    fire_rows = {row.name: row for row in results.loans.rows}
+    assert set(fire_rows) == {mortgage_plan.name, car_plan.name, renovation_plan.name}
+    assert fire_rows[mortgage_plan.name].state is fire_loans.LoanPlanState.INCLUDED
+    assert fire_rows[renovation_plan.name].state is fire_loans.LoanPlanState.INCLUDED
+    assert fire_rows[car_plan.name].state is fire_loans.LoanPlanState.IGNORED
+    assert fire_rows[mortgage_plan.name].included is True
+    assert fire_rows[renovation_plan.name].included is True
+    assert fire_rows[car_plan.name].included is False
+    assert all(row.annual_payment is not None for row in fire_rows.values())
+    mortgage_annual = fire_rows[mortgage_plan.name].annual_payment
+    renovation_annual = fire_rows[renovation_plan.name].annual_payment
+    assert mortgage_annual is not None and renovation_annual is not None
+    assert results.loans.included_annual_total == mortgage_annual + renovation_annual
+    assert results.loans.ignored_annual_total == fire_rows[car_plan.name].annual_payment
 
 
 def test_last_price_is_close_to_t_and_one_point_is_stale(built: BuiltWorkspace) -> None:
@@ -542,6 +670,7 @@ def test_two_builds_of_the_same_reference_are_archive_identical(
 
 
 def test_archive_export_restores_into_an_empty_workspace(built: BuiltWorkspace) -> None:
+    mortgage_plan, car_plan, renovation_plan = _demo_loan_plans(built)
     first = export_workspace(built.db.factory, built.ctx).content
     target = built.db.add_workspace("Restored")
     built.db.add_member("owner", "owner", workspace_id=target)
@@ -566,6 +695,22 @@ def test_archive_export_restores_into_an_empty_workspace(built: BuiltWorkspace) 
     report = plan_import(built.db.factory, target_ctx, built.data_dir, batch_id, adapters=registry)
     assert report["counts"]["invalid"] == 0, report
     apply_import(built.db.factory, target_ctx, built.data_dir, batch_id, registry)
+
+    restored_page = loans.list_loans(built.db.factory, target_ctx)
+    assert restored_page.summary.unavailable_count == 0
+    restored_by_name = {row.loan.name: row for row in restored_page.active}
+    assert set(restored_by_name) == {mortgage_plan.name, car_plan.name, renovation_plan.name}
+    assert all(row.figures.schedule_error is None for row in restored_page.active)
+    assert [
+        (change.effective_from, change.rate_bp)
+        for change in restored_by_name[renovation_plan.name].loan.rate_changes
+    ] == [(date(2025, 5, 1), 650)]
+    for row in restored_page.active:
+        restored_schedule = loan_schedule.loan_schedule(built.db.factory, target_ctx, row.loan.id)
+        assert restored_schedule.error_code is None
+        assert restored_schedule.schedule is not None
+        assert restored_schedule.summary is not None
+        assert row.figures.remaining_principal == restored_schedule.summary.remaining_principal
 
     second = export_workspace(built.db.factory, target_ctx).content
     first_files, first_workspace, first_rows = _canonical_files(first)
