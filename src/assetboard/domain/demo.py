@@ -27,7 +27,7 @@ from typing import Literal
 
 from assetboard.domain.money import Money
 
-DEMO_DATASET_VERSION: int = 4
+DEMO_DATASET_VERSION: int = 5
 
 CURRENCY_FACTORS: MappingProxyType[str, Decimal] = MappingProxyType(
     {
@@ -684,9 +684,10 @@ def build_plan(
 def _loan_plan(
     reference: date, currency: str, translate: Translate
 ) -> tuple[tuple[DemoReferenceRate, ...], tuple[DemoLoan, ...]]:
-    """One fixed mortgage entered from its original terms and one variable car loan."""
+    """Fixed mortgage, variable car loan, and fixed tranched renovation loan."""
     start = _month_start(reference, -36)
     mid = _month_start(reference, -12)
+    renovation_start = _month_start(reference, -18)
     reference_name = translate(_("Sample reference rate"))
     reference_rates = (
         DemoReferenceRate(
@@ -778,7 +779,7 @@ def _loan_plan(
         principal_original=convert_amount(Decimal("120000"), currency, whole=True),
         current_balance=None,
         balance_date=None,
-        origination_date=_month_start(reference, -18),
+        origination_date=renovation_start,
         first_payment_date=_month_start(reference, -17),
         term_months=120,
         payment_day=1,
@@ -790,21 +791,21 @@ def _loan_plan(
         overpayment_mode="none",
         overpayment_amount=None,
         overpayment_strategy="reduce_term",
-        rate_changes=(),
+        rate_changes=((renovation_start, 650),),
         costs=(
             DemoLoanCost(
                 name=translate(_("Bank fee")),
                 mode="fixed",
                 rate_bp=None,
                 fixed=convert_amount(Decimal("5"), currency, whole=True),
-                effective_from=_month_start(reference, -18),
+                effective_from=renovation_start,
             ),
         ),
         overpayments=(),
         drawdown_mode="tranches",
         transfers=(
             (
-                _month_start(reference, -18),
+                renovation_start,
                 convert_amount(Decimal("80000"), currency, whole=True),
                 "",
             ),

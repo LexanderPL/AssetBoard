@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -22,9 +22,11 @@ from assetboard.db.models.identity import (
 from assetboard.db.models.import_batch import ImportBatch
 from assetboard.db.models.ledger import Category, Transaction
 from assetboard.domain.demo import DEMO_DATASET_VERSION
+from assetboard.domain.money import Money
 from assetboard.services import demo as demo_service
-from assetboard.services import imports
+from assetboard.services import imports, loan_schedule, loans
 from assetboard.services.admin_users import NotInstanceAdmin
+from assetboard.services.context import Context, Role, UserRef, WorkspaceRef
 from assetboard.services.demo_mode import (
     DEMO_EMAIL,
     DemoEmailTaken,
@@ -89,6 +91,62 @@ def _add_rogue_category(db: WorkspaceDb, workspace_id: UUID, name: str) -> None:
         )
 
 
+def _demo_context(db: WorkspaceDb, user_id: UUID, workspace_id: UUID) -> Context:
+    with db.factory() as session:
+        user = session.get(User, user_id)
+        workspace = session.get(Workspace, workspace_id)
+        assert user is not None and workspace is not None
+        return Context(
+            user=UserRef(
+                id=user.id,
+                email=user.email,
+                display_name=user.display_name,
+                locale=user.locale,
+                is_instance_admin=False,
+                is_demo=True,
+            ),
+            workspace=WorkspaceRef(
+                id=workspace.id,
+                name=workspace.name,
+                base_currency=workspace.base_currency,
+                locale=workspace.locale,
+                timezone=workspace.timezone,
+                country_code=workspace.country_code,
+                taxes_enabled=workspace.taxes_enabled,
+                is_demo=True,
+            ),
+            role=Role.OWNER,
+            clock=db.clock,
+            auth_method="demo",
+        )
+
+
+def _assert_valid_demo_loans(db: WorkspaceDb, ctx: Context) -> None:
+    page = loans.list_loans(db.factory, ctx)
+    by_name = {row.loan.name: row for row in page.active}
+    assert set(by_name) == {"Mortgage", "Car loan", "Renovation loan"}
+    assert all(row.status == "active" for row in page.active)
+    assert all(row.figures.schedule_error is None for row in page.active)
+    assert page.summary.unavailable_count == 0
+    assert page.summary.total_remaining == sum(
+        (
+            row.figures.remaining_principal
+            for row in page.active
+            if row.figures.remaining_principal is not None
+        ),
+        Money(0, ctx.workspace.base_currency),
+    )
+    renovation = by_name["Renovation loan"]
+    assert [(change.effective_from, change.rate_bp) for change in renovation.loan.rate_changes] == [
+        (renovation.loan.origination_date, 650)
+    ]
+    for row in page.active:
+        data = loan_schedule.loan_schedule(db.factory, ctx, row.loan.id)
+        assert data.error_code is None
+        assert data.schedule is not None and data.schedule.rows
+        assert data.summary is not None
+
+
 def test_ensure_creates_one_demo_user_and_workspace_idempotently(
     db: WorkspaceDb, tmp_path: Path
 ) -> None:
@@ -141,6 +199,30 @@ def test_ensure_creates_one_demo_user_and_workspace_idempotently(
     assert second.created is False
     assert (second.user_id, second.workspace_id) == (user_id, workspace_id)
     assert second.reset_due is False
+
+
+def test_a_previous_dataset_version_marks_the_demo_for_reset(
+    db: WorkspaceDb, tmp_path: Path
+) -> None:
+    settings = _settings(tmp_path)
+    ensure_demo_instance(db.factory, settings, db.clock, settings.data_dir)
+    with db.factory.begin() as session:
+        row = session.get(InstanceSettings, 1)
+        assert row is not None
+        row.demo_dataset_version = DEMO_DATASET_VERSION - 1
+    status = read_demo_status(db.factory, clock=db.clock)
+    assert status is not None
+    assert status.dataset_version == DEMO_DATASET_VERSION - 1
+    assert status.reset_due is True
+
+    result = reset_demo_instance(
+        db.factory, settings, db.clock, settings.data_dir, reason="startup"
+    )
+    assert result.ok is True
+    assert result.version == DEMO_DATASET_VERSION
+    with db.factory() as session:
+        row = session.get(InstanceSettings, 1)
+        assert row is not None and row.demo_dataset_version == DEMO_DATASET_VERSION
 
 
 def test_the_first_build_keeps_its_import_upload(db: WorkspaceDb, tmp_path: Path) -> None:
@@ -286,6 +368,7 @@ def test_reset_replaces_rows_but_keeps_ids_membership_and_sessions(
         assert events and events[-1].data["reason"] == "manual"
         assert events[-1].data["status"] == "ok"
     assert not old_file.exists()
+    _assert_valid_demo_loans(db, _demo_context(db, user_id, workspace_id))
 
 
 def test_a_failed_reset_keeps_the_old_data_and_old_files(
@@ -339,16 +422,51 @@ def test_a_failed_reset_keeps_the_old_data_and_old_files(
 def test_reset_does_not_touch_another_workspace(db: WorkspaceDb, tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     ensure_demo_instance(db.factory, settings, db.clock, settings.data_dir)
-    _, demo_workspace = _demo_ids(db)
+    user_id, demo_workspace = _demo_ids(db)
     other = db.add_workspace("Real")
     db.add_member("real", "owner", workspace_id=other)
     _add_rogue_category(db, other, "Keep me")
     _add_rogue_category(db, demo_workspace, "Remove me")
+    real_ctx = db.ctx("real", "owner", workspace_id=other)
+    real_loan_id = loans.create_loan(
+        db.factory,
+        real_ctx,
+        entry_path="original",
+        name="Real loan",
+        kind="annuity",
+        principal_original=Money(1_000_000, "EUR"),
+        current_balance=None,
+        balance_date=None,
+        origination_date=date(2025, 1, 1),
+        first_payment_date=date(2025, 2, 1),
+        term_months=24,
+        payment_day=1,
+        rate_mode="fixed",
+        fixed_rate_bp=500,
+        reference_rate_id=None,
+        margin_bp=None,
+        high_rate_confirmed=False,
+        installment_override=None,
+        overpayment_mode="none",
+        overpayment_amount=None,
+        overpayment_strategy="reduce_term",
+    )
+    before_schedule = loan_schedule.loan_schedule(db.factory, real_ctx, real_loan_id)
+    assert before_schedule.error_code is None and before_schedule.summary is not None
 
     assert reset_demo_instance(
         db.factory, settings, db.clock, settings.data_dir, reason="manual"
     ).ok
     assert _category_count(db, other) >= 1
+    real_view = loans.get_loan(db.factory, real_ctx, real_loan_id)
+    assert real_view.name == "Real loan"
+    assert [(change.effective_from, change.rate_bp) for change in real_view.rate_changes] == [
+        (date(2025, 1, 1), 500)
+    ]
+    after_schedule = loan_schedule.loan_schedule(db.factory, real_ctx, real_loan_id)
+    assert after_schedule.error_code is None
+    assert after_schedule.summary == before_schedule.summary
+    _assert_valid_demo_loans(db, _demo_context(db, user_id, demo_workspace))
     with db.factory() as session:
         assert (
             session.scalar(
