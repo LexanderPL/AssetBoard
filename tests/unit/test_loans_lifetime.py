@@ -343,6 +343,39 @@ def test_recorded_and_estimated_totals_always_sum_to_lifetime_totals(
     assert lifetime.prior_unknown is False
 
 
+def test_recorded_payment_on_as_of_is_counted_and_replaces_its_matching_row() -> None:
+    schedule = _schedule(_terms(principal_original=_money(30_000), term_months=3))
+    second = schedule.rows[1]
+    payment = _recorded(
+        date(2026, 3, 1),
+        principal=9_000,
+        interest=500,
+        costs=100,
+        overpayment=400,
+    )
+    lifetime = summarize_lifetime(
+        schedule,
+        recorded_payments=(payment,),
+        coverage_start=date(2026, 1, 1),
+    )
+    assert second.date == schedule.as_of == date(2026, 3, 1)
+    assert lifetime.recorded_count == 1
+    assert lifetime.recorded_start == lifetime.recorded_end == date(2026, 3, 1)
+    assert lifetime.recorded_total == _money(10_000)
+    assert lifetime.recorded_principal == _money(9_000)
+    assert lifetime.recorded_interest == _money(500)
+    assert lifetime.recorded_costs == _money(100)
+    assert lifetime.recorded_overpayment == _money(400)
+    expected_estimated = sum(
+        row.installment_total.amount_minor for row in schedule.rows if row.date != second.date
+    )
+    assert lifetime.estimated_total == _money(expected_estimated)
+    assert lifetime.lifetime_interest == _money(
+        500 + sum(row.interest.amount_minor for row in schedule.rows if row.date != second.date)
+    )
+    assert lifetime.lifetime_paid == lifetime.recorded_total + lifetime.estimated_total
+
+
 @pytest.mark.parametrize("kind", [LoanPaymentKind.INSTALLMENT, LoanPaymentKind.OVERPAYMENT])
 def test_future_recorded_payments_are_excluded(kind: LoanPaymentKind) -> None:
     schedule = _schedule(_terms(principal_original=_money(1_200_000), term_months=3))
