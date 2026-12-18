@@ -75,10 +75,10 @@ def test_stale_check_fails_offline_with_refresh_and_review_commands(
     assert status == 1
     message = capsys.readouterr().err
     assert f"{output} is stale" in message
-    assert "make deps-refresh" in message
-    assert "review the `uv.lock` and `THIRD_PARTY_LICENSES` diff" in message
-    assert "make lock-check" in message
-    assert "make licenses-check" in message
+    assert "`make deps-refresh`" in message
+    assert "`git diff -- pyproject.toml uv.lock THIRD_PARTY_LICENSES`" in message
+    assert "`make lock-check`" in message
+    assert "`make licenses-check`" in message
     assert output.read_text(encoding="utf-8") == "stale\n"
 
 
