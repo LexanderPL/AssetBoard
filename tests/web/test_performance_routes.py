@@ -157,6 +157,24 @@ def test_range_and_class_filters(owner: OwnerApp) -> None:
     assert data["value"][-1] == 88_000
 
 
+def test_ytd_period_starts_at_the_previous_dec_31_close_and_explains_flows(
+    owner: OwnerApp,
+) -> None:
+    _fund(owner)
+    page = owner.client.get(f"{PERFORMANCE}?range=ytd").text
+
+    row = re.search(r'<tr[^>]*data-performance-period="ytd".*?</tr>', page, re.S)
+    assert row is not None
+    assert "Dec 31, 2025" in row.group(0)
+    assert "Mar 10, 2026" in row.group(0)
+    assert "Jan 1, 2026" not in row.group(0)
+    note = re.search(r"<p[^>]*data-performance-ytd-note[^>]*>(.*?)</p>", page, re.S)
+    assert note is not None
+    assert "previous 31 December close" in note.group(1)
+    assert "1 January count as this year" in note.group(1)
+    assert _chart_data(page)["labels"][0] == "Dec 31, 2025"
+
+
 def test_undated_rows_are_reported(owner: OwnerApp) -> None:
     fund, _classes_by_name = _fund(owner)
     with owner.db() as session, session.begin():

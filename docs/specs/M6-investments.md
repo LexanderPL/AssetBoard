@@ -373,7 +373,9 @@ by a fixed work budget and accepts only a verified simple root in the finite dom
 Dividends and a closing value on the same date net together, while
 `cashflows_for_period()` keeps emitting
 event-level flows. The performance table shows “—” with a translated reason note for undefined
-XIRR and keeps **Incomplete data** for incomplete rows.
+XIRR and keeps **Incomplete data** for incomplete rows. The YTD chart and period open at the
+previous 31 December close, with 1 January buys, sells and dividends counted once. This works
+on 1 January itself, and an incomplete opening valuation keeps the period incomplete.
 
 **Acceptance**
 - `portfolio_series(transactions, prices, fx, start, end, step[day|week|month]) -> list[Point(date, value, net_invested)]`: quantity at each date from transactions ≤ date; price = latest ≤ date (carry forward); FX likewise. Lead gaps (no observation on or before the point) can be backfilled from the earliest later observation when the caller asks for it; the Performance chart does, so it does not open with a zero dip. Genuinely missing data (no observation at all) stays incomplete. `net_invested` = cumulative buys + fees − sell proceeds − net dividends in base currency. Undated legacy lots are excluded from the series and counted in a page note. A point with a held instrument missing a price or FX rate is marked incomplete and leaves both that instrument's value and net invested out.

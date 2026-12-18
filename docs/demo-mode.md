@@ -9,6 +9,35 @@ operator turns on for visitors.
 > to the demo workspace without a password, and everything a visitor enters there is visible to
 > other visitors until the next reset. Never enable it on an instance that holds real data.
 
+## Keeping public demo separate from personal data
+
+Demo mode is a shared, writable, passwordless sample workspace, not a private preview of a
+personal instance. The safe separation is at the instance and volume level:
+
+- **Never enable `ASSETBOARD_DEMO_ENABLED` on a personal instance or a data directory/volume
+  that holds real data.** Use a separate instance, data directory or Docker/Podman volume,
+  hostname and backups. Do not share `DATA_DIR`, `assetboard.db`, `secret_key`, notification
+  channels, price-provider settings or backup copies between a personal instance and a demo
+  instance: a shared data directory means the demo runs against the same database, instance
+  secret and administrator accounts.
+- **Keep the public demo behind the internet-facing controls.** A public demo instance still
+  needs HTTPS with a matching `https://` `ASSETBOARD_BASE_URL`, a reverse proxy, only the
+  proxy's address in `ASSETBOARD_TRUSTED_PROXIES`, and administrator TOTP or provider MFA with
+  tested recovery. See [Deployment profiles](deployment.md#deployment-profiles) and the
+  [account protection decisions](security-checklist.md#account-protection-decisions-for-public-self-hosting).
+  Email/SMTP is not needed for the demo: demo accounts cannot receive or send mail.
+- **Do not reuse the demo volume for personal data.** Turning demo mode off removes the login
+  button and route, revokes demo sessions and deactivates the demo user, but leaves the workspace
+  and user in place. Use **Delete demo data** on **Instance settings** (or discard the volume)
+  before reusing storage; the administrator's explicit delete removes the demo workspace, its
+  rows and the demo user. The seeded sample data is synthetic, but the instance database,
+  `secret_key` and backups are still instance secrets.
+- **The demo user is confined, not an administrator.** `demo@assetboard.invalid` has no
+  password, is not an instance administrator, is hidden from the user list and workspace
+  switchers, and is subject to the demo restrictions at the service layer. That confinement
+  does not make it safe to expose a personal instance: keep real and public data apart by
+  deployment, not by trust in the demo account.
+
 ## Configuration
 
 Demo mode is off by default and only the operator can turn it on (there is no in-app switch).
@@ -42,13 +71,15 @@ empty, stale (older than 24 hours) or built by an older `DEMO_DATASET_VERSION`.
 - **Banner.** Every page of a demo session carries a non-dismissable server-rendered banner:
   "Demo workspace: shared with other visitors and reset every day at {time} ({timezone}). Don't
   enter real data."
-- **Allowed.** Everything a normal workspace member can do with the sample data, including CSV
-  imports and rollback, archive export, archive merge, restore into an emptied workspace (all
-  within the existing upload limits), and the normal month, plan, net-worth, investment and
+- **Allowed.** Everything a normal workspace member can do with the sample data in the shared
+  workspace, including archive export and the normal month, plan, net-worth, investment and
   report pages.
-- **Restricted.** The demo user cannot change its password, email, display name, language,
-  TOTP, linked SSO accounts or profile fields; the account cannot be deleted. Demo users cannot
-  create, rename, delete or leave workspaces, invite anyone or change members and roles.
+- **Restricted.** CSV imports, archive merge, restore and rollback are refused at the service
+  layer with a `DemoRestricted` error (a translated 403 page) and the import form is hidden, so
+  visitors cannot upload files or roll back the seeded import (SEC-05). The demo user cannot
+  change its password, email, display name, language, TOTP, linked SSO accounts or profile
+  fields; the account cannot be deleted. Demo users cannot create, rename, delete or leave
+  workspaces, invite anyone or change members and roles.
   Notification channels and test sends, price-provider configuration and refresh, and any email
   to the demo user are refused at the service layer with a `DemoRestricted` error (a translated
   403 page); the UI hides those controls. The account, workspace settings, members,
@@ -59,9 +90,9 @@ empty, stale (older than 24 hours) or built by an older `DEMO_DATASET_VERSION`.
 ## Shipped mode vs. the read-only demo backlog
 
 This shipped mode is writable by design: the demo user gets a normal owner session for the
-sample workspace and may use the import, export, merge and restore paths within the normal
-per-file limits. It is turned on by the operator with `ASSETBOARD_DEMO_ENABLED`; there is no
-instance-admin switch.
+sample workspace and may edit the sample data and export the archive, but CSV imports, archive
+merge, restore and rollback are refused at the service layer. It is turned on by the operator
+with `ASSETBOARD_DEMO_ENABLED`; there is no instance-admin switch.
 
 The [post-1.0 backlog](specs/backlog-post-1.0.md#public-read-only-demo-future-hardening) keeps a
 different "Public read-only demo" proposal: read-only, an instance-admin toggle and a separate

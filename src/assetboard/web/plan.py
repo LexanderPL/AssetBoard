@@ -8,7 +8,10 @@ the plan-only "Transfers (not counted)" while such lines exist), each with its p
 (F2.4), and a totals row per group. The groups sit in two tables, money out (expenses, saved /
 invested) and money in (income, withdrawn), each with its total (Out and In). A category without
 a planned value has no difference, tint or "over plan" hint, and a group's total difference counts
-only its planned categories. Home keeps the older flow bar of earnings (``KpiView``).
+only its planned categories. Home keeps the older flow bar of earnings (``KpiView``): its net is
+``earned - spent - saved``, labelled "Left from earnings" and excluding withdrawals from
+savings, while the Month flow's "Left including withdrawals" (or "Short by including
+withdrawals") adds withdrawn from savings to In. The savings rate stays ``saved / earned``.
 
 Shared by ``web.month_routes`` (the Month page), ``web.routes`` (Home shows the flow bar) and
 ``web.plan_routes`` (the planned-value writes). Everything here
