@@ -294,7 +294,7 @@ def _inside(box: FloatRect, width: int, height: int, label: str) -> None:
     assert box["y"] + box["height"] <= height + 0.5, (label, box)
 
 
-def _no_clipping(locator, label: str) -> None:
+def _no_clipping(locator, label: str, viewport_width: int) -> None:
     values = locator.evaluate_all(
         """els => els.map(el => {
           const style = getComputedStyle(el);
@@ -315,7 +315,7 @@ def _no_clipping(locator, label: str) -> None:
     )
     assert values, label
     for value in values:
-        assert value["left"] >= -1 and value["right"] <= 391, (label, value)
+        assert value["left"] >= -1 and value["right"] <= viewport_width + 1, (label, value)
         assert value["scrollWidth"] <= value["clientWidth"] + 1, (label, value)
         assert value["scrollHeight"] <= value["clientHeight"] + 1, (label, value)
         assert value["overflowX"] != "hidden", (label, value)
@@ -529,7 +529,9 @@ def _phone_matrix(tmp_path: Path) -> None:
                                 "el => parseFloat(getComputedStyle(el).lineHeight)"
                             )
                             assert _box(description_cell)["height"] > line_height * 1.2
-                            _no_clipping(expense.locator("td[data-ledger-cell]"), f"{label} cells")
+                            _no_clipping(
+                                expense.locator("td[data-ledger-cell]"), f"{label} cells", width
+                            )
                             for cell in long_row.locator("td[data-ledger-cell]").all():
                                 box = cell.bounding_box()
                                 assert box is not None
@@ -588,10 +590,10 @@ def _phone_matrix(tmp_path: Path) -> None:
                             undo_box = skipped.locator("[data-unskip]").bounding_box()
                             assert undo_box is not None and undo_box["height"] >= 43.5
                             _no_clipping(
-                                pending.locator("td[data-ledger-cell]"), f"{label} pending"
+                                pending.locator("td[data-ledger-cell]"), f"{label} pending", width
                             )
                             _no_clipping(
-                                skipped.locator("td[data-ledger-cell]"), f"{label} skipped"
+                                skipped.locator("td[data-ledger-cell]"), f"{label} skipped", width
                             )
 
                             assert page.evaluate("window.__cspViolations") == []
@@ -805,7 +807,9 @@ def test_issue_500_viewer_closed_and_no_category_rows(tmp_path: Path) -> None:
                             )
                             == "grid"
                         )
-                        _no_clipping(expense.locator("td[data-ledger-cell]"), f"{label} cells")
+                        _no_clipping(
+                            expense.locator("td[data-ledger-cell]"), f"{label} cells", width
+                        )
                         assert page.evaluate("window.__cspViolations") == []
                     finally:
                         context.close()
@@ -880,7 +884,7 @@ def test_issue_500_no_category_and_empty_rows_reflow(tmp_path: Path) -> None:
                 no_category = income.locator("tr[data-no-categories]")
                 expect(no_category).to_be_visible()
                 assert no_category.evaluate("el => getComputedStyle(el).display") == "grid"
-                _no_clipping(no_category.locator("td"), "no category row")
+                _no_clipping(no_category.locator("td"), "no category row", 390)
                 box = no_category.bounding_box()
                 assert box is not None and box["x"] >= 0 and box["x"] + box["width"] <= 391
                 expect(no_category.locator("a[href='/categories']")).to_be_visible()
@@ -906,7 +910,7 @@ def test_issue_500_no_category_and_empty_rows_reflow(tmp_path: Path) -> None:
                     empty = section.locator("tr[data-ledger-empty]")
                     expect(empty).to_be_visible()
                     assert empty.evaluate("el => getComputedStyle(el).display") == "grid"
-                    _no_clipping(empty.locator("td"), f"empty {direction}")
+                    _no_clipping(empty.locator("td"), f"empty {direction}", 360)
                 assert page.evaluate("window.__cspViolations") == []
             finally:
                 context.close()
