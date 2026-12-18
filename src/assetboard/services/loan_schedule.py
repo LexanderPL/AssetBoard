@@ -32,6 +32,7 @@ from assetboard.domain.loans import (
     RatePeriod,
     Schedule,
     ScheduleAnchor,
+    ScheduleContinuation,
     ScheduleError,
     build_schedule,
     select_anchor,
@@ -231,29 +232,8 @@ def schedule_from_anchor(
     )
 
 
-def _adjusted_terms(inputs: LoanScheduleInputs, terms: LoanTerms) -> LoanTerms:
-    """Adjust ``terms`` for an anchor after the loan start.
-
-    A checkpoint shortens the remaining term by the payments already projected before it.
-    For a non-tranched current-balance loan the IO clock starts at the anchor, so the elapsed
-    payments also shorten the remaining IO phase. Original and tranched loans keep their
-    absolute IO boundary (origination or first transfer), so only the term changes.
-    """
-    base = _base_anchor(inputs)
-    if inputs.anchor.date <= base.date:
-        return terms
-    base_schedule = build_schedule(
-        inputs.terms,
-        inputs.rate_timeline,
-        inputs.costs,
-        inputs.overpayments,
-        base,
-        inputs.as_of,
-        inputs.strategy,
-        inputs.day_count,
-        inputs.drawdowns,
-    )
-    elapsed = sum(1 for row in base_schedule.rows if row.date <= inputs.anchor.date)
+def _remaining_terms(terms: LoanTerms, elapsed: int) -> LoanTerms:
+    """Reduce the contractual term, keeping the established interest-only boundary."""
     remaining = max(1, terms.term_months - elapsed)
     if terms.origination_date is not None or terms.drawdown_mode is DrawdownMode.TRANCHES:
         io_remaining = 0 if remaining <= terms.interest_only_months else terms.interest_only_months
@@ -261,6 +241,66 @@ def _adjusted_terms(inputs: LoanScheduleInputs, terms: LoanTerms) -> LoanTerms:
         io_remaining = max(0, terms.interest_only_months - elapsed)
         io_remaining = min(io_remaining, max(0, remaining - 1))
     return replace(terms, term_months=remaining, interest_only_months=io_remaining)
+
+
+def _adjusted_terms(
+    inputs: LoanScheduleInputs,
+) -> tuple[LoanTerms, ScheduleContinuation | None]:
+    """Recover the current repayment state by following confirmed checkpoints in order."""
+    base = _base_anchor(inputs)
+    if inputs.anchor.date <= base.date:
+        return inputs.terms, None
+    earlier = [
+        ScheduleAnchor(row.as_of, row.remaining_principal)
+        for row in _checkpoints(inputs.view)
+        if base.date < row.as_of < inputs.anchor.date
+    ]
+    anchors = [*sorted(earlier, key=lambda anchor: anchor.date), inputs.anchor]
+    continuation_dates = frozenset(anchor.date for anchor in anchors)
+
+    def project(terms: LoanTerms, anchor: ScheduleAnchor) -> Schedule:
+        return build_schedule(
+            terms,
+            inputs.rate_timeline,
+            inputs.costs,
+            inputs.overpayments,
+            anchor,
+            inputs.as_of,
+            inputs.strategy,
+            inputs.day_count,
+            inputs.drawdowns,
+            continuation_dates=continuation_dates,
+        )
+
+    base_schedule = project(inputs.terms, base)
+    projected: Schedule | None = base_schedule
+    projected_terms = inputs.terms
+    for anchor in anchors:
+        row = (
+            next((row for row in projected.rows if row.date == anchor.date), None)
+            if projected is not None
+            else None
+        )
+        if projected is not None and row is not None and row.closing == anchor.balance:
+            # The entire next installment still follows the prior repayment plan. Keep the
+            # held payment across the checkpoint and let the next rate change or draw reset it.
+            if anchor == inputs.anchor:
+                continuation = dict(projected.continuations)[row.date]
+                return _remaining_terms(projected_terms, row.n), continuation
+            continue
+        elapsed = sum(1 for row in base_schedule.rows if row.date <= anchor.date)
+        adjusted = _remaining_terms(inputs.terms, elapsed)
+        if anchor == inputs.anchor:
+            return adjusted, None
+        # A changed (or off-cycle) balance starts a new projection. Later checkpoints match it,
+        # even when they no longer match the original schedule.
+        projected_terms = adjusted
+        try:
+            projected = project(adjusted, anchor)
+        except (ScheduleError, LoanValidationError):
+            # A later usable bank balance can recover from a broken historical projection.
+            projected = None
+    raise AssertionError("the final anchor is always present")
 
 
 def build_inputs_schedule(
@@ -272,7 +312,7 @@ def build_inputs_schedule(
     strategy: OverpaymentStrategy | str | None = None,
 ) -> Schedule:
     """Build a schedule from loaded inputs, replacing only what a scenario changes."""
-    adjusted = _adjusted_terms(inputs, inputs.terms)
+    adjusted, continuation = _adjusted_terms(inputs)
     if terms is None:
         effective_terms = adjusted
     else:
@@ -297,6 +337,7 @@ def build_inputs_schedule(
         strategy if strategy is not None else inputs.strategy,
         inputs.day_count,
         inputs.drawdowns,
+        continuation=continuation,
     )
 
 
