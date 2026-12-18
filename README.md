@@ -5,8 +5,35 @@ income and expenses, comparing planned with actual spending, and planning net wo
 loans, and financial independence. It aims to give homelab users a private, user-controlled
 alternative to spreadsheets and hosted finance services.
 
-**Current state:** local accounts, first-run setup and the app shell work today; finance features
-arrive with their milestones.
+**What works today:** local, OIDC and reverse-proxy sign-in with workspaces and roles; categories,
+monthly planned-vs-actual budgets, transactions, search, bulk actions and CSV export; recurring
+items, variable income, work logs, tax rules and reminders; workspace archive export, import,
+restore and merge; net worth, investments with price providers, loans and mortgages, and the FIRE
+planner; a configurable Home dashboard, reports including net-worth and portfolio history, an
+installable web app and English/Polish UI; scheduled SQLite backups and restore; and a
+deterministic demo workspace.
+
+The v1.0 release is prepared but on hold; see the [release checklist](docs/release-checklist.md).
+This project remains pre-alpha with no stable release line yet, so take backups before upgrades
+and expect changes.
+
+## Demo, backups and limitations
+
+- **Try the demo:** [Demo workspace](docs/demo-mode.md) documents the deterministic sample dataset,
+  the `assetboard demo-seed` command and the operator-enabled shared public demo mode (off by
+  default, writable by visitors, reset daily; never enable it on an instance holding real data).
+  [Screenshots](docs/screenshots.md) shows every main page from the same dataset.
+- **Back up before upgrading:** [Backups and restore](docs/backup.md) covers scheduled SQLite
+  backups, retention, restoring the database and `secret_key`, volume snapshots and off-site
+  copies. See [Upgrading](docs/deployment.md#upgrading) for version notes.
+- **Known limitations:** the [security checklist's known gaps](docs/security-checklist.md#genuine-gaps-and-follow-ups),
+  the [post-1.0 backlog](docs/specs/backlog-post-1.0.md) and the
+  [non-goals](docs/specs/00-overview.md#6-non-goals-v1) list accepted risks and deferred work.
+  Current scope limits include SQLite only, one app process/worker, ledger entries in the
+  workspace base currency only (multi-currency ledger entry is future work), no bank sync,
+  account reconciliation, split transactions, generic bank-CSV mapping or trash view, and
+  optional integrations (SMTP, OIDC, notifications, price providers, update check) that stay off
+  unless you configure them.
 
 ## Quick start
 
