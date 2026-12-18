@@ -313,23 +313,29 @@ def _local_markdown_links(path: Path) -> list[tuple[Path, str | None]]:
     return links
 
 
-def test_verification_guide_local_links_and_anchors_resolve() -> None:
-    assert VERIFICATION_GUIDE.is_file()
-    links = _local_markdown_links(VERIFICATION_GUIDE)
+def _assert_local_links_resolve(path: Path, links: list[tuple[Path, str | None]]) -> None:
     assert links
     for target, fragment in links:
-        assert target.exists(), f"{VERIFICATION_GUIDE.name} links to missing {target}"
+        assert target.exists(), f"{path.name} links to missing {target}"
         if fragment:
             assert fragment in _heading_anchors(target.read_text(encoding="utf-8")), (
-                f"{VERIFICATION_GUIDE.name} links to missing anchor {fragment} in {target}"
+                f"{path.name} links to missing anchor {fragment} in {target}"
             )
+
+
+def test_verification_guide_local_links_and_anchors_resolve() -> None:
+    assert VERIFICATION_GUIDE.is_file()
+    _assert_local_links_resolve(VERIFICATION_GUIDE, _local_markdown_links(VERIFICATION_GUIDE))
 
 
 def test_contributing_links_the_verification_guide_in_setup_and_dependencies() -> None:
     document = CONTRIBUTING.read_text(encoding="utf-8")
-    targets = {target for target, _fragment in _local_markdown_links(CONTRIBUTING)}
-    assert VERIFICATION_GUIDE.resolve() in targets
+    links = _local_markdown_links(CONTRIBUTING)
+    _assert_local_links_resolve(CONTRIBUTING, links)
+    guide_links = [fragment for target, fragment in links if target == VERIFICATION_GUIDE.resolve()]
+    assert None in guide_links
+    assert "dependencies-and-release-maintenance" in guide_links
     setup = document.split("## Set up and check\n", 1)[1].split("\n## ", 1)[0]
     dependencies = document.split("## Dependencies and licensing\n", 1)[1]
-    assert "](docs/verification.md" in setup
-    assert "](docs/verification.md" in dependencies
+    assert "](docs/verification.md)" in setup
+    assert "](docs/verification.md#dependencies-and-release-maintenance)" in dependencies

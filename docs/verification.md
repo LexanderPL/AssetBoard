@@ -67,10 +67,12 @@ Fixtures and oracles:
   equal-principal loan. Add or extend the literal oracle for schedule-math changes rather than
   reproducing the engine's own helpers.
 - `tests/unit/test_loans_schedule.py` adds edge cases and Hypothesis property tests.
-- Service tests use the `workspace_db`/`team` fixtures from
-  [tests/tenant/workspace_db.py](../tests/tenant/workspace_db.py); web tests use `owner` and
-  `OwnerApp` from [tests/conftest.py](../tests/conftest.py); browser tests build loans through
-  the real wizard on a loopback `live_server` with `tmp_path` SQLite storage.
+- Service tests use `WorkspaceDb` and the `workspace_db` fixture from
+  [tests/tenant/workspace_db.py](../tests/tenant/workspace_db.py), wrapped by each module's
+  `team` or `db` fixture; web tests use `owner` and `OwnerApp` from
+  [tests/conftest.py](../tests/conftest.py). The loans browser test builds loans through the
+  real wizard, and both browser files use a loopback `live_server` with `tmp_path` SQLite
+  storage.
 - `tests/fire_loan_helpers.py` provides synthetic loan and include/ignore helpers for the FIRE
   web tests.
 
@@ -179,10 +181,11 @@ Fixtures and oracles:
   `FakeProviderHttpClient` for scripted responses and `FailingProviderHttpClient` to prove a code
   path never opens the network; `tests/conftest.py` also installs a failing provider transport
   for every test app.
-- Provider and investment tests use `WorkspaceDb` from `tests/tenant/workspace_db.py` and
-  synthetic portfolio/price data; `tests/unit/test_performance_domain.py` and
-  `test_holding_rows.py` exercise the XIRR, settlement and holding edge cases without any
-  external price source.
+- Service-level provider and investment tests use `WorkspaceDb` from
+  [tests/tenant/workspace_db.py](../tests/tenant/workspace_db.py) and synthetic portfolio/price
+  data; `tests/unit/test_performance_domain.py`, `tests/unit/test_settlement_domain.py` and
+  `tests/unit/test_holding_rows.py` exercise the XIRR, settlement and holding edge cases
+  without any external price source.
 
 ### Imports and archives
 
@@ -359,9 +362,9 @@ ASSETBOARD_RUN_BROWSER_TESTS=1 uv run pytest tests/browser -q -n 1 --no-cov
 ```
 
 Without `ASSETBOARD_RUN_BROWSER_TESTS=1`, the browser tests are collected as skipped by their
-module-level marker. CI uses the same command (after installing Chromium without `--with-deps`
-on the runner image). For a focused browser file, pass its path to the same command, for
-example:
+module-level marker. CI runs the same opt-in browser suite (after installing Chromium without
+`--with-deps` on the runner image). For a focused browser file, pass its path to the same
+command, for example:
 
 ```bash
 ASSETBOARD_RUN_BROWSER_TESTS=1 uv run pytest tests/browser/test_fire_wizard_ui.py \
@@ -440,11 +443,11 @@ follow [the vendor README](../src/assetboard/static/vendor/README.md).
 
 The owner's pre-alpha release hold is still in place. Read the **“Release hold (2026-11-20)”**
 paragraph in the [release checklist](release-checklist.md): do not merge or advance the draft
-release PR [#397](https://github.com/LexanderPL/AssetBoard/pull/397), change the README pre-alpha
-status, tag or publish while the hold is in force. Coordinate release-readiness work with
-F9.8 ([issue #83](https://github.com/LexanderPL/AssetBoard/issues/83)). When the owner lifts the
-hold, follow the release checklist in order, including merging current `main` into #397 and
-resolving the version files before running its checks.
+release PR [#397](https://github.com/LexanderPL/AssetBoard/pull/397), advance F9.8
+([issue #83](https://github.com/LexanderPL/AssetBoard/issues/83)), change the README pre-alpha
+status, tag or publish while the hold is in force. Coordinate release-readiness work with F9.8
+(issue #83). When the owner lifts the hold, follow the release checklist in order, including
+merging current `main` into #397 and resolving the version files before running its checks.
 
 ### Upgrade and migration rehearsal
 
