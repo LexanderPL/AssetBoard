@@ -10800,8 +10800,8 @@ msgid ""
 "Interest and costs before %(date)s are unknown and are not included in "
 "these totals."
 msgstr ""
-"Odsetki i koszty sprzed %(date)s są nieznane i nie zostały uwzględnione w "
-"tych sumach."
+"Odsetki i koszty sprzed %(date)s są nieznane i nie zostały uwzględnione w"
+" tych sumach."
 
 msgid "Recorded"
 msgstr "Zarejestrowane"
@@ -11743,7 +11743,9 @@ msgstr ""
 
 #, python-format
 msgid "Interest and costs cover %(start)s to each row's payoff date."
-msgstr "Odsetki i koszty obejmują okres od %(start)s do dnia spłaty w każdym wierszu."
+msgstr ""
+"Odsetki i koszty obejmują okres od %(start)s do dnia spłaty w każdym "
+"wierszu."
 
 msgid ""
 "Every row shares the same recorded and historical amounts; a what-if "
