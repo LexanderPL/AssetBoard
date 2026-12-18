@@ -322,7 +322,7 @@ the 15 security-checklist gaps are in
 | --- | --- | --- |
 | Network and HTTPS | Loopback binding (`127.0.0.1`) or a trusted LAN address; HTTP is acceptable only here and `ASSETBOARD_BASE_URL` must match how people open it. | Put a reverse proxy with HTTPS in front, set `ASSETBOARD_BASE_URL` to that exact `https://` URL, pass the original `Host` header, apply proxy rate limits and the body cap, and never publish the app port directly. |
 | Trusted proxies | Leave `ASSETBOARD_TRUSTED_PROXIES` empty without a proxy, or list only a local proxy's address; never list a network that clients can reach directly. | List only the proxy's own address/CIDR, never `0.0.0.0/0` or a shared client network; use the header-stripping setup from [proxy authentication](auth/proxy-auth.md) if proxy sign-in is enabled. |
-| Accounts, MFA and recovery | Local passwords, optional OIDC or proxy sign-in; recommend TOTP to every administrator and use provider MFA where sign-in is delegated. | Recommend TOTP (or provider MFA for OIDC/proxy accounts) for every instance administrator; the app does not force MFA on admin pages by default. Test recovery codes, another administrator's reset, and `assetboard reset-password <email>`, `assetboard reset-mfa <email>` or `assetboard create-admin` before relying on it. Back up `secret_key` with the database. |
+| Accounts, MFA and recovery | Local passwords, optional OIDC or proxy sign-in; recommend TOTP to every administrator and use provider MFA where sign-in is delegated. | Recommend TOTP (or provider MFA for OIDC/proxy accounts) for every instance administrator; the app does not force MFA on admin pages by default. Test recovery codes, another administrator resetting MFA, and `assetboard reset-password <email>`, `assetboard reset-mfa <email>` or `assetboard create-admin` before relying on it. Back up `secret_key` with the database. |
 | Email and setup | SMTP and self-service password reset are optional; CLI recovery works without email. Complete setup promptly and set `ASSETBOARD_SETUP_TOKEN` (or its `_FILE` form) if logs are accessible. | Configure SMTP only if self-service links are wanted; keep a break-glass path with `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN` under `ASSETBOARD_OIDC_ONLY` if needed. Set the setup token from a secret file and finish setup immediately, then remove the token if no longer needed. |
 | Public demo | Never enable demo mode on an instance or volume holding personal data. | Use a separate instance, data volume, hostname and backups; never share the database, `secret_key` or backups with a personal instance, and apply the HTTPS/proxy/administrator controls to the demo instance too. See [Demo workspace](demo-mode.md#keeping-public-demo-separate-from-personal-data). |
 | Outbound features | Notifications, price providers and the update check are optional; local notification targets such as ntfy or Gotify are normal. | Keep only the notification schemes you use and consider an egress/host restriction; built-in price providers call fixed HTTPS hosts, the update check is opt-in, and no external service is required. |
@@ -340,11 +340,15 @@ deployment-profile decisions in
 The short version for operators:
 
 - **TLS.** Put AssetBoard behind HTTPS and set `ASSETBOARD_BASE_URL` to the public `https://`
-  URL. Cookies become `Secure` and `__Host-` prefixed, and the app sends HSTS
-  (`max-age=31536000`). HSTS deliberately omits `includeSubDomains`: a self-hosted instance
-  may share a parent domain. A single-host internet-facing deployment that owns its parent
-  domain can set the complete HSTS header at the reverse proxy; an opt-in app control is a
-  follow-up. Plain HTTP is intended only for local development or a loopback reverse proxy.
+  URL. Session and CSRF cookies become `Secure` and `__Host-` prefixed (the path-scoped
+  login-ticket cookie uses `__Secure-`), and the app sends HSTS (`max-age=31536000`). HSTS
+  deliberately omits `includeSubDomains`: a self-hosted instance may share a parent domain. A
+  single-host internet-facing deployment that owns its parent domain can instead send the
+  complete HSTS header from the reverse proxy, replacing the app's `Strict-Transport-Security`
+  header there (for example nginx `proxy_hide_header Strict-Transport-Security;` and
+  `add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;`) so each
+  response carries one header; an opt-in app control is a follow-up. Plain HTTP is intended
+  only for local development or a loopback reverse proxy.
 - **Trusted proxies and exposure.** Bind to loopback by default (as `compose.example.yaml`
   does) and set `ASSETBOARD_TRUSTED_PROXIES` to the reverse proxy's own address only. Never
   list `0.0.0.0/0` or a network untrusted clients can reach: forwarded headers from those
@@ -461,8 +465,9 @@ migrated at startup; a database written by a newer version than the one you star
 The Compose file binds the service to loopback by default. Configure a reverse proxy on the same
 Docker network and set `ASSETBOARD_BASE_URL` to the public URL.
 
-**HTTPS.** When `ASSETBOARD_BASE_URL` starts with `https://`, cookies are marked `Secure` and use
-the `__Host-` prefix, so the app must then be reached over HTTPS only: browsers do not send those
+**HTTPS.** When `ASSETBOARD_BASE_URL` starts with `https://`, session and CSRF cookies are
+marked `Secure` and use the `__Host-` prefix (the path-scoped login-ticket cookie uses
+`__Secure-`), so the app must then be reached over HTTPS only: browsers do not send those
 cookies over plain HTTP (for example to a LAN address), and sign-in fails there. Use an `http://`
 `BASE_URL` only for local or LAN-only setups.
 

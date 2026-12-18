@@ -114,19 +114,22 @@ ones; [Deployment profiles](deployment.md#deployment-profiles) is the operator s
   enrollment; each replaces an authenticator code once. If the authenticator and every
   recovery code are lost, another instance administrator can reset the factor in **Users**
   after confirming their own account, or an operator with shell access can run
-  `assetboard reset-mfa <email>`. The user signs in with their password and enrolls again; a
-  workspace that requires two-factor authentication stays inaccessible until they do.
+  `assetboard reset-mfa <email>`. The user signs in with their password and enrolls again;
+  password access to a workspace that requires two-factor authentication stays blocked until
+  they do.
   `assetboard reset-password <email>` sets a new password and ends every session but does not
   remove TOTP, while `assetboard create-admin` adds a break-glass administrator without
-  modifying existing users. With `ASSETBOARD_OIDC_ONLY`, set
-  `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN` when local administrator break-glass sign-in is needed.
+  modifying existing users. With `ASSETBOARD_OIDC_ONLY`, local password sign-in (including
+  `/login/local`) stays hidden unless `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN` is enabled.
   Back up `secret_key` (or `ASSETBOARD_SECRET_KEY`) with the database: replacing it makes
   stored authenticator secrets unreadable, though recovery codes still work until used or
   reset.
 - **Account-change email is not sent yet.** Password resets, MFA changes and identity-link
   changes are audited in the instance audit log, but no outbound email notice is sent when
   they happen. Self-service "Forgot your password?" and open registration need SMTP; an
-  administrator reset or CLI recovery works without email. Optional account-change notices
+  administrator resetting MFA in **Users** and the CLI recovery commands
+  (`assetboard reset-password <email>`, `assetboard reset-mfa <email>`,
+  `assetboard create-admin`) work without email. Optional account-change notices
   are a follow-up and would only send when SMTP is already configured. An unused temporary
   password from **Create an account** is random, shown once and must be changed at first
   sign-in; it has no timer expiry yet (tracked in the [decision matrix](security-checklist.md#account-protection-decisions-for-public-self-hosting)).

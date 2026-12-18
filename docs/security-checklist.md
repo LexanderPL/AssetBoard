@@ -39,27 +39,30 @@ Per-deployment decisions, operator mitigations and priorities are in
 - **8.3.1** — Session tokens never appear in a URL, but invite and reset links carry bearer tokens in the path, and /login?next=/invite/<token> puts one in a query. Logs redact them and Referrer-Policy is same-origin; a browser history/URL leak remains. ADR-0013 documents the trade-off; follow-up: a short-lived exchange page. [account_email.py](../src/assetboard/services/account_email.py), [test_email_flows.py](../tests/web/test_email_flows.py)
 - **12.4.2** — No antivirus scanning. The archive is structurally validated, but a malicious file inside a legitimate backup is not detected. Self-hosted, single-user risk; follow-up: optional ClamAV scan hook, disabled by default and never a required daemon. [archive.py](../src/assetboard/domain/archive.py), [test_archive.py](../tests/unit/test_archive.py)
 - **12.6.1** — Outbound notification requests are limited by URL scheme but not by host. Built-in price providers can only call their fixed HTTPS hosts; the future generic provider ([post-1.0 backlog](specs/backlog-post-1.0.md#generic-user-configured-http-price-provider)) would introduce user-chosen hosts and needs the same allow-list decision. Same follow-up as 5.2.6. [deployment.md](deployment.md#security-and-hardening)
-- **14.4.5** — HSTS is sent on every response when BASE_URL is https (including the 413), but includeSubDomains is omitted: a self-hosted instance may share a parent domain. Single-host internet-facing deployments that own the parent domain can set the complete HSTS header at the reverse proxy; follow-up: an opt-in includeSubDomains control. [middleware.py](../src/assetboard/middleware.py), [test_security_hardening.py](../tests/web/test_security_hardening.py)
+- **14.4.5** — HSTS is sent on every response when BASE_URL is https (including the 413), but includeSubDomains is omitted: a self-hosted instance may share a parent domain. Single-host internet-facing deployments that own the parent domain can instead replace the app's `Strict-Transport-Security` header at the reverse proxy with the complete header; follow-up: an opt-in includeSubDomains control. [middleware.py](../src/assetboard/middleware.py), [test_security_hardening.py](../tests/web/test_security_hardening.py)
 
 ## Account protection decisions for public self-hosting
 
 Reviewed 2026-12-18 (issue #496) against ADR-0012 and the current defaults. The defaults do
 not change: existing administrators are not locked out, existing passwords and sessions keep
 working, and no external service is required. SMTP, OIDC, proxy authentication, Apprise
-notifications, price providers, the update check, a breach-list lookup (for example HIBP) and
-antivirus scanning (for example ClamAV) all stay optional or off unless configured. Where OIDC
-or proxy sign-in is used, MFA at that provider is the delegated control and is strongly
-recommended for internet-facing deployments.
+notifications, price providers and the update check stay optional or off unless configured;
+any future breach-list lookup (for example HIBP) or antivirus scanning (for example ClamAV)
+must stay optional and off by default. Where OIDC or proxy sign-in is used, MFA at that
+provider is the delegated control and is strongly recommended for internet-facing
+deployments.
 
 ### Core controls
 
 - **HTTPS and reverse proxy.** Local-only installs may use loopback HTTP or a trusted LAN
   address, but anything reachable beyond the LAN must terminate TLS at a reverse proxy and set
-  `ASSETBOARD_BASE_URL` to that exact `https://` URL. Cookies then become `Secure` and
-  `__Host-` prefixed, and the app sends `Strict-Transport-Security: max-age=31536000`. The app
-  deliberately omits `includeSubDomains` because a self-hosted instance may share a parent
-  domain; a single-host deployment that owns the parent domain can set the complete header at
-  the proxy. See [Deployment profiles](deployment.md#deployment-profiles) and
+  `ASSETBOARD_BASE_URL` to that exact `https://` URL. Session and CSRF cookies then become
+  `Secure` and `__Host-` prefixed (the path-scoped login-ticket cookie uses `__Secure-`), and
+  the app sends `Strict-Transport-Security: max-age=31536000`. The app deliberately omits
+  `includeSubDomains` because a self-hosted instance may share a parent domain; a single-host
+  deployment that owns the parent domain can instead replace the app's
+  `Strict-Transport-Security` header at the proxy with the complete header, so each response
+  carries one header. See [Deployment profiles](deployment.md#deployment-profiles) and
   [Reverse proxies](deployment.md#reverse-proxies).
 - **Trusted proxies and exposure.** Keep the loopback binding unless a reverse proxy fronts the
   app. Set `ASSETBOARD_TRUSTED_PROXIES` to the proxy's own address only, never a network that
@@ -88,12 +91,12 @@ recommended for internet-facing deployments.
   A public demo instance still needs the HTTPS, proxy, administrator-MFA and recovery controls
   above. See [Demo workspace](demo-mode.md#keeping-public-demo-separate-from-personal-data).
 - **No forced changes on upgrade.** This review changes documentation only. SMTP, OIDC, proxy
-  authentication, notifications, price providers, update checks, HIBP-style lookups and
-  ClamAV-style scanning stay optional or off unless the operator configures them. Existing
-  administrators are not locked out; existing passwords (including those shorter than 12 or
-  longer than 128 characters), existing administrator accounts and temporary passwords
-  continue to work until a password is set or changed or an administrator opts into a stricter
-  policy. Follow-ups below are not part of 1.0 and must preserve that rule and the
+  authentication, notifications, price providers and update checks stay optional or off unless
+  the operator configures them; any future HIBP-style lookup or ClamAV-style scanning must stay
+  optional and off by default. Existing administrators are not locked out; existing passwords
+  (including those shorter than 12 or longer than 128 characters), existing administrator
+  accounts and temporary passwords continue to work until a password is set or changed or an
+  administrator opts into a stricter policy. Follow-ups below are not part of 1.0 and must preserve that rule and the
   no-required-external-services rule.
 
 ### Decision matrix for the 15 gaps
@@ -119,7 +122,7 @@ below because the residual risk stays inside the trusted household boundary.
 | 8.3.1 | Invite/reset bearer tokens appear in URLs | Accept with mitigations: logs redact tokens, `Referrer-Policy` is same-origin and links are one-use and expiring; share links privately. | Harden: add a short-lived exchange page so the token is spent before redirecting to tokenless subsequent URLs; keep log redaction and same-origin referrer policy. | P2 | [Short-lived token exchange page](specs/backlog-post-1.0.md#short-lived-token-exchange-page) |
 | 12.4.2 | Archives are not scanned for malware | Accept: archives are structurally validated, size-limited and never executed or served as HTML; single-household risk. | Harden: optional ClamAV scan hook before import/restore, disabled by default and never a required daemon. | P3 | [Optional archive antivirus scan](specs/backlog-post-1.0.md#optional-archive-antivirus-scan) |
 | 12.6.1 | No outbound host allow list | Accept: local ntfy/Gotify and fixed provider HTTPS hosts cover the homelab; built-in providers accept no user-selected host. | Harden: same allow-list/egress policy as 5.2.6; restrict notification schemes or isolate egress while follow-up is pending. | P2 | [Outbound notification host and egress policy](specs/backlog-post-1.0.md#outbound-notification-host-and-egress-policy) |
-| 14.4.5 | HSTS omits includeSubDomains | Accept: local HTTP dev has no HSTS and HTTPS sends `max-age`; omitting subdomains avoids breaking sibling services. | Harden for single-host domains: document proxy-level complete HSTS header now; follow up with an opt-in includeSubDomains control, default off to protect shared parent domains. | P3 | [HSTS includeSubDomains opt-in](specs/backlog-post-1.0.md#hsts-includesubdomains-opt-in) |
+| 14.4.5 | HSTS omits includeSubDomains | Accept: local HTTP dev has no HSTS and HTTPS sends `max-age`; omitting subdomains avoids breaking sibling services. | Harden for single-host domains: document replacing the app's HSTS header at the proxy with the complete header now; follow up with an opt-in includeSubDomains control, default off to protect shared parent domains. | P3 | [HSTS includeSubDomains opt-in](specs/backlog-post-1.0.md#hsts-includesubdomains-opt-in) |
 
 ## How this is verified
 
@@ -316,7 +319,7 @@ below because the residual risk stays inside the trusted household boundary.
 | 14.4.2 | Verify that all API responses contain a Content-Disposition: attachment; filename="api.json" header (or other appropriate filename for the content… | N/A | No API responses; file downloads set attachment with a fixed filename. |
 | 14.4.3 | Verify that a Content Security Policy (CSP) response header is in place that helps mitigate impact for XSS attacks like HTML, DOM, JSON, and… | Done | Strict same-origin CSP, no inline script, no eval. [middleware.py](../src/assetboard/middleware.py), [test_security_hardening.py](../tests/web/test_security_hardening.py) |
 | 14.4.4 | Verify that all responses contain a X-Content-Type-Options: nosniff header. | Done | X-Content-Type-Options: nosniff on every response. [middleware.py](../src/assetboard/middleware.py), [test_security_hardening.py](../tests/web/test_security_hardening.py) |
-| 14.4.5 | Verify that a Strict-Transport-Security header is included on all responses and for all subdomains, such as Strict-Transport-Security:… | Gap | HSTS is sent on every response when BASE_URL is https (including the 413), but includeSubDomains is omitted: a self-hosted instance may share a parent domain. Single-host internet-facing deployments that own the parent domain can set the complete HSTS header at the proxy; follow-up: an opt-in includeSubDomains control. [middleware.py](../src/assetboard/middleware.py), [test_security_hardening.py](../tests/web/test_security_hardening.py) |
+| 14.4.5 | Verify that a Strict-Transport-Security header is included on all responses and for all subdomains, such as Strict-Transport-Security:… | Gap | HSTS is sent on every response when BASE_URL is https (including the 413), but includeSubDomains is omitted: a self-hosted instance may share a parent domain. Single-host internet-facing deployments that own the parent domain can replace the app's `Strict-Transport-Security` header at the proxy with the complete header; follow-up: an opt-in includeSubDomains control. [middleware.py](../src/assetboard/middleware.py), [test_security_hardening.py](../tests/web/test_security_hardening.py) |
 | 14.4.6 | Verify that a suitable Referrer-Policy header is included to avoid exposing sensitive information in the URL through the Referer header to… | Done | strict-origin-when-cross-origin by default; same-origin on token pages; no-referrer on OIDC pages. [middleware.py](../src/assetboard/middleware.py), [test_security_hardening.py](../tests/web/test_security_hardening.py) |
 | 14.4.7 | Verify that the content of a web application cannot be embedded in a third-party site by default and that embedding of the exact resources is only… | Done | frame-ancestors 'none' and X-Frame-Options: DENY. [middleware.py](../src/assetboard/middleware.py), [test_security_hardening.py](../tests/web/test_security_hardening.py) |
 | 14.5.1 | Verify that the application server only accepts the HTTP methods in use by the application/API, including pre-flight OPTIONS, and logs/alerts on… | Done | Routes declare GET/POST; unknown methods get 405 and are logged by the request logger. [middleware.py](../src/assetboard/middleware.py), [test_security_hardening.py](../tests/web/test_security_hardening.py) |

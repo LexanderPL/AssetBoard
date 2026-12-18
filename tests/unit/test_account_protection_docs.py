@@ -264,6 +264,33 @@ def test_demo_guide_documents_safe_separation_from_personal_data() -> None:
         assert required in section, required
 
 
+def test_demo_guide_records_the_service_layer_import_restrictions() -> None:
+    demo = " ".join(_read("docs/demo-mode.md").split()).lower()
+    assert "csv imports, archive merge, restore and rollback are refused" in demo
+    assert "import form is hidden" in demo
+    assert "may use the import, export, merge and restore paths" not in demo
+
+
+def test_recovery_guidance_matches_available_paths() -> None:
+    accounts = " ".join(_read("docs/accounts.md").split()).lower()
+    assert "an administrator reset or cli recovery" not in accounts
+    assert "administrator resetting mfa in **users**" in accounts
+    oidc = " ".join(_read("docs/auth/oidc.md").split()).lower()
+    assert "shell commands alone do not bypass `assetboard_oidc_only`" in oidc
+    proxy = " ".join(_read("docs/auth/proxy-auth.md").split()).lower()
+    assert "proxy sessions are not honoured" in proxy
+    assert "existing accounts and sessions are not invalidated" not in proxy
+
+
+def test_hsts_proxy_guidance_replaces_the_app_header() -> None:
+    for relative in ("docs/deployment.md", "docs/troubleshooting.md"):
+        text = " ".join(_read(relative).split()).lower()
+        assert "strict-transport-security" in text, relative
+        assert "proxy_hide_header" in text, relative
+    checklist = " ".join(_read("docs/security-checklist.md").split()).lower()
+    assert "replace the app's `strict-transport-security` header" in checklist
+
+
 def test_accounts_guide_records_mfa_and_recovery_decisions() -> None:
     accounts = _read("docs/accounts.md")
     section = " ".join(

@@ -61,9 +61,11 @@ Keep a tested break-glass route for a proxy outage or misconfiguration: local pa
 remains available on `/login` unless `ASSETBOARD_OIDC_ONLY=true` (then
 `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN=true` can keep `/login/local`), and an operator with shell
 access can run `assetboard create-admin` or `assetboard reset-password <email>`. Fix or disable
-`ASSETBOARD_PROXY_AUTH_ENABLED` if the proxy itself cannot be repaired. Existing accounts and
-sessions are not invalidated, and account-change emails are not sent yet (changes are audited);
-SMTP stays optional. See the [deployment profiles](../deployment.md#deployment-profiles), the
+`ASSETBOARD_PROXY_AUTH_ENABLED` if the proxy itself cannot be repaired. Disabling proxy
+authentication keeps accounts and local password/OIDC sessions working, but existing proxy
+sessions are not honoured (they count as signed out) until it is re-enabled. Account-change
+emails are not sent yet (changes are audited); SMTP stays optional. See the
+[deployment profiles](../deployment.md#deployment-profiles), the
 [account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting)
 and [Your account](../accounts.md#account-protection-mfa-and-recovery-decisions).
 

@@ -307,9 +307,10 @@ with the operator profiles in [Deployment profiles](../deployment.md#deployment-
   Recommend TOTP for every instance administrator and use provider MFA where OIDC or proxy
   sign-in delegates authentication; the instance does not force MFA on existing administrator
   accounts. Keep recovery usable: saved recovery codes, another administrator resetting MFA
-  in **Users**, `assetboard reset-mfa <email>`, `assetboard reset-password <email>`,
-  `assetboard create-admin`, and (under `ASSETBOARD_OIDC_ONLY`) `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN`
-  if local break-glass sign-in is needed. Back up `secret_key` with the database.
+  in **Users**, `assetboard reset-mfa <email>`, `assetboard reset-password <email>`, and
+  `assetboard create-admin`; under `ASSETBOARD_OIDC_ONLY`, local break-glass sign-in also
+  needs `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN` (or `ASSETBOARD_OIDC_ONLY` temporarily off and a
+  restart). Back up `secret_key` with the database.
 - **Public demo stays separate.** Demo mode is writable and anyone who can reach it can enter
   without a password. Never enable `ASSETBOARD_DEMO_ENABLED` on a personal instance or share
   its `DATA_DIR`, database, secret key or backups; use a separate instance and volume, and

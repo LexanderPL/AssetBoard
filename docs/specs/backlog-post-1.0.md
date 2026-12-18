@@ -74,8 +74,10 @@ breach-list lookups, ClamAV and other external services optional, and update
   credential, cleared when the password changes or the account is deactivated; a used password
   becomes the user's own and never expires on a timer.
 - Never expire normal passwords, never silently deactivate an account, and keep recovery
-  possible: an administrator can create/reset a new temporary password and the CLI
-  `assetboard reset-password <email>` still works.
+  possible: an administrator can create a new temporary password (the separate
+  [Administrator password reset from the Users page](#administrator-password-reset-from-the-users-page)
+  item covers replacing an existing password) and the CLI `assetboard reset-password <email>`
+  still works.
 - Document the expiry and show a clear message at sign-in when a temporary password expired;
   existing temporary passwords get a compatible upgrade path (no surprise lockout where
   practical).

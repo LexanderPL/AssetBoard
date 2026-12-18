@@ -18,7 +18,8 @@ personal instance. The safe separation is at the instance and volume level:
   that holds real data.** Use a separate instance, data directory or Docker/Podman volume,
   hostname and backups. Do not share `DATA_DIR`, `assetboard.db`, `secret_key`, notification
   channels, price-provider settings or backup copies between a personal instance and a demo
-  instance; the demo's database contains the same instance secret and administrator accounts.
+  instance: a shared data directory means the demo runs against the same database, instance
+  secret and administrator accounts.
 - **Keep the public demo behind the internet-facing controls.** A public demo instance still
   needs HTTPS with a matching `https://` `ASSETBOARD_BASE_URL`, a reverse proxy, only the
   proxy's address in `ASSETBOARD_TRUSTED_PROXIES`, and administrator TOTP or provider MFA with
@@ -70,13 +71,15 @@ empty, stale (older than 24 hours) or built by an older `DEMO_DATASET_VERSION`.
 - **Banner.** Every page of a demo session carries a non-dismissable server-rendered banner:
   "Demo workspace: shared with other visitors and reset every day at {time} ({timezone}). Don't
   enter real data."
-- **Allowed.** Everything a normal workspace member can do with the sample data, including CSV
-  imports and rollback, archive export, archive merge, restore into an emptied workspace (all
-  within the existing upload limits), and the normal month, plan, net-worth, investment and
+- **Allowed.** Everything a normal workspace member can do with the sample data in the shared
+  workspace, including archive export and the normal month, plan, net-worth, investment and
   report pages.
-- **Restricted.** The demo user cannot change its password, email, display name, language,
-  TOTP, linked SSO accounts or profile fields; the account cannot be deleted. Demo users cannot
-  create, rename, delete or leave workspaces, invite anyone or change members and roles.
+- **Restricted.** CSV imports, archive merge, restore and rollback are refused at the service
+  layer with a `DemoRestricted` error (a translated 403 page) and the import form is hidden, so
+  visitors cannot upload files or roll back the seeded import (SEC-05). The demo user cannot
+  change its password, email, display name, language, TOTP, linked SSO accounts or profile
+  fields; the account cannot be deleted. Demo users cannot create, rename, delete or leave
+  workspaces, invite anyone or change members and roles.
   Notification channels and test sends, price-provider configuration and refresh, and any email
   to the demo user are refused at the service layer with a `DemoRestricted` error (a translated
   403 page); the UI hides those controls. The account, workspace settings, members,
@@ -87,9 +90,9 @@ empty, stale (older than 24 hours) or built by an older `DEMO_DATASET_VERSION`.
 ## Shipped mode vs. the read-only demo backlog
 
 This shipped mode is writable by design: the demo user gets a normal owner session for the
-sample workspace and may use the import, export, merge and restore paths within the normal
-per-file limits. It is turned on by the operator with `ASSETBOARD_DEMO_ENABLED`; there is no
-instance-admin switch.
+sample workspace and may edit the sample data and export the archive, but CSV imports, archive
+merge, restore and rollback are refused at the service layer. It is turned on by the operator
+with `ASSETBOARD_DEMO_ENABLED`; there is no instance-admin switch.
 
 The [post-1.0 backlog](specs/backlog-post-1.0.md#public-read-only-demo-future-hardening) keeps a
 different "Public read-only demo" proposal: read-only, an instance-admin toggle and a separate

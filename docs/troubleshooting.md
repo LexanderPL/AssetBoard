@@ -19,9 +19,10 @@ problem. Detailed behaviour lives in the linked guides.
 ## First run and the setup token
 
 - **The setup form asks for a token and the log has none.** The token is logged once at
-  `WARNING` on every start while no user exists, unless `ASSETBOARD_SETUP_TOKEN` is set (then it
-  is never logged). Search for `Generated first-run setup token`. Restarting prints a new random
-  token; a configured token stays the same.
+  `WARNING` on every start while no user exists, unless `ASSETBOARD_SETUP_TOKEN` or
+  `ASSETBOARD_SETUP_TOKEN_FILE` is set (then it is never logged). Search for
+  `Generated first-run setup token`. Restarting prints a new random token; a configured token
+  stays the same.
 - **`/setup` returns 404.** Setup is already complete. Go to `/login`; use
   `assetboard reset-password <email>` if the password is lost.
 - **`assetboard create-admin` says a user exists.** That email is already registered; the
@@ -42,20 +43,23 @@ problem. Detailed behaviour lives in the linked guides.
   `DELETE FROM auth_throttles;` with `sqlite3` before restarting. Through a reverse proxy, set
   `ASSETBOARD_TRUSTED_PROXIES` or every visitor shares the proxy's address (see
   [Reverse proxies](deployment.md#reverse-proxies)).
-- **Sign-in succeeds, then every page asks again.** Cookies are `Secure` and `__Host-` prefixed
-  when `ASSETBOARD_BASE_URL` starts with `https://`. Reach the app over HTTPS at exactly that
-  host name; plain HTTP to a LAN address will not keep the session. Check that the proxy passes
-  the original `Host` header.
+- **Sign-in succeeds, then every page asks again.** Session and CSRF cookies are `Secure` and
+  `__Host-` prefixed (the path-scoped login-ticket cookie uses `__Secure-`) when
+  `ASSETBOARD_BASE_URL` starts with `https://`. Reach the app over HTTPS at exactly that host
+  name; plain HTTP to a LAN address will not keep the session. Check that the proxy passes the
+  original `Host` header.
 - **Locked out after losing an authenticator or enabling workspace MFA.** Use a saved recovery
   code, or have another instance administrator reset the factor in **Users**. An operator with
   shell access can run `assetboard reset-mfa <email>`; the user then signs in with their
-  password and enrolls again. A workspace that requires two-factor authentication stays
-  inaccessible until they do. Keep `secret_key` with the database backup, and see
-  [Your account](accounts.md#account-protection-mfa-and-recovery-decisions).
+  password and enrolls again. Password access to a workspace that requires two-factor
+  authentication stays blocked until they do. Keep `secret_key` with the database backup, and
+  see [Your account](accounts.md#account-protection-mfa-and-recovery-decisions).
 - **No email arrived after a password, MFA or identity-provider change.** Those changes are
   audited in the instance log, but outbound account-change notices are not sent yet; only
   optional registration and "Forgot your password?" links use SMTP. SMTP and external identity
-  providers are optional, and CLI or administrator recovery works without them.
+  providers are optional; CLI recovery (`assetboard reset-password <email>`,
+  `assetboard reset-mfa <email>`, `assetboard create-admin`) and an administrator resetting MFA
+  in **Users** work without them.
 - **A short password or an administrator without MFA still works.** The defaults intentionally
   did not change: no existing account is locked out or forced to enroll. Internet-facing
   recommendations and follow-ups are in the
@@ -94,9 +98,12 @@ problem. Detailed behaviour lives in the linked guides.
   self-signed certificate was used on that host name.
 - **HSTS does not cover subdomains.** The app deliberately sends `max-age=31536000` without
   `includeSubDomains` because a self-hosted instance may share a parent domain. If the
-  deployment owns the whole parent domain and serves only this app, configure the complete HSTS
-  header at the reverse proxy (and do not add a second conflicting header). Track the opt-in
-  app control in the [decision matrix](security-checklist.md#account-protection-decisions-for-public-self-hosting).
+  deployment owns the whole parent domain and serves only this app, replace the app's
+  `Strict-Transport-Security` header at the reverse proxy with the complete header (for example
+  nginx `proxy_hide_header Strict-Transport-Security;` then
+  `add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;`) so only
+  one header is sent. Track the opt-in app control in the
+  [decision matrix](security-checklist.md#account-protection-decisions-for-public-self-hosting).
 - **Exposing a new instance beyond the LAN.** Check the
   [deployment profiles](deployment.md#deployment-profiles) first: HTTPS and matching
   `ASSETBOARD_BASE_URL`, only the proxy in `ASSETBOARD_TRUSTED_PROXIES`, proxy rate/body limits,
