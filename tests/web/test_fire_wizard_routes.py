@@ -20,6 +20,7 @@ from assetboard.db.repositories import (
     NetWorthItemRepository,
     TransactionRepository,
 )
+from assetboard.domain.fire import trailing_window
 from assetboard.services.context import Context, Role, UserRef, WorkspaceRef
 from assetboard.services.investment_transactions import create_transaction
 from assetboard.services.investments import create_asset_class, create_instrument
@@ -96,14 +97,22 @@ def _transaction(
         return row.id
 
 
-def _twelve_months() -> list[date]:
-    return [date(2025 + (2 + index) // 12, (2 + index) % 12 + 1, 1) for index in range(12)]
+def _window_months(owner) -> list[date]:
+    window = trailing_window(owner.app.state.clock.today("UTC"))
+    months: list[date] = []
+    year, month = window.first_day.year, window.first_day.month
+    for _ in range(12):
+        months.append(date(year, month, 1))
+        month += 1
+        if month > 12:
+            year, month = year + 1, 1
+    return months
 
 
 def _seed_ledger(owner) -> tuple[UUID, UUID]:
     income = _category(owner, "Salary test", kind="income")
     expenses = _category(owner, "Food test", kind="expense")
-    for day in _twelve_months():
+    for day in _window_months(owner):
         _transaction(owner, income, day, 500_000, "income")
         _transaction(owner, expenses, day, 200_000, "expense")
     return income, expenses
@@ -575,6 +584,18 @@ def test_suggestions_never_prefill_and_use_copies(owner) -> None:
     assert 'data-use-suggestion="expenses_manual"' in text
     assert 'data-suggested-minor="6000000"' in text
     assert 'data-suggested-minor="2400000"' in text
+    income_card = suggestion_html(text, "income")
+    expenses_card = suggestion_html(text, "expenses")
+    assert 'data-fire-suggestion-coverage="full"' in income_card
+    assert 'data-fire-suggestion-coverage="full"' in expenses_card
+    assert "data-use-suggestion-basis" not in income_card
+    assert "data-use-suggestion-basis" not in expenses_card
+    assert income_card.count("data-use-suggestion=") == 1
+    assert expenses_card.count("data-use-suggestion=") == 1
+    assert "Use suggested value" in income_card
+    assert "Use suggested value" in expenses_card
+    assert "Use recorded total as a full year" not in income_card
+    assert "Partial year" not in income_card
 
     text = _step(post_wizard(owner, 2, "next", values, use="income_manual"), 2)
     assert 'name="income_manual" value="60000.00"' in text
@@ -656,7 +677,11 @@ def test_blocked_suggestions_keep_manual_entry(owner) -> None:
     values = wizard_values(income_manual="", expenses_manual="")
     text = _step(post_wizard(owner, 1, "next", values), 2)
     assert 'data-use-suggestion="income_manual"' not in text
+    assert 'data-use-suggestion="expenses_manual"' not in text
+    assert "data-use-suggestion" not in text
+    assert "data-fire-suggestion-coverage" not in text
     assert 'data-fire-suggestion-block="no_income_data"' in text
+    assert 'data-fire-suggestion-block="no_expense_data"' in text
     assert 'name="income_manual"' in text
     assert 'name="expenses_manual"' in text
 
@@ -688,18 +713,255 @@ def test_portfolio_suggestion_links_asset_class_sources(owner) -> None:
     assert 'data-fire-suggestion-source-link="portfolio_class"' in text
 
 
-def test_a_partial_window_shows_the_scaled_months_warning(owner) -> None:
-    income = _category(owner, "One month salary test", kind="income")
-    _transaction(owner, income, date(2026, 2, 1), 500_000, "income")
-    values = wizard_values(income_manual="")
+def test_partial_cards_show_recorded_scaled_totals_and_two_actions(owner) -> None:
+    income = _category(owner, "Quarterly contractor test", kind="income")
+    expenses = _category(owner, "Seasonal expenses test", kind="expense")
+    months = _window_months(owner)
+    for index in (1, 4, 7, 10):
+        _transaction(owner, income, months[index], 1_500_000, "income")
+    for index in (0, 1, 2, 9, 10, 11):
+        _transaction(owner, expenses, months[index], 100_000, "expense")
+    values = wizard_values(income_manual="", expenses_manual="")
     text = _step(post_wizard(owner, 1, "next", values), 2)
+
+    income_card = suggestion_html(text, "income")
+    assert 'data-fire-suggestion-coverage="partial"' in income_card
+    assert 'data-fire-suggestion-missing-months="8"' in income_card
+    assert 'data-fire-recorded-minor="6000000"' in income_card
+    assert 'data-suggested-minor="18000000"' in income_card
+    assert "Partial year" in income_card
+    assert "Recorded total" in income_card and "Scaled annual estimate" in income_card
+    assert "Recorded in 4 of 12 months with data (8 missing)." in income_card
+    assert "assumes the missing months have no income." in income_card
+    assert "Annualizes the months with data" in income_card
+    assert income_card.count('data-use-suggestion="income_manual"') == 2
+    assert 'data-use-suggestion-basis="recorded"' in income_card
+    assert 'data-use-suggestion-basis="scaled"' in income_card
+    assert "Use recorded total as a full year" in income_card
+    assert "Use scaled annual estimate" in income_card
+    assert "Use suggested value" not in income_card
+    assert (
+        'name="use" value="income_manual" formnovalidate '
+        'formaction="/fire/setup?use_basis=recorded"' in income_card
+    )
+    assert 'formaction="/fire/setup?use_basis=scaled"' in income_card
+
+    expense_card = suggestion_html(text, "expenses")
+    assert 'data-fire-suggestion-coverage="partial"' in expense_card
+    assert 'data-fire-suggestion-missing-months="6"' in expense_card
+    assert 'data-fire-recorded-minor="600000"' in expense_card
+    assert 'data-suggested-minor="1200000"' in expense_card
+    assert "Recorded in 6 of 12 months with data (6 missing)." in expense_card
+    assert "assumes the missing months have no expenses." in expense_card
+    assert expense_card.count('data-use-suggestion="expenses_manual"') == 2
+    assert "Use recorded total as a full year" in expense_card
+    assert "Use scaled annual estimate" in expense_card
+    assert "Use suggested value" not in expense_card
+
     assert 'data-fire-suggestion-warning="scaled_months"' in text
-    assert "Only 1 of the last 12 full months have data." in text
+    assert "Months with data: 4 of the last 12 full months; missing months: 8." in text
+    assert "The scaled estimate assumes the missing months resemble the months with data." in text
+    assert "Only 1 of the last 12" not in text
+    assert _state(owner) == (0, 0, 0)
+
+
+def test_partial_wizard_actions_post_recorded_or_scaled_explicitly(owner) -> None:
+    income = _category(owner, "Quarterly contractor actions test", kind="income")
+    expenses = _category(owner, "Partial expenses actions test", kind="expense")
+    months = _window_months(owner)
+    for index in (1, 4, 7, 10):
+        _transaction(owner, income, months[index], 1_500_000, "income")
+    for index in range(6):
+        _transaction(owner, expenses, months[index], 100_000, "expense")
+    values = wizard_values(income_manual="", expenses_manual="")
+
+    # No basis means no copy: a partial series is never silently annualized.
+    text = _step(post_wizard(owner, 2, "next", values, use="income_manual"), 2)
+    assert 'name="income_manual" value=""' in text
+    assert 'name="expenses_manual" value=""' in text
+    assert "data-fire-suggestion-selected" not in text
+    assert _state(owner) == (0, 0, 0)
+
+    text = _step(
+        post_wizard(
+            owner,
+            2,
+            "next",
+            values,
+            use="income_manual",
+            use_basis="recorded",
+        ),
+        2,
+    )
+    assert 'name="income_manual" value="60000.00"' in text
+    assert 'name="income_manual_suggestion_basis" value="recorded"' in text
+    assert 'data-fire-suggestion-selected="recorded"' in text
+    assert (
+        "Using the recorded total as a full year. This assumes the missing months have no income."
+        in text
+    )
+    assert 'name="expenses_manual" value=""' in text
+    assert _state(owner) == (0, 0, 0)
+
+    text = _step(
+        post_wizard(
+            owner,
+            2,
+            "next",
+            values,
+            use="income_manual",
+            use_basis="scaled",
+        ),
+        2,
+    )
+    assert 'name="income_manual" value="180000.00"' in text
+    assert 'name="income_manual_suggestion_basis" value="scaled"' in text
+    assert 'data-fire-suggestion-selected="scaled"' in text
+    assert (
+        "Using the scaled annual estimate. This assumes the missing months look like the "
+        "months with data." in text
+    )
+    assert _state(owner) == (0, 0, 0)
+
+    text = _step(
+        post_wizard(
+            owner,
+            2,
+            "next",
+            values,
+            use="expenses_manual",
+            use_basis="recorded",
+        ),
+        2,
+    )
+    assert 'name="expenses_manual" value="6000.00"' in text
+    assert 'name="expenses_manual_suggestion_basis" value="recorded"' in text
+    assert 'data-fire-suggestion-selected="recorded"' in text
+
+    text = _step(
+        post_wizard(
+            owner,
+            2,
+            "next",
+            values,
+            use="expenses_manual",
+            use_basis="scaled",
+        ),
+        2,
+    )
+    assert 'name="expenses_manual" value="12000.00"' in text
+    assert 'name="expenses_manual_suggestion_basis" value="scaled"' in text
+    assert 'data-fire-suggestion-selected="scaled"' in text
+    assert _state(owner) == (0, 0, 0)
+
+    text = _step(post_wizard(owner, 2, "next", values, use="expenses_manual"), 2)
+    assert 'name="expenses_manual" value=""' in text
+    assert "data-fire-suggestion-selected" not in text
+
+
+def test_wizard_partial_choice_is_preserved_through_validation_errors(owner) -> None:
+    income = _category(owner, "Quarterly contractor validation test", kind="income")
+    expenses = _category(owner, "Partial expenses validation test", kind="expense")
+    months = _window_months(owner)
+    for index in (1, 4, 7, 10):
+        _transaction(owner, income, months[index], 1_500_000, "income")
+    for index in range(6):
+        _transaction(owner, expenses, months[index], 100_000, "expense")
+
+    # Income recorded choice survives a step-2 validation error on expenses.
+    values = wizard_values(income_manual="", expenses_manual="")
+    action = _step(
+        post_wizard(owner, 2, "next", values, use="income_manual", use_basis="recorded"),
+        2,
+    )
+    assert 'name="income_manual_suggestion_basis" value="recorded"' in action
+    preserved = wizard_values(income_manual="60000", expenses_manual="")
+    response = post_wizard(
+        owner,
+        2,
+        "next",
+        preserved,
+        income_manual_suggestion_basis="recorded",
+    )
+    assert response.status_code == 400
+    assert 'data-fire-wizard="2"' in response.text
+    assert 'data-field-error="expenses_manual"' in response.text
+    assert 'name="income_manual" value="60000"' in response.text
+    assert 'name="income_manual_suggestion_basis" value="recorded"' in response.text
+    assert 'data-fire-suggestion-selected="recorded"' in response.text
+    assert "Using the recorded total as a full year." in response.text
+    assert _state(owner) == (0, 0, 0)
+
+    # Expenses scaled choice survives the same kind of error on income.
+    action = _step(
+        post_wizard(owner, 2, "next", values, use="expenses_manual", use_basis="scaled"),
+        2,
+    )
+    assert 'name="expenses_manual_suggestion_basis" value="scaled"' in action
+    preserved = wizard_values(income_manual="", expenses_manual="12000")
+    response = post_wizard(
+        owner,
+        2,
+        "next",
+        preserved,
+        expenses_manual_suggestion_basis="scaled",
+    )
+    assert response.status_code == 400
+    assert 'data-fire-wizard="2"' in response.text
+    assert 'data-field-error="income_manual"' in response.text
+    assert 'name="expenses_manual" value="12000"' in response.text
+    assert 'name="expenses_manual_suggestion_basis" value="scaled"' in response.text
+    assert 'data-fire-suggestion-selected="scaled"' in response.text
+    assert _state(owner) == (0, 0, 0)
+
+
+def test_wizard_drops_stale_partial_choices_without_changing_manual_values(owner) -> None:
+    income = _category(owner, "Contractor", kind="income")
+    expenses = _category(owner, "Seasonal", kind="expense")
+    months = _window_months(owner)
+    _transaction(owner, income, months[0], 1_500_000, "income")
+    _transaction(owner, expenses, months[0], 100_000, "expense")
+
+    # The user edited the recorded income before copying the scaled expense estimate.
+    text = _step(
+        post_wizard(
+            owner,
+            2,
+            "next",
+            wizard_values(income_manual="16000", expenses_manual=""),
+            income_manual_suggestion_basis="recorded",
+            use="expenses_manual",
+            use_basis="scaled",
+        ),
+        2,
+    )
+    assert 'name="income_manual" value="16000"' in text
+    assert 'name="income_manual_suggestion_basis" value=""' in text
+    assert 'data-fire-suggestion-selected="recorded"' not in text
+    assert 'data-fire-suggestion-selected="scaled"' in text
+
+    # A new ledger entry changes the scaled estimate during setup. Neither a stale
+    # estimate nor an invalid manual field should display a confirmed selection.
+    _transaction(owner, expenses, months[1], 200_000, "expense")
+    response = post_wizard(
+        owner,
+        2,
+        "next",
+        wizard_values(income_manual="invalid", expenses_manual="12000"),
+        income_manual_suggestion_basis="recorded",
+        expenses_manual_suggestion_basis="scaled",
+    )
+    assert response.status_code == 400
+    assert 'data-field-error="income_manual"' in response.text
+    assert 'name="expenses_manual" value="12000"' in response.text
+    assert 'name="expenses_manual_suggestion_basis" value=""' in response.text
+    assert "data-fire-suggestion-selected" not in response.text
+    assert _state(owner) == (0, 0, 0)
 
 
 def test_a_blocked_expense_suggestion_shows_no_placeholder_zero(owner) -> None:
     expenses = _category(owner, "USD food test", kind="expense")
-    for day in _twelve_months():
+    for day in _window_months(owner):
         _transaction(owner, expenses, day, 200_000, "expense", currency="USD")
     values = wizard_values(income_manual="", expenses_manual="")
     text = _step(post_wizard(owner, 1, "next", values), 2)
@@ -1037,6 +1299,56 @@ def test_the_wizard_and_reset_render_in_polish(owner) -> None:
         assert "Aby potwierdzić, wpisz reset:" in page.text
     finally:
         owner.client.headers.pop("Accept-Language", None)
+
+
+def test_partial_wizard_suggestions_render_and_copy_in_polish(owner) -> None:
+    income = _category(owner, "Quarterly contractor Polish test", kind="income")
+    expenses = _category(owner, "Partial expenses Polish test", kind="expense")
+    months = _window_months(owner)
+    for index in (1, 4, 7, 10):
+        _transaction(owner, income, months[index], 1_500_000, "income")
+    for index in range(6):
+        _transaction(owner, expenses, months[index], 100_000, "expense")
+    values = wizard_values(income_manual="", expenses_manual="")
+    owner.client.headers["Accept-Language"] = "pl"
+    try:
+        text = _step(post_wizard(owner, 1, "next", values), 2)
+        income_card = suggestion_html(text, "income")
+        expenses_card = suggestion_html(text, "expenses")
+        assert "Niepełny rok" in income_card and "Niepełny rok" in expenses_card
+        assert "Zarejestrowana suma" in income_card and "Przeliczona kwota roczna" in income_card
+        assert "Zarejestrowano w 4 z 12 miesięcy (brakuje 8)." in income_card
+        assert "Użyj zarejestrowanej sumy jako rocznej" in income_card
+        assert "Użyj przeliczonej kwoty rocznej" in income_card
+        assert "Use recorded total as a full year" not in income_card
+        assert "Use scaled annual estimate" not in income_card
+        assert (
+            "Miesiące z danymi: 4 z ostatnich 12 pełnych miesięcy; brakujące miesiące: 8." in text
+        )
+        assert (
+            "Przeliczona kwota roczna zakłada, że brakujące miesiące wyglądają jak "
+            "miesiące z danymi." in text
+        )
+        copied = _step(
+            post_wizard(
+                owner,
+                2,
+                "next",
+                values,
+                use="income_manual",
+                use_basis="recorded",
+            ),
+            2,
+        )
+        assert 'name="income_manual" value="60000,00"' in copied
+        assert 'data-fire-suggestion-selected="recorded"' in copied
+        assert (
+            "Używasz zarejestrowanej sumy jako rocznej. Zakłada to, że w brakujących "
+            "miesiącach nie było dochodu." in copied
+        )
+    finally:
+        owner.client.headers.pop("Accept-Language", None)
+    assert _state(owner) == (0, 0, 0)
 
 
 def test_the_wizard_review_lists_live_loans_without_settings_or_writes(owner) -> None:

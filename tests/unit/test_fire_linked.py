@@ -244,6 +244,90 @@ def test_annualization_rounds_half_up_once_and_refuses_zero_months() -> None:
 # Trailing income and expenses
 
 
+def _window_months() -> list[date]:
+    return [date(2025 + (2 + index) // 12, (2 + index) % 12 + 1, 1) for index in range(12)]
+
+
+@pytest.mark.parametrize(
+    (
+        "label",
+        "month_indices",
+        "amounts",
+        "raw_minor",
+        "annual_minor",
+        "months",
+        "missing",
+        "coverage",
+    ),
+    [
+        ("quarterly", (2, 5, 8, 11), (1_500_000,) * 4, 6_000_000, 18_000_000, 4, 8, "partial"),
+        ("monthly_full", tuple(range(12)), (500_000,) * 12, 6_000_000, 6_000_000, 12, 0, "full"),
+        ("monthly_partial", (4, 5, 6), (500_000,) * 3, 1_500_000, 6_000_000, 3, 9, "partial"),
+        ("seasonal", (9, 10, 11, 0, 1, 2), (250_000,) * 6, 1_500_000, 3_000_000, 6, 6, "partial"),
+        ("incomplete", (1, 7), (100_000, 300_000), 400_000, 2_400_000, 2, 10, "partial"),
+    ],
+)
+def test_trailing_coverage_metadata_for_both_directions(
+    team: WorkspaceDb,
+    label: str,
+    month_indices: tuple[int, ...],
+    amounts: tuple[int, ...],
+    raw_minor: int,
+    annual_minor: int,
+    months: int,
+    missing: int,
+    coverage: str,
+) -> None:
+    income = _category(team, f"Income {label}", kind="income")
+    expenses = _category(team, f"Expenses {label}")
+    calendar = _window_months()
+    for index, amount in zip(month_indices, amounts, strict=True):
+        _transaction(team, income, calendar[index], amount, direction="income")
+        _transaction(team, expenses, calendar[index], amount, direction="expense")
+
+    linked = _series(team, income_mode="trailing_12m", expenses_mode="trailing_12m")
+    assert linked.blocks == ()
+    for direction, series in (("income", linked.income), ("expense", linked.expenses)):
+        assert series is not None, direction
+        assert series.months_available == months, direction
+        assert series.months_missing == missing, direction
+        assert series.coverage == coverage, direction
+        assert series.scaled is (coverage == "partial"), direction
+        assert series.raw_total == _money(raw_minor), direction
+        assert series.annual_total == _money(annual_minor), direction
+        scaled_warnings = [
+            w for w in linked.warnings if w.code == "scaled_months" and w.series == direction
+        ]
+        if coverage == "partial":
+            assert len(scaled_warnings) == 1
+            assert scaled_warnings[0].months == months
+            assert scaled_warnings[0].missing_months == missing
+        else:
+            assert scaled_warnings == []
+
+
+def test_manual_modes_do_not_read_or_rewrite_trailing_totals(team: WorkspaceDb) -> None:
+    income = _category(team, "Manual salary", kind="income")
+    expenses = _category(team, "Manual food")
+    calendar = _window_months()
+    for index in (2, 5, 8, 11):
+        _transaction(team, income, calendar[index], 1_500_000, direction="income")
+        _transaction(team, expenses, calendar[index], 200_000, direction="expense")
+    before = _money(6_000_000), _money(800_000)
+    linked = _series(team)
+    assert linked.income is None and linked.expenses is None
+    assert linked.blocks == () and linked.warnings == ()
+    # Asking for suggestions in manual mode did not alter the ledger or invent an amount.
+    manual = _series(
+        team,
+        income_mode="manual",
+        expenses_mode="manual",
+        portfolio_mode="manual",
+    )
+    assert manual.income is None and manual.expenses is None
+    assert before == (_money(6_000_000), _money(800_000))
+
+
 def test_trailing_series_uses_regular_rows_distinct_months_and_exclusions(
     team: WorkspaceDb,
 ) -> None:
@@ -296,6 +380,7 @@ def test_trailing_series_uses_regular_rows_distinct_months_and_exclusions(
 def test_trailing_series_blocks_empty_data_and_other_currencies(team: WorkspaceDb) -> None:
     linked = _series(team, income_mode="trailing_12m", expenses_mode="trailing_12m")
     assert {block.code for block in linked.blocks} == {"no_income_data", "no_expense_data"}
+    assert linked.income is None and linked.expenses is None
 
     food = _category(team, "Food")
     _transaction(team, food, date(2025, 4, 10), 10_000)
@@ -345,6 +430,8 @@ def test_exclusions_remove_rows_and_the_months_they_covered(team: WorkspaceDb) -
     full = _series(team, expenses_mode="trailing_12m")
     assert full.expenses is not None
     assert full.expenses.months_available == 5
+    assert full.expenses.months_missing == 7
+    assert full.expenses.coverage == "partial"
     assert full.expenses.raw_total == _money(2_100_000)
 
     without_unusual = _series(
@@ -354,6 +441,8 @@ def test_exclusions_remove_rows_and_the_months_they_covered(team: WorkspaceDb) -
     )
     assert without_unusual.expenses is not None
     assert without_unusual.expenses.months_available == 3
+    assert without_unusual.expenses.months_missing == 9
+    assert without_unusual.expenses.coverage == "partial"
     assert without_unusual.expenses.raw_total == _money(300_000)
     assert without_unusual.expenses.annual_total == _money(1_200_000)
     assert without_unusual.expenses.excluded_total == _money(1_800_000)
@@ -366,6 +455,11 @@ def test_exclusions_remove_rows_and_the_months_they_covered(team: WorkspaceDb) -
     )
     assert without_all.expenses is not None
     assert without_all.expenses.months_available == 0
+    assert without_all.expenses.months_missing == 12
+    assert without_all.expenses.coverage == "none"
+    assert without_all.expenses.scaled is False
+    assert without_all.expenses.raw_total == _money(0)
+    assert without_all.expenses.annual_total == _money(0)
     assert [block.code for block in without_all.blocks] == ["expenses_all_excluded"]
 
 

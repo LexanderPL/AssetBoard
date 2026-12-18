@@ -89,10 +89,11 @@ def warning_text(warning: LinkedWarning, locale: str) -> str:
     """One translated suggestion warning; unknown codes get a generic sentence."""
     if warning.code == "scaled_months":
         return gettext(
-            "Only %(months)d of the last 12 full months have data. The yearly amount is "
-            "scaled from those months.",
+            "Months with data: %(months)d of the last 12 full months; missing months: "
+            "%(missing)d. The scaled estimate assumes the missing months resemble the months "
+            "with data.",
             locale,
-        ) % {"months": warning.months}
+        ) % {"months": warning.months, "missing": warning.missing_months}
     if warning.code == "linked_data_older":
         return gettext(
             "The latest included data is from %(month)s, before the window ends on %(end)s.",

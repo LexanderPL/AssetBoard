@@ -208,7 +208,13 @@ WIZARD_FIELDS = (
     "rule",
     "swr",
     "extreme_rates_confirmed",
+    "income_manual_suggestion_basis",
+    "expenses_manual_suggestion_basis",
 )
+WIZARD_SUGGESTION_BASIS_FIELDS = {
+    "income_manual": "income_manual_suggestion_basis",
+    "expenses_manual": "expenses_manual_suggestion_basis",
+}
 STEP_FIELDS: dict[int, tuple[str, ...]] = {
     1: ("birth_year", "stop_working_age", "horizon_age"),
     2: ("income_manual", "expenses_manual"),
@@ -443,6 +449,8 @@ def _wizard_defaults(defaults: fire_service.FirePlanDefaults, locale: str) -> di
         "income_manual": "",
         "expenses_manual": "",
         "portfolio_manual": "",
+        "income_manual_suggestion_basis": "",
+        "expenses_manual_suggestion_basis": "",
         "inflation": _rate_input(defaults.inflation_bp, locale),
         "real_return": _rate_input(defaults.real_return_bp, locale),
         "income_growth": _rate_input(defaults.income_growth_bp, locale),
@@ -782,15 +790,21 @@ def _suggestion_context(
     locale = request.state.locale
     blocked_fields = {block.field for block in suggestions.blocks}
     inputs: dict[str, str] = {}
+    recorded_inputs: dict[str, str] = {}
     if suggestions.income is not None and "income_manual" not in blocked_fields:
         inputs["income_manual"] = format_amount_input(suggestions.income.annual_total, locale)
+        recorded_inputs["income_manual"] = format_amount_input(suggestions.income.raw_total, locale)
     if suggestions.expenses is not None and "expenses_manual" not in blocked_fields:
         inputs["expenses_manual"] = format_amount_input(suggestions.expenses.annual_total, locale)
+        recorded_inputs["expenses_manual"] = format_amount_input(
+            suggestions.expenses.raw_total, locale
+        )
     if suggestions.portfolio is not None and "portfolio_manual" not in blocked_fields:
         inputs["portfolio_manual"] = format_amount_input(suggestions.portfolio.total, locale)
     return {
         "suggestions": suggestions,
         "suggested_inputs": inputs,
+        "recorded_inputs": recorded_inputs,
         "saved_amounts": {
             "income_manual": plan.income,
             "expenses_manual": plan.expenses,
@@ -1106,21 +1120,62 @@ def _load_wizard_loans(
     )
 
 
-def _wizard_suggestion_amount(
+def _wizard_suggestion_choice(
     suggestions: fire_linked_service.SetupSuggestions | None,
     field: str,
-) -> Money | None:
+    basis: str,
+) -> tuple[Money, str] | None:
+    """The amount an explicit wizard copy action uses, and the basis it confirms.
+
+    A full-year history keeps the single annual action. A partial history requires the
+    caller's explicit ``recorded`` or ``scaled`` choice: it never silently annualizes a
+    partial series, and a blocked or zero-month card has no copy value.
+    """
     if suggestions is None:
         return None
     if any(block.field == field for block in suggestions.blocks):
         return None
-    if field == "income_manual" and suggestions.income is not None:
-        return suggestions.income.annual_total
-    if field == "expenses_manual" and suggestions.expenses is not None:
-        return suggestions.expenses.annual_total
-    if field == "portfolio_manual" and suggestions.portfolio is not None:
-        return suggestions.portfolio.total
+    if field == "portfolio_manual":
+        if suggestions.portfolio is None:
+            return None
+        return suggestions.portfolio.total, ""
+    if field == "income_manual":
+        series = suggestions.income
+    elif field == "expenses_manual":
+        series = suggestions.expenses
+    else:
+        return None
+    if series is None:
+        return None
+    if series.coverage == "partial":
+        if basis == "recorded":
+            return series.raw_total, "recorded"
+        if basis == "scaled":
+            return series.annual_total, "scaled"
+        return None
+    if series.coverage == "full":
+        return series.annual_total, ""
     return None
+
+
+def _clear_stale_suggestion_choices(
+    values: dict[str, str],
+    suggestions: fire_linked_service.SetupSuggestions | None,
+    locale: str,
+    currency: str,
+) -> None:
+    """A previous choice may no longer match after a manual edit or a ledger change."""
+    for field, marker in WIZARD_SUGGESTION_BASIS_FIELDS.items():
+        basis = values.get(marker, "")
+        if not basis:
+            continue
+        choice = _wizard_suggestion_choice(suggestions, field, basis)
+        try:
+            entered = _plan_money(values, field, locale, currency, field)
+        except fire_service.FireError:
+            entered = None  # Normal wizard validation reports the field error.
+        if choice is None or choice != (entered, basis):
+            values[marker] = ""
 
 
 async def _render_wizard(
@@ -1156,6 +1211,10 @@ async def _render_wizard(
             values,
             defaults,
             step,
+        )
+    if step == 2:
+        _clear_stale_suggestion_choices(
+            values, suggestions, request.state.locale, defaults.currency
         )
     context = _wizard_context(
         request,
@@ -1518,6 +1577,7 @@ async def fire_wizard_step(request: Request, ctx: CurrentContext) -> Response:
         return await _render_wizard(request, ctx, max(step - 1, 1), values, defaults)
     use = raw.get("use", "")
     if use:
+        basis = (raw.get("use_basis") or request.query_params.get("use_basis") or "").strip()
         suggestions = await run_in_threadpool(
             _load_wizard_suggestions,
             request.app.state.session_factory,
@@ -1525,9 +1585,15 @@ async def fire_wizard_step(request: Request, ctx: CurrentContext) -> Response:
             step,
             defaults.currency,
         )
-        amount = _wizard_suggestion_amount(suggestions, use) if use in STEP_FIELDS[step] else None
-        if amount is not None:
+        choice = (
+            _wizard_suggestion_choice(suggestions, use, basis) if use in STEP_FIELDS[step] else None
+        )
+        if choice is not None:
+            amount, selected_basis = choice
             values[use] = format_amount_input(amount, request.state.locale)
+            marker = WIZARD_SUGGESTION_BASIS_FIELDS.get(use)
+            if marker is not None:
+                values[marker] = selected_basis
         return await _render_wizard(
             request,
             ctx,

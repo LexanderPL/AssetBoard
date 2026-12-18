@@ -183,6 +183,17 @@ def _seed_ledger(owner) -> tuple[UUID, UUID]:
     return income, expenses
 
 
+def _seed_partial_ledger(owner) -> tuple[UUID, UUID]:
+    income = _category(owner, "Quarterly contractor test", kind="income")
+    expenses = _category(owner, "Partial expenses test", kind="expense")
+    months = _window_months(owner)
+    for index in (1, 4, 7, 10):
+        _transaction(owner, income, months[index], 1_500_000, "income")
+    for index in range(6):
+        _transaction(owner, expenses, months[index], 100_000, "expense")
+    return income, expenses
+
+
 def _seed_portfolio(owner, value_minor: int = 5_000_000) -> UUID:
     today = owner.app.state.clock.today("UTC")
     with owner.app.state.session_factory.begin() as session:
@@ -1789,6 +1800,143 @@ def test_a_malformed_posted_swr_is_ignored_unless_the_rule_uses_it(owner) -> Non
     assert 'data-field-error="swr"' in response.text
     with owner.db() as session:
         assert session.get_one(FireScenario, plan_id).swr_bp is None
+
+
+def test_partial_edit_suggestions_show_both_totals_and_copy_hooks_without_writing(owner) -> None:
+    _seed_partial_ledger(owner)
+    plan_id = create_plan(owner, income_manual="55555", expenses_manual="7777")
+    before = _snapshot(owner, plan_id)
+    text = owner.client.get("/fire/edit").text
+    assert _input_value(text, "income_manual") == "55555.00"
+    assert _input_value(text, "expenses_manual") == "7777.00"
+    assert _snapshot(owner, plan_id) == before
+
+    income = suggestion_html(text, "income")
+    assert 'data-fire-suggestion-coverage="partial"' in income
+    assert 'data-fire-suggestion-missing-months="8"' in income
+    assert 'data-fire-recorded-minor="6000000"' in income
+    assert 'data-suggested-minor="18000000"' in income
+    assert "Recorded total" in income and "Scaled annual estimate" in income
+    assert "Recorded in 4 of 12 months with data (8 missing)." in income
+    assert "assumes the missing months have no income." in income
+    assert "Use recorded total as a full year" in income
+    assert "Use scaled annual estimate" in income
+    assert "Use suggested value" not in income
+    assert income.count('data-use-suggestion="income_manual"') == 2
+    assert 'data-use-suggestion-basis="recorded"' in income
+    assert 'data-suggested-input="60000.00"' in income
+    assert 'data-use-suggestion-basis="scaled"' in income
+    assert 'data-suggested-input="180000.00"' in income
+    assert 'type="button"' in income and 'name="use"' not in income
+    assert 'data-fire-suggestion-saved-match="differs"' in income
+    assert "This differs from both the recorded total and the scaled annual estimate" in income
+
+    expenses = suggestion_html(text, "expenses")
+    assert 'data-fire-suggestion-coverage="partial"' in expenses
+    assert 'data-fire-suggestion-missing-months="6"' in expenses
+    assert 'data-fire-recorded-minor="600000"' in expenses
+    assert 'data-suggested-minor="1200000"' in expenses
+    assert "Recorded in 6 of 12 months with data (6 missing)." in expenses
+    assert "assumes the missing months have no expenses." in expenses
+    assert expenses.count('data-use-suggestion="expenses_manual"') == 2
+    assert 'data-use-suggestion-basis="recorded"' in expenses
+    assert 'data-suggested-input="6000.00"' in expenses
+    assert 'data-use-suggestion-basis="scaled"' in expenses
+    assert 'data-suggested-input="12000.00"' in expenses
+    assert 'type="button"' in expenses and 'name="use"' not in expenses
+    assert 'data-fire-suggestion-saved-match="differs"' in expenses
+
+
+def test_partial_saved_notes_report_recorded_scaled_and_different(owner) -> None:
+    _seed_partial_ledger(owner)
+    create_plan(owner, income_manual="60000", expenses_manual="12000")
+    text = owner.client.get("/fire/edit").text
+    income = suggestion_html(text, "income")
+    expenses = suggestion_html(text, "expenses")
+    assert 'data-fire-suggestion-saved-match="recorded"' in income
+    assert 'data-fire-suggestion-differs="1"' in income
+    assert "This matches the recorded total used as a full year." in income
+    assert 'data-fire-suggestion-saved-match="scaled"' in expenses
+    assert 'data-fire-suggestion-differs="0"' in expenses
+    assert "This matches the scaled annual estimate." in expenses
+
+    response = owner.post(
+        "/fire/edit",
+        _form(income_manual="180000", expenses_manual="6000"),
+        token_from="/fire/edit",
+    )
+    assert response.status_code == 303
+    text = owner.client.get("/fire/edit").text
+    income = suggestion_html(text, "income")
+    expenses = suggestion_html(text, "expenses")
+    assert 'data-fire-suggestion-saved-match="scaled"' in income
+    assert 'data-fire-suggestion-differs="0"' in income
+    assert 'data-fire-suggestion-saved-match="recorded"' in expenses
+    assert 'data-fire-suggestion-differs="1"' in expenses
+
+    response = owner.post(
+        "/fire/edit",
+        _form(income_manual="45000", expenses_manual="8000"),
+        token_from="/fire/edit",
+    )
+    assert response.status_code == 303
+    text = owner.client.get("/fire/edit").text
+    income = suggestion_html(text, "income")
+    expenses = suggestion_html(text, "expenses")
+    for card in (income, expenses):
+        assert 'data-fire-suggestion-saved-match="differs"' in card
+        assert 'data-fire-suggestion-differs="1"' in card
+        assert "This differs from both the recorded total and the scaled annual estimate" in card
+
+
+def test_partial_edit_suggestions_render_in_polish(owner) -> None:
+    _seed_partial_ledger(owner)
+    create_plan(owner, income_manual="60000", expenses_manual="12000")
+    owner.client.headers["Accept-Language"] = "pl"
+    try:
+        text = owner.client.get("/fire/edit").text
+    finally:
+        owner.client.headers.pop("Accept-Language", None)
+    income = suggestion_html(text, "income")
+    expenses = suggestion_html(text, "expenses")
+    assert "Niepełny rok" in income and "Niepełny rok" in expenses
+    assert "Zarejestrowana suma" in income and "Przeliczona kwota roczna" in income
+    assert "Zarejestrowano w 4 z 12 miesięcy (brakuje 8)." in income
+    assert "Użyj zarejestrowanej sumy jako rocznej" in income
+    assert "Użyj przeliczonej kwoty rocznej" in income
+    assert 'data-suggested-input="60000,00"' in income
+    assert 'data-suggested-input="180000,00"' in income
+    assert "To odpowiada zarejestrowanej sumie przyjętej jako roczna." in income
+    assert "To odpowiada przeliczonej kwocie rocznej." in expenses
+    assert "Use recorded total as a full year" not in text
+    assert "Scaled annual estimate" not in text
+    assert "Partial year" not in text
+
+
+def test_partial_edit_get_and_preview_write_nothing(owner) -> None:
+    _seed_partial_ledger(owner)
+    plan_id = create_plan(owner)
+    before = _snapshot(owner, plan_id)
+    page = owner.client.get("/fire/edit")
+    assert page.status_code == 200
+    assert 'data-fire-suggestion-coverage="partial"' in page.text
+    assert _input_value(page.text, "income_manual") == "50000.00"
+    assert _input_value(page.text, "expenses_manual") == "30000.00"
+
+    response = owner.post(
+        "/fire/edit/preview",
+        _form(income_manual="60000", expenses_manual="12000"),
+        token_from="/fire/edit",
+    )
+    assert response.status_code == 200
+    assert "data-fire-suggestion" not in response.text
+    assert "data-fire-recorded-minor" not in response.text
+    assert "data-suggested-minor" not in response.text
+    assert _snapshot(owner, plan_id) == before
+    text = owner.client.get("/fire/edit").text
+    assert _input_value(text, "income_manual") == "50000.00"
+    assert _input_value(text, "expenses_manual") == "30000.00"
+    assert _snapshot(owner, plan_id) == before
 
 
 def test_suggestions_show_all_three_cards_and_never_prefill(owner) -> None:

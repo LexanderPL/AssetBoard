@@ -50,12 +50,21 @@ first; **Create plan** never saves values that differ from the review you last s
    the row below it. The page shows your current age and the first and last projected years. A
    new plan stores its own birth year; changing your profile later does not change an existing
    plan.
-2. **Income and expenses:** empty by default. Each field has a suggestion card: **Use suggested
-   value** copies the suggestion into the field. The income and expense suggestions use the
-   last 12 full calendar months, with the window, months with data and any warnings shown. Both
-   cards put their category breakdown behind a **Where this value comes from** disclosure; the
-   expense card also shows the loan payments that are linked to ledger expenses, outside that
-   disclosure and always visible.
+2. **Income and expenses:** empty by default. The income and expense suggestions use regular
+   ledger cash flows from the last 12 full calendar months, with the window, months with data,
+   data date and any warnings shown. A full 12-month history shows one annual amount and
+   **Use suggested value**, which copies it into the field. A partial history (1–11 months with
+   data) shows both the **Recorded total** and the **Scaled annual estimate** with the
+   missing-month coverage. It offers two explicit actions instead: **Use recorded total as a
+   full year** assumes the missing months had no income or expenses and copies the recorded
+   total, while **Use scaled annual estimate** assumes the missing months look like the months
+   with data and copies the scaled value. The planner does not guess a payment cadence and
+   never silently projects a partial, quarterly or seasonal series over twelve months. A
+   history with no months with data stays blocked for manual entry. Copying asks for an
+   explicit choice and writes nothing until **Create plan**. Both cards put their category
+   breakdown behind a **Where this value comes from** disclosure; the expense card also shows
+   the loan payments that are linked to ledger expenses, outside that disclosure and always
+   visible.
 3. **Portfolio:** the starting portfolio, with the current investable-assets suggestion, its
    as-of date and a list of the sources (portfolio classes and manual net-worth items) that link
    to the page where each source lives. A **Skipped** subsection lists the sources that are not
@@ -128,21 +137,29 @@ an **Unsaved changes** indicator shows the state.
 Each amount has a suggestion card:
 
 - **Income** and **expenses** use the last 12 full calendar months, with the window, the months
-  with data, the data date, any warnings and the annualized amount. Both cards put the
-  per-category totals behind a **Where this value comes from** disclosure; the expenses card
-  also shows the loan payments linked to ledger expenses in the window, outside that disclosure
-  and always visible.
+  with data, the data date, any warnings and the annualized amount. A full 12-month history has
+  one annual amount and **Use suggested value**. A partial history (1–11 months with data)
+  shows both the **Recorded total** and the **Scaled annual estimate** with the missing-month
+  coverage and offers **Use recorded total as a full year** (assumes the missing months had no
+  income or expenses) and **Use scaled annual estimate** (assumes missing months look like the
+  months with data). There is no generic single action that silently annualizes a partial
+  series. Both cards put the per-category totals behind a **Where this value comes from**
+  disclosure; the expenses card also shows the loan payments linked to ledger expenses in the
+  window, outside that disclosure and always visible.
 - **Portfolio** shows the current investable assets, the as-of date and the sources that make up
   the value. Its **Skipped** subsection lists the sources that are not counted: non-investable
   asset classes and linked net-worth items whose value is already counted through their source.
   Skipped sources show their name, a link and the reason, never an amount.
 
-**Use suggested value** copies the suggestion into the field. Nothing is copied until you press
-it, and the saved amount changes only when you press **Save changes**. The suggestions come from
-recorded ledger cash flows and carry the same treatment as the ledger; the planner does not
-adjust them for tax. The card shows the saved amount and says whether it matches or differs from
-the current suggestion. A blocked suggestion explains why and leaves the field for manual
-entry. Suggestions are read-only and never write.
+**Use suggested value**, **Use recorded total as a full year** and **Use scaled annual estimate**
+only copy the chosen server-formatted amount into the manual field. Copying never writes a plan,
+ledger or event row and the saved amount changes only when you press **Save changes**; the
+preview recalculates from the unsaved field. The suggestions come from recorded ledger cash
+flows and carry the same treatment as the ledger; the planner does not adjust them for tax. On
+a partial history the saved-value note says whether the saved amount matches the recorded total
+used as a full year, matches the scaled annual estimate, or differs from both. On a full-year
+history it says whether it matches or differs from the suggestion. A blocked suggestion
+explains why and leaves the field for manual entry. Suggestions are read-only and never write.
 
 The adjustments row editor is available in edit mode; a saved adjustment before the current year
 stays archived history and is not applied. The loan section reads the current loan schedules

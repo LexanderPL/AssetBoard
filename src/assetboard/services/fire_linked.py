@@ -10,7 +10,9 @@ window, stale prices/FX and a source-backed portfolio that sums to zero.
 
 All amounts are integer minor units and rates are basis points. Trailing totals are scaled to a
 year once, half away from zero, from the **distinct months that have included rows**; gaps are
-not treated as zero months.
+not treated as zero months. ``raw_total`` stays the recorded window total and ``annual_total``
+the scaled annual estimate; coverage metadata reports the months with data and missing months
+without changing either value or the projection math.
 """
 
 from __future__ import annotations
@@ -79,6 +81,7 @@ class LinkedWarning:
     series: str = ""
     detail: str = ""
     months: int = 0
+    missing_months: int = 0
     window_start: date | None = None
     window_end: date | None = None
     month: date | None = None
@@ -112,8 +115,22 @@ class TrailingSeries:
     latest_month: date | None
 
     @property
+    def coverage(self) -> Literal["none", "partial", "full"]:
+        """How many of the window's twelve months have included rows."""
+        if self.months_available <= 0:
+            return "none"
+        if self.months_available >= self.window.months:
+            return "full"
+        return "partial"
+
+    @property
+    def months_missing(self) -> int:
+        """Calendar months in the window with no included rows."""
+        return max(self.window.months - self.months_available, 0)
+
+    @property
     def scaled(self) -> bool:
-        return 0 < self.months_available < 12
+        return self.coverage == "partial"
 
     @property
     def has_exclusions(self) -> bool:
@@ -271,6 +288,7 @@ def _series(
                 code="scaled_months",
                 series=direction,
                 months=len(months),
+                missing_months=window.months - len(months),
                 window_start=window.first_day,
                 window_end=window.last_day,
             )

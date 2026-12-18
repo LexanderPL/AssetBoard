@@ -142,9 +142,17 @@ Suggestions are **not stored**:
   to the plan currency with the latest FX. Missing prices/values/FX block the suggestion;
   the user can still type a value.
 
-A suggestion is used only when the user clicks **Use suggested value** (or **Use all
-suggestions**). The copied number becomes the saved manual amount; the suggestion itself
-keeps updating from real data and shows when it differs from the saved value.
+A suggestion is used only when the user clicks **Use suggested value** (or the partial-history
+actions below). The copied number becomes the saved manual amount; the suggestion itself keeps
+updating from real data and shows when it differs from the saved value. Suggestions report
+coverage metadata (`months_available`, `months_missing`, `coverage`, with `raw_total` kept as
+the recorded window total and `annual_total` as the scaled annual estimate). A full 12-month
+history keeps one **Use suggested value** action. A partial history (1–11 months with data)
+shows both totals with the missing-month assumption and offers two explicit actions: **Use
+recorded total as a full year** (confirms the missing months had no income/expenses and copies
+the recorded total) or **Use scaled annual estimate** (copies the scaled total). No cadence
+heuristics are inferred and a partial series is never silently annualized. A history with no
+months with data stays blocked instead of showing a zero.
 
 ---
 
@@ -238,8 +246,11 @@ The wizard is the only creation path and is available only when no plan exists.
 1. **About you:** birth year (profile prefill allowed), stop-working age, horizon age. Shows
    the current age and the first/last projected year.
 2. **Income and expenses:** manual fields, empty by default. Next to each field, a suggestion
-   card shows the amount, window, months used and warnings; **Use suggested value** copies
-   it. Expenses also show the category breakdown and the loan portion.
+   card shows the amount, window, months used and warnings. A full 12-month history offers
+   **Use suggested value** to copy it; a partial history shows the recorded total and scaled
+   annual estimate with missing-month coverage and offers **Use recorded total as a full year**
+   or **Use scaled annual estimate** instead. Expenses also show the category breakdown and
+   the loan portion.
 3. **Portfolio:** manual field, empty by default, with the current investable-assets
    suggestion and **Use suggested value**.
 4. **Assumptions and review:** inflation, real return, income growth, FIRE rule/SWR; a
@@ -274,6 +285,9 @@ Read-only and viewer-accessible:
 - All plan fields and the adjustments editor are editable.
 - Results, charts and the schedule recalculate **server-side after every change** (existing
   HTMX preview pattern). No client-side projection.
+- Partial income/expense suggestions show recorded and scaled totals with the coverage
+  assumption, offer explicit recorded or scaled copy actions, and never silently annualize a
+  partial series. Copying only updates the manual input and preview; saving is the only write.
 - **Save changes** validates, writes and returns to view mode with a success notice.
   Invalid input shows inline errors and does not overwrite the saved plan.
 - **Discard changes** restores the last saved values; leaving with unsaved changes asks for
@@ -541,7 +555,9 @@ editing form beyond the wizard and no live-loan calculation changes.
   rows are linked the card explains that instead of showing a zero. F8.12 adds the live scheduled
   annual payment separately. Suggestion cards never prefill; Use copies the locale-formatted
   amount into the field. A blocked card drops its series/portfolio value, shows the translated
-  reason, hides Use and keeps the manual field, so it never displays a placeholder zero. The
+  reason, hides Use and keeps the manual field, so it never displays a placeholder zero. Fix
+  #490 later split partial histories into recorded and scaled totals with two explicit copy
+  actions while full-year histories keep this single Use action. The
   portfolio card's source rows link to the asset class (`/investments/classes#asset-class-<id>`)
   or the net-worth item (`/net-worth?side=asset#item-<id>`); the unallocated bucket has no source
   page. No new dependency, model or migration.
@@ -621,7 +637,8 @@ breakdown. No client-side projection.
   note and copy button. **Use suggested value** copies a server-formatted `data-suggested-input`
   string into the field; no server route, no JS number parsing, no automatic overwrite. Blocked
   cards keep their reason, hide Use and never show a zero. Suggestions resolve on page load and
-  error renders, not on every preview, and never write.
+  error renders, not on every preview, and never write. Fix #490 later added the two explicit
+  partial-history copy actions and saved-match notes against recorded and scaled totals.
 - **URLs.** Canonical URLs are id-free: `/fire/edit`, `/fire/edit/preview`, `/fire/sensitivity`,
   `/fire/results.csv`. Old GET id URLs (`/fire/{id}`, `/fire/{id}/edit`, `/fire/{id}/sensitivity`,
   `/fire/{id}/results.csv`) verify the live plan and redirect; the old POST preview/save id routes
@@ -1438,6 +1455,35 @@ tests. Keep loan math, money/rounding rules, the other rules and dependencies un
   without an SWR and the metrics notes; the archive round-trip is covered in the FIRE archive
   tests. The browser wizard checks the selection and the inactive rate field. `docs/fire.md`,
   `docs/archive-format.md`, the overview range and ADR-0027 were updated.
+
+### Fix #490 — Distinguish irregular income from missing months in FIRE suggestions
+
+- **Coverage metadata.** `TrailingSeries` keeps `raw_total` as the recorded window total and
+  `annual_total` as the scaled annualize value (legacy migration and archive paths stay
+  unchanged), and adds `coverage` (`none`, `partial`, `full`) and `months_missing`.
+  `scaled_months` warnings carry `missing_months`. No projection math, schema, migration,
+  persistence or archive changes, and no cadence heuristics.
+- **Partial cards.** For `0 < months_available < 12`, income and expense cards show both the
+  **Recorded total** and **Scaled annual estimate** with the missing-month coverage and
+  assumption, and offer two explicit actions: **Use recorded total as a full year** (confirms
+  zero missing months and copies `raw_total`) and **Use scaled annual estimate** (copies
+  `annual_total`). The generic single Use action is gone for partial histories. Full-year
+  histories keep one annual amount and **Use suggested value**; zero-month histories keep the
+  existing blocking behavior. Saved-value notes compare the saved amount against both totals
+  and say whether it matches the recorded total, matches the scaled estimate, or differs from
+  both.
+- **Read-only copy.** Wizard partial actions are server posts with an explicit
+  `use_basis=recorded|scaled` selection; a partial series without a basis is not copied. The
+  posted choice is carried in hidden `*_suggestion_basis` fields and survives validation
+  errors. Edit copy buttons only write the server-formatted value into the manual input and
+  trigger the existing preview; they never write plan, ledger or event rows, and manual plans
+  stay unchanged until **Save changes**/**Create plan**.
+- **Tests and docs.** Unit tests cover quarterly, monthly (full and partial), seasonal,
+  genuinely incomplete, excluded, zero-month and manual cases for both income and expenses.
+  Web tests cover EN/PL partial cards, recorded/scaled selection, validation-error preservation,
+  saved-match notes, no-write GET/preview and blocked zero-month cards. Chromium covers 1440
+  and 390 widths, both partial cards/buttons, wizard and edit recorded copies, dirty preview
+  and CSP. `docs/fire.md`, this spec and the Polish catalog were updated.
 
 ### Fix #492 — Plan progress consistent with the independence threshold
 
