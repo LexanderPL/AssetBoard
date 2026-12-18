@@ -69,3 +69,6 @@ Contributions are licensed under AGPL-3.0-or-later, consistent with the project 
 Justify new runtime dependencies in the PR description, including purpose, license, maintenance,
 and why the standard library or existing dependencies are insufficient. Dependencies and vendored
 assets must be compatible with AGPL-3.0-or-later; retain required license and notice files.
+
+For the reproducible refresh, review and Docker base-image steps, see
+[docs/dependency-updates.md](docs/dependency-updates.md).
