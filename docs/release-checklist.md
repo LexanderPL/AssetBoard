@@ -318,7 +318,7 @@ v1.0 release checklist row and does not tick or replace any step above.
 
 | Date / operator | Source (synthetic or scratch backup) | Command(s) | Result | Notes |
 | --- | --- | --- | --- | --- |
-|  |  | `scripts/release_checks.sh backup-restore <image>` and the read-only verification block |  |  |
+|  |  | Synthetic: `scripts/release_checks.sh backup-restore <image>`; real backup: scratch `assetboard restore` and the read-only verification block |  |  |
 
 ## Failure handling
 

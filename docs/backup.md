@@ -25,16 +25,17 @@ The key has two possible homes, and a backup carries only the first one:
 
 - **Stored key (`<DATA_DIR>/secret_key`)** – when neither `ASSETBOARD_SECRET_KEY` nor
   `ASSETBOARD_SECRET_KEY_FILE` supplies the key, AssetBoard generates it in `DATA_DIR` and each
-  backup gets the matching `<backup>.db.secret_key` sidecar. Restore that sidecar with that
+  backup gets the matching `<backup>.secret_key` sidecar. Restore that sidecar with that
   database (and into the same scratch or live data directory as `secret_key`). A sidecar belongs
   to the encrypted values of the backup it sits beside; do not mix it with another backup.
 - **External key (`ASSETBOARD_SECRET_KEY` or `ASSETBOARD_SECRET_KEY_FILE`)** – the key is read
   from the environment or a file kept outside `DATA_DIR` (`_FILE` is the file form; setting both
-  is refused). The backup job writes no sidecar, because the operator already keeps the key
-  outside the data directory. Keep the environment file or secret file in the same protected,
-  off-host configuration backup; when restoring, provide the matching key through the same
-  variable or `_FILE` form. A database restored without that key leaves two-factor secrets,
-  notification URLs and provider credentials unreadable.
+  is refused). The backup job does not copy the external key into a sidecar; it writes one only
+  when `<DATA_DIR>/secret_key` holds the same key and is copied as a stored key. Keep the
+  environment file or secret file in the same protected, off-host configuration backup; when
+  restoring, provide the matching key through the same variable or `_FILE` form. A database
+  restored without that key leaves two-factor secrets, notification URLs and provider
+  credentials unreadable.
 
 If an external key differs from a stale `<DATA_DIR>/secret_key`, the job does not copy the file:
 keep the environment or secret file in your own configuration backup. A copy failure is recorded
@@ -205,8 +206,9 @@ Follow the 3-2-1 rule: at least three copies, on two kinds of media, with one of
   replication all work; nothing in AssetBoard is tied to one tool.
 - If the instance uses an external key (`ASSETBOARD_SECRET_KEY` or
   `ASSETBOARD_SECRET_KEY_FILE`), copy that key with the same encrypted backup set or keep it in
-  a separate encrypted secret store; the database copy has no sidecar, and a copy without its
-  matching key cannot read encrypted values.
+  a separate encrypted secret store; the database copy has no sidecar unless
+  `<DATA_DIR>/secret_key` holds the same key, and a copy without its matching key cannot read
+  encrypted values.
 - Encrypt the destination. The database contains all financial records and the key sidecar
   decrypts other secrets stored in it.
 - Do not sync the live database file with a file-sync client while the app runs. Sync the
@@ -302,11 +304,11 @@ uv run assetboard restore --data-dir "$SCRATCH" /path/to/assetboard-20261117T033
 ```
 
 `assetboard restore` checks the backup, applies pending migrations to the scratch copy and
-copies the `.secret_key` sidecar when one sits beside the backup. If the instance key is
-external there is no sidecar: the restore warns `secret_key_missing` or `secret_key_env`, and
-you provide the matching key through `ASSETBOARD_SECRET_KEY` or
-`ASSETBOARD_SECRET_KEY_FILE` for the verification step. Then run the read-only verification
-command:
+copies the `.secret_key` sidecar when one sits beside the backup. With an external key and no
+`<DATA_DIR>/secret_key`, there is no sidecar and the restore warns `secret_key_missing`; if a
+sidecar exists while the key is set externally it warns `secret_key_env`. Provide the matching
+key through `ASSETBOARD_SECRET_KEY` or `ASSETBOARD_SECRET_KEY_FILE` for the verification step.
+Then run the read-only verification command:
 
 ```bash
 uv run python - "$SCRATCH" <<'PY'
