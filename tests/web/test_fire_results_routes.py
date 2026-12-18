@@ -73,8 +73,11 @@ def test_horizon_rule_explains_its_undefined_fire_number_and_progress(owner) -> 
     assert "data-fire-number-note" in text
     assert "Not defined for this rule: it does not use a withdrawal rate." in text
     assert "data-fire-progress-note" in text
-    assert "Not defined for this rule: it does not use a net-worth target." in text
+    assert "Not defined for this rule: it does not use a rate-based FIRE number." in text
     assert "Portfolio lasts to the horizon" in text
+    # Projected wealth remains visible even when progress and the FIRE number do not apply.
+    assert "data-fire-progress-target>—<" in text
+    assert "data-fire-progress-wealth>€" in text
 
 
 def test_the_view_section_order_is_metrics_details_table_charts_sensitivity(owner) -> None:
@@ -346,6 +349,8 @@ def test_fire_templates_have_no_real_money_or_spreadsheet_wording() -> None:
         "A suggestion never fills",
         "Required. Enter 0",
         "Required. Add it to your profile",
+        "projected nominal net worth at FIRE",
+        "FIRE net-worth target",
     ):
         assert phrase not in text
     assert "real return" not in text.lower()
@@ -360,26 +365,30 @@ def test_the_metrics_show_fire_number_with_year_and_plan_progress(owner) -> None
     assert "data-fire-progress-bar" in page.text
     assert "data-fire-progress-starting" in page.text
     assert "data-fire-progress-target" in page.text
+    assert "data-fire-progress-wealth" in page.text
     assert "Starting portfolio" in page.text
+    assert "FIRE number" in page.text
     assert "Net worth at FIRE" in page.text
     assert "h-8 w-full" in page.text
     assert "fill-success" in page.text
     assert 'data-fire-progress="today"' not in page.text
     assert 'data-fire-progress="sheet"' not in page.text
-    # The default plan is at 92.92%: a below-100 value must not be described as capped, and the
-    # visible percentage plus both legend amounts are the projection's values.
-    assert 'data-fire-progress="plan" data-progress-bp="9292"' in page.text
-    assert "data-fire-progress-label>92.92%<" in page.text
-    assert 'aria-valuenow="92"' in page.text
-    assert 'aria-valuetext="92.92%"' in page.text
-    assert 'width="92"' in page.text
+    # The default plan is already at 166.67% of the FIRE-number threshold (€600,000): starting
+    # portfolio €1,000,000 over the threshold, with projected net worth at FIRE shown separately.
+    assert 'data-fire-progress="plan" data-progress-bp="16667"' in page.text
+    assert "data-fire-progress-label>166.67%<" in page.text
+    assert 'aria-valuenow="100"' in page.text
+    assert 'aria-valuetext="166.67%"' in page.text
+    assert 'width="100"' in page.text
     assert "data-fire-progress-starting>€1,000,000.00<" in page.text
-    assert "data-fire-progress-target>€1,076,250.00<" in page.text
+    assert "data-fire-progress-target>€600,000.00<" in page.text
+    assert "data-fire-progress-wealth>€1,076,250.00<" in page.text
     assert "Bar capped at 100%" not in page.text
     assert "FIRE number" in page.text
     assert "return above inflation when returns must cover expenses" in page.text
     assert "Plan progress" in page.text
-    assert "projected nominal net worth at FIRE" in page.text
+    assert "Starting portfolio divided by the FIRE number" in page.text
+    assert "net worth at FIRE is shown separately" in page.text
     assert "All amounts are nominal" in page.text
     assert "Nominal amounts. The first age after income stops" in page.text
     assert "Sheet progress" not in page.text
@@ -411,7 +420,7 @@ def test_plan_progress_without_a_positive_target_is_muted_and_explained(owner) -
     assert "data-fire-progress-fill" not in page.text
     assert "opacity-60" in page.text
     assert "data-fire-progress-note" in page.text
-    assert "Not defined: net worth at FIRE is not positive." in page.text
+    assert "Not defined: the FIRE number is not positive." in page.text
     assert "Not defined: this plan does not reach FIRE." not in page.text
 
 
@@ -444,16 +453,92 @@ def test_plan_progress_shows_the_exact_percentage_and_caps_the_bar(owner) -> Non
             ]
         )
     page = owner.client.get("/fire")
-    # Starting portfolio / net worth at FIRE = 10,000,000 / 2,648,136.35 = 377.62%.
-    assert 'data-fire-progress="plan" data-progress-bp="37762"' in page.text
-    assert "data-fire-progress-label>377.62%<" in page.text
-    assert 'aria-valuetext="377.62%"' in page.text
+    # Starting portfolio / FIRE-number threshold = 10,000,000 / 2,101,250.00 = 475.91%.
+    assert 'data-fire-progress="plan" data-progress-bp="47591"' in page.text
+    assert "data-fire-progress-label>475.91%<" in page.text
+    assert 'aria-valuetext="475.91%"' in page.text
     assert 'aria-valuenow="100"' in page.text
     assert 'width="100"' in page.text
     assert 'height="32"' in page.text
     assert "data-fire-progress-starting>€10,000,000.00<" in page.text
-    assert "data-fire-progress-target>€2,648,136.35<" in page.text
+    assert "data-fire-progress-target>€2,101,250.00<" in page.text
+    assert "data-fire-progress-wealth>€2,648,136.35<" in page.text
     assert "Bar capped at 100%" not in page.text
+
+
+def test_swr_progress_uses_the_threshold_and_matches_accessible_text(owner) -> None:
+    # Issue #492: €900,000 starting wealth, €36,000 expenses, 4% SWR, 3% inflation and 4% real
+    # return reach FIRE now. Progress must be 100% against the €900,000 FIRE number, while the
+    # projected closing net worth of €964,080.00 stays visible separately.
+    _create(
+        owner,
+        income_manual="0",
+        expenses_manual="36000",
+        portfolio_manual="900000",
+        inflation="3",
+        real_return="4",
+        rule="swr",
+        swr="4",
+    )
+    page = owner.client.get("/fire")
+    assert 'data-fire-progress="plan" data-progress-bp="10000"' in page.text
+    assert "data-fire-progress-label>100%<" in page.text
+    assert 'aria-valuenow="100"' in page.text
+    assert 'aria-valuetext="100%"' in page.text
+    assert 'width="100"' in page.text
+    assert "data-fire-progress-starting>€900,000.00<" in page.text
+    assert "data-fire-progress-target>€900,000.00<" in page.text
+    assert "data-fire-progress-wealth>€964,080.00<" in page.text
+    assert "data-fire-progress-note" not in page.text
+    assert "93.35%" not in page.text
+    assert "Starting portfolio divided by the FIRE number" in page.text
+    assert "Net worth at FIRE" in page.text
+
+
+def test_swr_progress_overshoot_keeps_exact_accessible_value(owner) -> None:
+    _create(
+        owner,
+        income_manual="0",
+        expenses_manual="36000",
+        portfolio_manual="1000000",
+        inflation="3",
+        real_return="4",
+        rule="swr",
+        swr="4",
+    )
+    page = owner.client.get("/fire")
+    assert 'data-fire-progress="plan" data-progress-bp="11111"' in page.text
+    assert "data-fire-progress-label>111.11%<" in page.text
+    assert 'aria-valuenow="100"' in page.text
+    assert 'aria-valuetext="111.11%"' in page.text
+    assert 'width="100"' in page.text
+    assert "data-fire-progress-target>€900,000.00<" in page.text
+    assert "data-fire-progress-wealth>€1,071,200.00<" in page.text
+
+
+def test_strict_returns_cover_equality_does_not_fire_now(owner) -> None:
+    # €30,000 expenses at a 5% real return need a €600,000 threshold; a €600,000 starting
+    # portfolio equals it, so the strict returns-cover rule does not fire at t=0. It fires one
+    # year later from the first row's gain, and progress uses that FIRE row's threshold.
+    _create(
+        owner,
+        income_manual="0",
+        expenses_manual="30000",
+        portfolio_manual="600000",
+        inflation="0",
+        real_return="5",
+        rule="returns_cover_expenses",
+    )
+    page = owner.client.get("/fire")
+    assert "data-fire-years-value>1<" in page.text
+    assert 'data-fire-progress="plan" data-progress-bp="10000"' in page.text
+    assert "data-fire-progress-label>100%<" in page.text
+    assert 'aria-valuenow="100"' in page.text
+    assert 'aria-valuetext="100%"' in page.text
+    assert "data-fire-progress-starting>€600,000.00<" in page.text
+    assert "data-fire-progress-target>€600,000.00<" in page.text
+    assert "data-fire-progress-wealth>€631,500.00<" in page.text
+    assert "data-fire-progress-fill" in page.text
 
 
 def test_the_view_has_no_real_money_or_spreadsheet_wording(owner) -> None:

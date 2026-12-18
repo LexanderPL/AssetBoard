@@ -365,8 +365,9 @@ class Projection:
     withdrawal rate, or the return above inflation under returns-cover-expenses). It is
     ``None`` when FIRE is never reached, the rate is not positive, or the rule has no
     rate-based target (``lasts_to_horizon``). ``plan_progress_bp`` is the starting portfolio
-    divided by the nominal net worth at FIRE; it is ``None`` when FIRE is never reached, the
-    net worth at FIRE is not positive, or the rule has no net-worth target.
+    divided by the rate-based FIRE-number threshold at the FIRE row (that row's nominal expenses
+    divided by the rule's rate), rounded once; it is ``None`` when FIRE is never reached, the
+    threshold is not positive, or the rule has no rate-based threshold (``lasts_to_horizon``).
     """
 
     inputs: ProjectionInputs
@@ -779,10 +780,11 @@ def project(inputs: ProjectionInputs) -> Projection:
     ``fire_number`` is the FIRE row's nominal expenses divided by the rule's rate (the
     withdrawal rate, or the return above inflation when returns must cover expenses), rounded
     once. It is ``None`` when FIRE is never reached or that rate is not positive.
-    ``plan_progress_bp`` is the starting portfolio divided by the nominal net worth at FIRE,
-    rounded once; it is ``None`` when FIRE is never reached or that net worth is not positive.
-    ``lasts_to_horizon`` has no rate-based FIRE number and no net-worth target, so both are
-    ``None`` even when FIRE is reached.
+    ``plan_progress_bp`` is the starting portfolio divided by the rate-based FIRE-number
+    threshold at the FIRE row (that row's nominal expenses divided by the same rate), rounded
+    once; it is ``None`` when FIRE is never reached or that threshold is not positive.
+    ``lasts_to_horizon`` has no rate-based FIRE number or threshold, so both are ``None`` even
+    when FIRE is reached; ``networth_at_fire`` remains the projected closing net worth.
 
     ``depletion_age`` and ``min_networth_after_stop`` look at rows from
     ``max(1, stop_working_age - age_at_start)`` onward, inclusive. Invalid inputs raise
@@ -807,22 +809,26 @@ def project(inputs: ProjectionInputs) -> Projection:
     fire_year = plan.start_year + fire_index if fire_index is not None else None
     fire_age = age + fire_index if fire_index is not None else None
 
+    rate_bp = plan.swr_bp if plan.rule is Rule.SWR else plan.real_return_bp
     fire_number: Money | None = None
-    if fire_row is not None and plan.rule is not Rule.LASTS_TO_HORIZON:
-        rate_bp = plan.swr_bp if plan.rule is Rule.SWR else plan.real_return_bp
-        if rate_bp is not None and rate_bp > 0:
-            fire_number = Money(
-                round_ratio(fire_row.expenses.amount_minor * 10_000, rate_bp), currency
-            )
+    if (
+        fire_row is not None
+        and plan.rule is not Rule.LASTS_TO_HORIZON
+        and rate_bp is not None
+        and rate_bp > 0
+    ):
+        fire_number = Money(round_ratio(fire_row.expenses.amount_minor * 10_000, rate_bp), currency)
 
     plan_progress_bp: int | None = None
     if (
         fire_row is not None
         and plan.rule is not Rule.LASTS_TO_HORIZON
-        and fire_row.net_worth.amount_minor > 0
+        and rate_bp is not None
+        and rate_bp > 0
+        and fire_row.expenses.amount_minor > 0
     ):
         plan_progress_bp = round_ratio(
-            plan.start_portfolio_minor * 10_000, fire_row.net_worth.amount_minor
+            plan.start_portfolio_minor * rate_bp, fire_row.expenses.amount_minor
         )
 
     retirement_start = max(1, plan.stop_working_age - age)

@@ -219,12 +219,10 @@ def test_nominal_fire_metrics_follow_the_fire_row(inputs: ProjectionInputs) -> N
         )
     else:
         assert result.fire_number is None
-    if fire_row.net_worth.amount_minor > 0:
+    if rate_bp is not None and rate_bp > 0 and fire_row.expenses.amount_minor > 0:
         expected_progress = _half_up(
-            Fraction(
-                inputs.start_portfolio.amount_minor * 10_000,
-                fire_row.net_worth.amount_minor,
-            )
+            Fraction(inputs.start_portfolio.amount_minor * rate_bp)
+            / Fraction(fire_row.expenses.amount_minor)
         )
         assert result.plan_progress_bp == expected_progress
         assert expected_progress >= 0

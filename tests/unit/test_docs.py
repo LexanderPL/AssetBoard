@@ -32,6 +32,9 @@ def test_fire_guide_is_nominal_and_uses_plan_progress() -> None:
     text = FIRE_GUIDE.read_text(encoding="utf-8")
     assert "Plan progress" in text
     assert "FIRE number" in text
+    compact = " ".join(text.split()).lower()
+    assert "starting portfolio divided by the fire number" in compact
+    assert "projected nominal net worth at fire" not in compact
     assert "nominal" in text.lower()
     assert "income may be gross" in text.lower()
     assert "taxes you actually pay" in text.lower()
