@@ -915,6 +915,50 @@ def test_wizard_partial_choice_is_preserved_through_validation_errors(owner) -> 
     assert _state(owner) == (0, 0, 0)
 
 
+def test_wizard_drops_stale_partial_choices_without_changing_manual_values(owner) -> None:
+    income = _category(owner, "Contractor", kind="income")
+    expenses = _category(owner, "Seasonal", kind="expense")
+    months = _window_months(owner)
+    _transaction(owner, income, months[0], 1_500_000, "income")
+    _transaction(owner, expenses, months[0], 100_000, "expense")
+
+    # The user edited the recorded income before copying the scaled expense estimate.
+    text = _step(
+        post_wizard(
+            owner,
+            2,
+            "next",
+            wizard_values(income_manual="16000", expenses_manual=""),
+            income_manual_suggestion_basis="recorded",
+            use="expenses_manual",
+            use_basis="scaled",
+        ),
+        2,
+    )
+    assert 'name="income_manual" value="16000"' in text
+    assert 'name="income_manual_suggestion_basis" value=""' in text
+    assert 'data-fire-suggestion-selected="recorded"' not in text
+    assert 'data-fire-suggestion-selected="scaled"' in text
+
+    # A new ledger entry changes the scaled estimate during setup. Neither a stale
+    # estimate nor an invalid manual field should display a confirmed selection.
+    _transaction(owner, expenses, months[1], 200_000, "expense")
+    response = post_wizard(
+        owner,
+        2,
+        "next",
+        wizard_values(income_manual="invalid", expenses_manual="12000"),
+        income_manual_suggestion_basis="recorded",
+        expenses_manual_suggestion_basis="scaled",
+    )
+    assert response.status_code == 400
+    assert 'data-field-error="income_manual"' in response.text
+    assert 'name="expenses_manual" value="12000"' in response.text
+    assert 'name="expenses_manual_suggestion_basis" value=""' in response.text
+    assert "data-fire-suggestion-selected" not in response.text
+    assert _state(owner) == (0, 0, 0)
+
+
 def test_a_blocked_expense_suggestion_shows_no_placeholder_zero(owner) -> None:
     expenses = _category(owner, "USD food test", kind="expense")
     for day in _window_months(owner):

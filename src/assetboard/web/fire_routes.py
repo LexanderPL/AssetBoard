@@ -1158,6 +1158,26 @@ def _wizard_suggestion_choice(
     return None
 
 
+def _clear_stale_suggestion_choices(
+    values: dict[str, str],
+    suggestions: fire_linked_service.SetupSuggestions | None,
+    locale: str,
+    currency: str,
+) -> None:
+    """A previous choice may no longer match after a manual edit or a ledger change."""
+    for field, marker in WIZARD_SUGGESTION_BASIS_FIELDS.items():
+        basis = values.get(marker, "")
+        if not basis:
+            continue
+        choice = _wizard_suggestion_choice(suggestions, field, basis)
+        try:
+            entered = _plan_money(values, field, locale, currency, field)
+        except fire_service.FireError:
+            entered = None  # Normal wizard validation reports the field error.
+        if choice is None or choice != (entered, basis):
+            values[marker] = ""
+
+
 async def _render_wizard(
     request: Request,
     ctx: Context,
@@ -1191,6 +1211,10 @@ async def _render_wizard(
             values,
             defaults,
             step,
+        )
+    if step == 2:
+        _clear_stale_suggestion_choices(
+            values, suggestions, request.state.locale, defaults.currency
         )
     context = _wizard_context(
         request,
