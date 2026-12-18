@@ -25,7 +25,11 @@ Every agent prompt starts with: *"Follow the standard workflow in docs/specs/00-
 ## F6.1 Asset classes and instruments
 
 **Acceptance**
-- CRUD for asset classes and instruments; allocation editor with validation that weights sum to 100% (live total, blocks save otherwise).
+- CRUD for asset classes and instruments. New instruments default to a blank single-class
+  selector (100%). Split mode shows percentage weights and blocks saving unless the live total
+  is 100%. Edits preselect the saved allocation. The server reads only the selected mode and
+  treats legacy weight-only posts as splits. Without JavaScript both sets of controls remain
+  available. Automatic pricing and risk/unit disclosures open on active settings or errors.
 - Instrument types and their defaults: `crypto` (unit "coin"), `metal` (unit "oz"), `currency` (`quote_currency` is the held currency and the unit is its code, forced even if another label is typed; the unit price is always **1** in that currency, so F6.3 fetches only the FX rate to the base currency, never a market price — cash in the base currency is price 1 at rate 1), `real_estate` (quantity 1, manual valuation), `bond_model` (valuation source `bond_model`, requires `BondTerms` — F6.5). A `bond_model` instrument may be created in F6.1 with a "terms needed" state; the form and valuation arrive in F6.5.
 - Archive **asset classes and instruments** with their history instead of deleting; names are unique per workspace among active rows (case-insensitive), and asset classes can be reordered like F5.1 categories.
 - Instrument allocations: at least one class per instrument, weights in basis points totalling exactly 10 000; the service enforces the cross-row rule and the page mirrors the total. Archived classes may stay on an instrument that already used them, but cannot be added to a new allocation.

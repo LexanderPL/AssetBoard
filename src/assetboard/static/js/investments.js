@@ -21,6 +21,9 @@ function allocationTotal(editor) {
 }
 
 function updateAllocationEditor(editor) {
+  const single = editor.querySelector('[name="allocation_mode"]:checked')?.value === "single";
+  editor.querySelector("[data-allocation-single]").hidden = !single;
+  editor.querySelector("[data-allocation-split]").hidden = single;
   const { total, invalid, entered } = allocationTotal(editor);
   const totalNode = editor.querySelector("[data-allocation-total]");
   const warning = editor.querySelector("[data-allocation-warning]");
@@ -31,7 +34,7 @@ function updateAllocationEditor(editor) {
   // A fresh form (nothing typed yet, e.g. right after a successful add) is not an error: the
   // warning waits for the first weight. Saving still needs exactly 100%.
   if (warning) warning.classList.toggle("hidden", valid || !entered);
-  if (submit) submit.disabled = !valid;
+  if (submit) submit.disabled = single ? !editor.elements.asset_class_id.value : !valid;
 }
 
 function updateAllocationEditors(root = document) {
@@ -42,7 +45,7 @@ function updateAllocationEditors(root = document) {
 
 document.addEventListener("input", (event) => {
   const input = event.target;
-  if (!(input instanceof Element) || !input.matches("[data-allocation-weight]")) return;
+  if (!(input instanceof Element) || !input.matches("[data-allocation-weight], [name=allocation_mode], [name=asset_class_id]")) return;
   const editor = input.closest("[data-allocation-editor]");
   if (editor) updateAllocationEditor(editor);
 });
@@ -188,7 +191,7 @@ for (const form of document.querySelectorAll("[data-transaction-form]")) {
 function updateInstrumentProvider(form) {
   const fields = form.querySelector("[data-provider-fields]");
   if (!fields) return;
-  const typeSelect = form.querySelector("select[name=type]");
+  const typeSelect = form.querySelector("[name=type]");
   const type = typeSelect ? typeSelect.value : "";
   const hidden = type === "currency" || type === "bond_model";
   fields.classList.toggle("hidden", hidden);

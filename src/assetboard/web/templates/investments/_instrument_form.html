@@ -52,27 +52,59 @@
       {% endif %}
       {{ field_error(errors, "quote_currency") }}
     </div>
-    <div class="space-y-1.5">
-      <label for="{{ prefix }}-risk-tier" class="block text-sm font-medium">{{ _("Risk tier override") }}</label>
-      <select id="{{ prefix }}-risk-tier" name="risk_tier_override" class="form-select w-full py-2">
-        {% for value, label in risk_tier_options %}<option value="{{ value }}"{% if value == values.risk_tier_override %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-      <p class="text-xs text-muted">{{ _("Blank uses the tier of each allocated asset class; an override puts the whole instrument in one tier.") }}</p>
-      {{ field_error(errors, "risk_tier") }}
-    </div>
-    <div class="space-y-1.5 sm:col-span-2">
-      <label for="{{ prefix }}-unit" class="block text-sm font-medium">{{ _("Unit label") }}</label>
-      <input id="{{ prefix }}-unit" name="unit_label" type="text" value="{{ values.unit_label }}" maxlength="{{ max_unit_label_length }}" autocomplete="off" class="form-control w-full px-3 py-2">
-      <p class="text-xs text-muted">{{ _("Leave empty for the type's default (share, coin, oz, property). A currency instrument always uses its currency code.") }}</p>
-      {{ field_error(errors, "unit_label") }}
-    </div>
   </div>
+
+  <fieldset class="space-y-2">
+    <legend class="text-sm font-medium">{{ _("Allocation") }}</legend>
+    <div class="flex flex-wrap gap-3 text-sm">
+      <label><input type="radio" name="allocation_mode" value="single"{% if values.allocation_mode == "single" %} checked{% endif %}> {{ _("One asset class (100%%)") }}</label>
+      <label><input type="radio" name="allocation_mode" value="split"{% if values.allocation_mode == "split" %} checked{% endif %}> {{ _("Split across classes") }}</label>
+    </div>
+    <div data-allocation-single>
+      <label for="{{ prefix }}-class" class="block text-sm font-medium">{{ _("Asset class") }}</label>
+      <select id="{{ prefix }}-class" name="asset_class_id" class="form-select mt-1 w-full py-2">
+        <option value="">{{ _("Choose an asset class") }}</option>
+        {% for asset_class, weight, archived in rows %}
+        <option value="{{ asset_class.id }}"{% if values.asset_class_id == asset_class.id|string %} selected{% endif %}>{{ asset_class.name }}{% if archived %} ({{ _("archived") }}){% endif %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div data-allocation-split>
+      <p class="text-xs text-muted">{{ _("How much of this instrument's value belongs to each asset class. Use 0 to leave a class out; the weights must total exactly 100%%.") }}</p>
+      <div class="overflow-x-auto">
+        <table class="sheet w-full text-sm">
+          <thead>
+            <tr class="text-left text-xs text-muted">
+              <th scope="col" class="py-1.5 pr-2 font-medium">{{ _("Asset class") }}</th>
+              <th scope="col" class="w-32 py-1.5 pl-2 text-right font-medium">{{ _("Weight (%%)") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for asset_class, weight, archived in rows %}
+            <tr data-allocation-row>
+              <th scope="row" class="py-1.5 pr-2 text-left font-normal">
+                <span class="inline-flex items-center gap-2">{{ swatch(asset_class.color) }}<span>{{ asset_class.name }}</span>{% if archived %}<span class="text-xs text-warning-strong">({{ _("archived") }})</span>{% endif %}</span>
+              </th>
+              <td class="py-1.5 pl-2 text-right">
+                <label for="{{ prefix }}-weight-{{ asset_class.id }}" class="sr-only">{{ _("Weight for %(name)s", name=asset_class.name) }}</label>
+                <input id="{{ prefix }}-weight-{{ asset_class.id }}" name="weight_{{ asset_class.id }}" type="text" inputmode="decimal" value="{{ weight }}" data-allocation-weight class="form-control w-28 px-2 py-1 text-right tabular-nums">
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="text-sm text-muted">{{ _("Total") }}: <span data-allocation-total class="font-semibold tabular-nums">—</span></p>
+      <p class="hidden text-sm text-danger" data-allocation-warning role="alert">{{ _("Weights must total exactly 100%%.") }}</p>
+    </div>
+    {{ field_error(errors, "allocation") }}
+  </fieldset>
 
   {% if demo_session %}
   <p class="text-sm text-muted" data-demo-read-only>{{ _("Not available in the demo workspace.") }}</p>
   {% else %}
-  <fieldset class="space-y-3" data-provider-fields>
-    <legend class="text-sm font-medium">{{ _("Price source") }}</legend>
+  <details class="space-y-3 border-t border-line pt-3" data-provider-fields{% if values.provider_key or values.provider_symbol or errors.provider_key or errors.provider_symbol %} open{% endif %}>
+    <summary class="cursor-pointer text-sm font-medium">{{ _("Automatic pricing") }}</summary>
     <div class="grid gap-4 sm:grid-cols-2">
       <div class="space-y-1.5">
         <label for="{{ prefix }}-provider" class="block text-sm font-medium">{{ _("Provider") }}</label>
@@ -97,39 +129,29 @@
       <button type="button" hx-post="{{ scoped_url(request, 'investment_provider_lookup') }}" hx-target="next [data-provider-lookup]" hx-swap="outerHTML" hx-include="closest form" class="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-subtle" data-provider-lookup-button>{{ _("Test lookup") }}</button>
       <div data-provider-lookup></div>
     </div>
-  </fieldset>
+  </details>
   {% endif %}
 
-  <fieldset class="space-y-2">
-    <legend class="text-sm font-medium">{{ _("Allocation") }}</legend>
-    <p class="text-xs text-muted">{{ _("How much of this instrument's value belongs to each asset class. Use 0 to leave a class out; the weights must total exactly 100%%.") }}</p>
-    <div class="overflow-x-auto">
-      <table class="sheet w-full text-sm">
-        <thead>
-          <tr class="text-left text-xs text-muted">
-            <th scope="col" class="py-1.5 pr-2 font-medium">{{ _("Asset class") }}</th>
-            <th scope="col" class="w-32 py-1.5 pl-2 text-right font-medium">{{ _("Weight (%%)") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for asset_class, weight, archived in rows %}
-          <tr data-allocation-row>
-            <th scope="row" class="py-1.5 pr-2 text-left font-normal">
-              <span class="inline-flex items-center gap-2">{{ swatch(asset_class.color) }}<span>{{ asset_class.name }}</span>{% if archived %}<span class="text-xs text-warning-strong">({{ _("archived") }})</span>{% endif %}</span>
-            </th>
-            <td class="py-1.5 pl-2 text-right">
-              <label for="{{ prefix }}-weight-{{ asset_class.id }}" class="sr-only">{{ _("Weight for %(name)s", name=asset_class.name) }}</label>
-              <input id="{{ prefix }}-weight-{{ asset_class.id }}" name="weight_{{ asset_class.id }}" type="text" inputmode="decimal" value="{{ weight }}" data-allocation-weight class="form-control w-28 px-2 py-1 text-right tabular-nums">
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  {% set default_unit = values.quote_currency if values.type == "currency" else default_units.get(values.type) %}
+  <details class="border-t border-line pt-3" data-instrument-overrides{% if values.risk_tier_override or (values.unit_label and values.unit_label != default_unit) or errors.risk_tier or errors.unit_label %} open{% endif %}>
+    <summary class="cursor-pointer text-sm font-medium">{{ _("Risk tier and unit label") }}</summary>
+    <div class="mt-3 grid gap-4 sm:grid-cols-2">
+      <div class="space-y-1.5">
+        <label for="{{ prefix }}-risk-tier" class="block text-sm font-medium">{{ _("Risk tier override") }}</label>
+        <select id="{{ prefix }}-risk-tier" name="risk_tier_override" class="form-select w-full py-2">
+          {% for value, label in risk_tier_options %}<option value="{{ value }}"{% if value == values.risk_tier_override %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <p class="text-xs text-muted">{{ _("Blank uses the tier of each allocated asset class; an override puts the whole instrument in one tier.") }}</p>
+        {{ field_error(errors, "risk_tier") }}
+      </div>
+      <div class="space-y-1.5">
+        <label for="{{ prefix }}-unit" class="block text-sm font-medium">{{ _("Unit label") }}</label>
+        <input id="{{ prefix }}-unit" name="unit_label" type="text" value="{{ values.unit_label }}" maxlength="{{ max_unit_label_length }}" autocomplete="off" class="form-control w-full px-3 py-2">
+        <p class="text-xs text-muted">{{ _("Leave empty for the type's default (share, coin, oz, property). A currency instrument always uses its currency code.") }}</p>
+        {{ field_error(errors, "unit_label") }}
+      </div>
     </div>
-    {{ field_error(errors, "allocation") }}
-    <p class="text-sm text-muted">{{ _("Total") }}: <span data-allocation-total class="font-semibold tabular-nums">—</span></p>
-    <p class="hidden text-sm text-danger" data-allocation-warning role="alert">{{ _("Weights must total exactly 100%%.") }}</p>
-  </fieldset>
+  </details>
 
   <div class="flex flex-wrap items-center gap-2">
     <button type="submit" data-allocation-submit class="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover">{{ _("Save instrument") }}</button>

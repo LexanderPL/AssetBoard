@@ -221,6 +221,37 @@ def test_a_currency_instrument_is_created_with_the_currency_code(
         assert instrument.unit_label == "USD"
 
 
+def test_single_class_uses_full_weight_and_ignores_split_fields(owner: OwnerApp) -> None:
+    stocks = _class(owner, "Stocks")
+    bonds = _class(owner, "Bonds")
+    data = {
+        "name": "Index",
+        "type": "etf",
+        "quote_currency": "EUR",
+        "allocation_mode": "single",
+        f"weight_{bonds}": "bad",
+    }
+    missing = owner.post(INSTRUMENTS, data, token_from=INSTRUMENTS)
+    assert missing.status_code == 400
+    assert "Assign at least one asset class." in missing.text
+    assert 'value="bad" data-allocation-weight' in missing.text
+    data["asset_class_id"] = str(stocks)
+    assert owner.post(INSTRUMENTS, data, token_from=INSTRUMENTS).status_code == 303
+    item = _instrument_id(owner, "Index")
+    edit_url = f"{INSTRUMENTS}?edit={item}"
+    edit = owner.client.get(edit_url).text
+    assert f'<option value="{stocks}" selected>Stocks</option>' in edit
+    assert "data-instrument-overrides open" not in edit
+    assert "data-provider-fields open" not in edit
+    data.update(asset_class_id=str(bonds), unit_label="bundle")
+    changed = owner.post(f"{INSTRUMENTS}/{item}", data, token_from=edit_url)
+    assert changed.status_code == 303
+    edit = owner.client.get(edit_url).text
+    assert f'<option value="{bonds}" selected>Bonds</option>' in edit
+    assert "data-instrument-overrides open" in edit
+    assert 'value="bundle"' in edit
+
+
 def test_allocation_must_total_100_percent(owner: OwnerApp) -> None:
     stocks = _class(owner, "Stocks")
     response = owner.post(
@@ -231,12 +262,15 @@ def test_allocation_must_total_100_percent(owner: OwnerApp) -> None:
             "type": "etf",
             "quote_currency": "EUR",
             "unit_label": "",
+            "allocation_mode": "split",
+            "asset_class_id": str(stocks),
             f"weight_{stocks}": "90",
         },
         token_from=INSTRUMENTS,
     )
     assert response.status_code == 400
     assert "Allocation weights must total exactly 100%." in response.text
+    assert 'name="allocation_mode" value="split" checked' in response.text
     assert 'value="World ETF"' in response.text
 
 
@@ -251,10 +285,12 @@ def test_allocation_rejects_a_bad_percentage(owner: OwnerApp) -> None:
             "quote_currency": "EUR",
             "unit_label": "",
             f"weight_{stocks}": "12,345",
+            f"weight_{_class(owner, 'Bonds')}": "42",
         },
         token_from=INSTRUMENTS,
     )
     assert response.status_code == 400
+    assert 'value="42" data-allocation-weight' in response.text
     assert "Enter a weight between 0 and 100% with at most two decimals." in response.text
 
 
@@ -270,6 +306,8 @@ def test_edit_an_instrument_and_change_the_allocation(owner: OwnerApp) -> None:
             "type": "etf",
             "quote_currency": "EUR",
             "unit_label": "share",
+            "allocation_mode": "split",
+            "asset_class_id": "ignored",
             f"weight_{stocks}": "80",
             f"weight_{bonds}": "20",
         },

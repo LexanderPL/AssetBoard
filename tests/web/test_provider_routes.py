@@ -71,7 +71,8 @@ def _instrument(
             else ("share" if type_value == "etf" else "oz"),
             "provider_key": provider_key,
             "provider_symbol": provider_symbol,
-            f"weight_{_class_id(owner)}": "100",
+            "allocation_mode": "single",
+            "asset_class_id": str(_class_id(owner)),
         },
         token_from=INSTRUMENTS,
     )
@@ -384,6 +385,16 @@ def test_goldapi_test_lookup_reads_the_ounce_price(owner: OwnerApp) -> None:
     assert "1 / 4" in _goldapi_card(owner.client.get(PROVIDERS).text)
 
 
+def test_automated_instrument_opens_price_settings_on_edit(owner: OwnerApp) -> None:
+    _enable_goldapi(owner)
+    instrument = _instrument(owner, "Silver", provider_key="goldapi", provider_symbol="XAG")
+    edit = owner.client.get(f"{INSTRUMENTS}?edit={instrument}").text
+    assert "data-provider-fields open" in edit
+    assert '<option value="goldapi" selected>' in edit
+    assert 'value="XAG"' in edit
+    assert "data-instrument-overrides open" not in edit
+
+
 def test_goldapi_refresh_now_stores_the_price_and_counts_the_call(owner: OwnerApp) -> None:
     _base_to_pln(owner)
     _enable_goldapi(owner)
@@ -571,12 +582,14 @@ def test_a_disabled_provider_cannot_be_assigned_over_http(owner: OwnerApp) -> No
             "unit_label": "coin",
             "provider_key": "coingecko",
             "provider_symbol": "bitcoin",
-            f"weight_{_class_id(owner)}": "100",
+            "allocation_mode": "single",
+            "asset_class_id": str(_class_id(owner)),
         },
         token_from=INSTRUMENTS,
     )
     assert response.status_code == 400
     assert "Enable this provider in Providers before assigning it." in response.text
+    assert "data-provider-fields open" in response.text
 
 
 def test_eodhd_failure_does_not_leak_the_key(
