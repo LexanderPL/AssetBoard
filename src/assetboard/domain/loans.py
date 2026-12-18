@@ -532,6 +532,82 @@ class LoanScheduleSummary:
     total_paid: Money
 
 
+@dataclass(frozen=True, slots=True)
+class RecordedLoanPayment:
+    """One actual payment dated at or before the requested ``as_of`` date."""
+
+    date: date
+    kind: LoanPaymentKind | str
+    total: Money
+    principal: Money
+    interest: Money
+    costs: Money
+    overpayment: Money
+
+
+@dataclass(frozen=True, slots=True)
+class LoanLifetimeSummary:
+    """Coverage and recorded/estimated/lifetime totals for a loan at ``as_of``.
+
+    ``coverage_start``/``coverage_end`` bound the period the interest and cost totals describe.
+    ``prior_unknown`` says that interest and costs before ``coverage_start`` cannot be known (a
+    current-balance entry, or an earlier replay segment that could not be rebuilt). ``recorded_*``
+    covers actual payments through ``as_of``; ``estimated_*`` covers projected rows not replaced
+    by a matching recorded payment; ``lifetime_*`` is their sum. ``remaining_*`` mirrors
+    ``summarize_schedule()`` for the current forward schedule.
+    """
+
+    as_of: date
+    coverage_start: date | None
+    coverage_end: date | None
+    prior_unknown: bool
+    recorded_start: date | None
+    recorded_end: date | None
+    recorded_count: int
+    recorded_principal: Money
+    recorded_interest: Money
+    recorded_costs: Money
+    recorded_overpayment: Money
+    recorded_total: Money
+    estimated_principal: Money
+    estimated_interest: Money
+    estimated_costs: Money
+    estimated_overpayment: Money
+    estimated_total: Money
+    lifetime_principal: Money
+    lifetime_interest: Money
+    lifetime_costs: Money
+    lifetime_overpayment: Money
+    lifetime_paid: Money
+    remaining_principal: Money
+    remaining_interest: Money
+    remaining_costs: Money
+
+    @property
+    def prior_interest_unknown(self) -> bool:
+        return self.prior_unknown
+
+    @property
+    def prior_costs_unknown(self) -> bool:
+        return self.prior_unknown
+
+    @property
+    def total_interest(self) -> Money:
+        return self.lifetime_interest
+
+    @property
+    def total_costs(self) -> Money:
+        return self.lifetime_costs
+
+    @property
+    def total_paid(self) -> Money:
+        return self.lifetime_paid
+
+    @property
+    def total_overpayments(self) -> Money:
+        return self.lifetime_overpayment
+
+
 def _half_up(value: int, multiplier: int, divisor: int) -> int:
     """``value * multiplier / divisor`` rounded half up, with non-negative inputs."""
     if value < 0 or multiplier < 0 or divisor <= 0:
@@ -578,6 +654,13 @@ def _payment_dates(
         [first]
         + [_add_months(first, index, terms.payment_day) for index in range(1, terms.term_months)]
     )
+
+
+def scheduled_payment_dates(
+    terms: LoanTerms, anchor_date: date, first_draw_date: date | None = None
+) -> tuple[date, ...]:
+    """The contractual due dates from an anchor, without building a schedule."""
+    return _payment_dates(terms, anchor_date, first_draw_date)
 
 
 _ZERO_MONEY: dict[str, Money] = {}
@@ -1425,4 +1508,92 @@ def summarize_schedule(schedule: Schedule, as_of: date) -> LoanScheduleSummary:
         total_costs=_money(total_costs, currency),
         total_overpayments=_money(total_overpayments, currency),
         total_paid=_money(total_paid, currency),
+    )
+
+
+def summarize_lifetime(
+    schedule: Schedule,
+    history_rows: Sequence[ScheduleRow] = (),
+    recorded_payments: Sequence[RecordedLoanPayment] = (),
+    *,
+    coverage_start: date | None = None,
+    coverage_end: date | None = None,
+    prior_unknown: bool = False,
+) -> LoanLifetimeSummary:
+    """Recorded, estimated, lifetime and remaining totals over the covered period.
+
+    ``history_rows`` are projected rows from earlier replay segments before the current
+    schedule's anchor; ``schedule.rows`` are the current forward projection. Recorded payments
+    dated on or before ``schedule.as_of`` form known history: an installment payment on the
+    same date as a projected row replaces that row in the estimate (several payments on one
+    date replace it once), while off-cycle or overpayment-only payments are known recorded
+    history and leave every projected row in place. Later recorded payments are ignored.
+    """
+    as_of = schedule.as_of
+    valid_date(as_of, "as_of")
+    currency = schedule.currency
+    summary = summarize_schedule(schedule, as_of)
+    combined_rows = (*history_rows, *schedule.rows)
+    recorded = [payment for payment in recorded_payments if payment.date <= as_of]
+    projected_dates = {row.date for row in combined_rows}
+    matched_dates = {
+        payment.date
+        for payment in recorded
+        if LoanPaymentKind(payment.kind) is LoanPaymentKind.INSTALLMENT
+        and payment.date in projected_dates
+    }
+    estimated_rows = [row for row in combined_rows if row.date not in matched_dates]
+    estimated_principal = sum(row.principal.amount_minor for row in estimated_rows)
+    estimated_interest = sum(row.interest.amount_minor for row in estimated_rows)
+    estimated_costs = sum(row.costs.amount_minor for row in estimated_rows)
+    estimated_overpayment = sum(row.overpayment.amount_minor for row in estimated_rows)
+    estimated_total = sum(row.installment_total.amount_minor for row in estimated_rows)
+    recorded_principal = sum(payment.principal.amount_minor for payment in recorded)
+    recorded_interest = sum(payment.interest.amount_minor for payment in recorded)
+    recorded_costs = sum(payment.costs.amount_minor for payment in recorded)
+    recorded_overpayment = sum(payment.overpayment.amount_minor for payment in recorded)
+    recorded_total = sum(payment.total.amount_minor for payment in recorded)
+    lifetime_principal = recorded_principal + estimated_principal
+    lifetime_interest = recorded_interest + estimated_interest
+    lifetime_costs = recorded_costs + estimated_costs
+    lifetime_overpayment = recorded_overpayment + estimated_overpayment
+    lifetime_paid = recorded_total + estimated_total
+    if coverage_start is None:
+        if history_rows:
+            coverage_start = min(row.date for row in history_rows)
+        elif schedule.rows:
+            coverage_start = min(schedule.anchor_date, schedule.rows[0].date)
+    if coverage_end is None:
+        if combined_rows:
+            coverage_end = max(row.date for row in combined_rows)
+        elif recorded:
+            coverage_end = max(payment.date for payment in recorded)
+    recorded_start = min((payment.date for payment in recorded), default=None)
+    recorded_end = max((payment.date for payment in recorded), default=None)
+    return LoanLifetimeSummary(
+        as_of=as_of,
+        coverage_start=coverage_start,
+        coverage_end=coverage_end,
+        prior_unknown=prior_unknown,
+        recorded_start=recorded_start,
+        recorded_end=recorded_end,
+        recorded_count=len(recorded),
+        recorded_principal=_money(recorded_principal, currency),
+        recorded_interest=_money(recorded_interest, currency),
+        recorded_costs=_money(recorded_costs, currency),
+        recorded_overpayment=_money(recorded_overpayment, currency),
+        recorded_total=_money(recorded_total, currency),
+        estimated_principal=_money(estimated_principal, currency),
+        estimated_interest=_money(estimated_interest, currency),
+        estimated_costs=_money(estimated_costs, currency),
+        estimated_overpayment=_money(estimated_overpayment, currency),
+        estimated_total=_money(estimated_total, currency),
+        lifetime_principal=_money(lifetime_principal, currency),
+        lifetime_interest=_money(lifetime_interest, currency),
+        lifetime_costs=_money(lifetime_costs, currency),
+        lifetime_overpayment=_money(lifetime_overpayment, currency),
+        lifetime_paid=_money(lifetime_paid, currency),
+        remaining_principal=summary.remaining_principal,
+        remaining_interest=summary.remaining_interest,
+        remaining_costs=summary.remaining_costs,
     )

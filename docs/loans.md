@@ -95,6 +95,17 @@ the installment and payoff date after an overpayment that shortened the term. A 
 a different balance or an off-cycle date recalculates the schedule from the confirmed balance.
 Later rate changes and new transfers still trigger their usual recalculations.
 
+**Lifetime totals and coverage:** the overview's lifetime interest and costs combine known
+history with the forward projection, while the **remaining** cards stay checkpoint-forward. A
+loan entered from its original terms replays projections from origination across checkpoints;
+repeated, off-cycle and changed checkpoints keep their earlier segments. A loan entered from a
+current balance starts coverage at its earliest balance checkpoint and keeps interest and costs
+before it explicitly unknown (never zero or invented). If an earlier projection cannot be
+replayed, the prefix before the next usable checkpoint stays unknown the same way. The overview
+shows the covered period, a recorded / estimated / lifetime breakdown for interest and costs,
+the number and date range of recorded payments, and a note whenever earlier interest and costs
+are unknown.
+
 ## Partial transfers (tranches)
 
 A loan created with **Paid out in tranches** starts with no debt. Each **transfer** records
@@ -115,10 +126,11 @@ full-at-origination loans keep their old behaviour until you switch them.
 **Interest-only months** are part of the loan term. Enter `0` to start repaying principal with
 the first payment, or a positive number to pay only interest until that phase ends. The phase
 counts from the first actual transfer, so a tranched loan with no transfers has no schedule and
-shows **Not drawn**. After the phase the annuity is recalculated over the remaining months so
-the fixed end date is kept. The first payment is the next nominal payment day after the first
-transfer; if the first payment date is later, Settings shows a warning and the first period
-(and its interest) covers the longer gap.
+shows **Not drawn**. Lifetime coverage for a tranched loan starts at its first transfer; a loan
+with no transfers has no covered period and remains not drawn. After the phase the annuity is
+recalculated over the remaining months so the fixed end date is kept. The first payment is the
+next nominal payment day after the first transfer; if the first payment date is later, Settings
+shows a warning and the first period (and its interest) covers the longer gap.
 
 For a tranched loan, interest is charged only on the drawn balance. Daily loans use actual/365.
 Monthly loans split each period at transfers, rate changes and month boundaries and charge
@@ -165,10 +177,14 @@ archive state happens in Settings. The schedule and charts live on their own Sch
   a large repaid-vs-remaining principal bar (paid amount, percentage, original principal and
   payoff date), the current rate (with the reference rate and margin for a variable loan), the
   next payment and its principal/interest/costs/overpayment breakdown, the percentage repaid,
-  the payoff date, the payments left, and remaining/lifetime interest and costs. For a tranched
-  loan the bar also separates the drawn balance from the undrawn amount and the header shows
-  the interest-only phase. The bar is inline SVG; its text labels carry the same information so
-  colour is not the only cue.
+  the payoff date, the payments left, and remaining/lifetime interest and costs. Lifetime
+  totals include the known history before the latest checkpoint; the remaining cards do not.
+  **Coverage and breakdown** shows the period covered, recorded vs estimated vs lifetime
+  interest and costs, the recorded payment count and date range, and an explicit note when
+  interest and costs before the coverage start are unknown. For a tranched loan the bar also
+  separates the drawn balance from the undrawn amount and the header shows the interest-only
+  phase. The bar is inline SVG; its text labels carry the same information so colour is not the
+  only cue.
 - **Plan vs actual**: the last recorded actual payment, the latest balance checkpoint and its
   variance, and a plain **Ahead**, **Behind** or **On track** line. Without actual payments or
   checkpoints the panel says that no actual payments are recorded yet.
@@ -275,6 +291,13 @@ are tables that scroll inside their own container if needed.
 - **Actual rows**: on the loan schedule, a date with a recorded installment shows the actual
   components and an **Actual** badge. Dates before today without a payment stay **Projected**;
   future rows are unmarked. The closing column remains the projection from the terms.
+- **Lifetime recorded amounts**: recorded payments dated on or before today are known history;
+  later-dated payments are excluded. An installment payment on a projected row's date replaces
+  that row in the estimated total once (several payments on that date replace it once
+  together). Off-cycle installments and overpayment-only rows are unmatched known recorded
+  history: they keep every projected row in the estimate, and an overpayment adds to paid
+  without inventing interest or costs. Recorded and estimated components always sum to the
+  lifetime totals shown in the breakdown.
 - **Payment variance**: every actual installment shows its total and principal variance against
   the projected row on the same date, or the first later row (the same rule as the split). The
   variance is actual minus projected, so a positive value means you paid more than projected; a
@@ -365,8 +388,13 @@ not the only cue. The full comparison table and the chart below still compare ev
 baseline.
 
 The comparison table shows the payoff date, months saved against the baseline, total interest,
-interest saved against the baseline and total paid. Positive savings are shown in green and
-negative ones in red; they are not investment advice. A variation that cannot be calculated
+interest saved against the baseline and total paid. Every row shares the same replayed history
+and recorded payments; a what-if variation applies only to future payments. **Total interest**
+is the lifetime recorded plus estimated interest, **interest saved** is the baseline's lifetime
+interest minus the variation's lifetime interest, and **total paid** uses the same recorded
+plus estimated basis. A note above the chart states the covered start, the shared recorded
+payments and whether earlier interest and costs are unknown. Positive savings are shown in green
+and negative ones in red; they are not investment advice. A variation that cannot be calculated
 (for example a shift below 0%) shows an error in its row instead of breaking the page. If the
 loan's own terms cannot produce a schedule, the page explains why and hides the comparison and
 chart.

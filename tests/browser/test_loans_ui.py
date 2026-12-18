@@ -518,3 +518,202 @@ def test_loan_wizard_settings_and_overview_at_desktop_and_phone_widths(tmp_path:
 
             assert page.evaluate("window.__cspViolations") == []
             browser.close()
+
+
+def test_lifetime_coverage_breakdown_and_scenario_pages_at_desktop_and_phone_widths(
+    tmp_path: Path,
+) -> None:
+    from dataclasses import replace
+    from datetime import date
+
+    from sqlalchemy import select
+
+    from assetboard.clock import FixedClock
+    from assetboard.db.models.identity import User, Workspace
+    from assetboard.domain.money import Money
+    from assetboard.services import loan_payments, loan_scenarios, loan_schedule, loans
+    from assetboard.services.context import Role
+    from tests.tenant.harness import context_for
+
+    app = create_app(
+        Settings(
+            _env_file=None,
+            data_dir=tmp_path,
+            database_url=f"sqlite:///{tmp_path / 'browser.db'}",
+            secret_key="test-key-5d364b22dfd4d0ff6f63873",
+        )
+    )
+    clock = FixedClock("2026-03-01T12:00:00+00:00")
+    app.state.clock = clock
+    app.state.session_factory.configure(info={"clock": clock})
+    with live_server(app) as base:
+        run_initial_setup(
+            app.state.session_factory,
+            email="admin@example.com",
+            display_name="Browser Admin",
+            password=PASSWORD,
+            workspace_name="Browser Home",
+            settings=app.state.settings,
+            clock=clock,
+        )
+        with app.state.session_factory() as session:
+            user = session.scalars(select(User).where(User.email == "admin@example.com")).one()
+            workspace = session.scalars(
+                select(Workspace).where(Workspace.name == "Browser Home")
+            ).one()
+        ctx = context_for(workspace.id, clock, Role.OWNER)
+        ctx = replace(ctx, user=replace(ctx.user, id=user.id, email=user.email))
+
+        def create(name: str, **overrides: object):
+            values: dict[str, object] = {
+                "entry_path": "original",
+                "name": name,
+                "kind": "annuity",
+                "principal_original": Money(12_000_000, "EUR"),
+                "current_balance": None,
+                "balance_date": None,
+                "origination_date": date(2026, 1, 1),
+                "first_payment_date": date(2026, 2, 1),
+                "term_months": 24,
+                "payment_day": 1,
+                "rate_mode": "fixed",
+                "fixed_rate_bp": 600,
+                "reference_rate_id": None,
+                "margin_bp": None,
+                "high_rate_confirmed": False,
+                "installment_override": None,
+                "overpayment_mode": "none",
+                "overpayment_amount": None,
+                "overpayment_strategy": "reduce_term",
+            }
+            values.update(overrides)
+            return loans.create_loan(app.state.session_factory, ctx, **values)  # type: ignore[arg-type]
+
+        original_id = create("Browser mortgage")
+        before = loan_schedule.loan_schedule(app.state.session_factory, ctx, original_id)
+        assert before.schedule is not None
+        balance = next(row.closing for row in before.schedule.rows if row.date == date(2026, 3, 1))
+        loan_payments.create_loan_checkpoint(
+            app.state.session_factory,
+            ctx,
+            original_id,
+            as_of=date(2026, 3, 1),
+            remaining_principal=balance,
+        )
+        loan_payments.create_loan_payment(
+            app.state.session_factory,
+            ctx,
+            original_id,
+            date_value=date(2026, 2, 1),
+            kind="installment",
+            total=Money(531_000, "EUR"),
+            principal=Money(470_000, "EUR"),
+            interest=Money(60_000, "EUR"),
+            costs=Money(1_000, "EUR"),
+            overpayment=Money(0, "EUR"),
+        )
+        loan_scenarios.create_or_update_loan_scenario(
+            app.state.session_factory,
+            ctx,
+            original_id,
+            loan_scenarios.ScenarioParameters(
+                name="Extra",
+                overpayment_mode="fixed_extra",  # type: ignore[arg-type]
+                overpayment_amount=Money(10_000, "EUR"),
+                strategy=None,
+                rate_shift_bp=None,
+                rate_shift_from=None,
+                one_off_date=None,
+                one_off_amount=None,
+            ),
+        )
+        current_id = create(
+            "Browser car loan",
+            entry_path="current",
+            principal_original=Money(12_000_000, "EUR"),
+            current_balance=Money(12_000_000, "EUR"),
+            balance_date=date(2026, 2, 1),
+            origination_date=None,
+            first_payment_date=date(2026, 3, 1),
+        )
+        loans.add_cost_component(
+            app.state.session_factory,
+            ctx,
+            current_id,
+            name="Admin fee",
+            mode="fixed",
+            rate_bp=None,
+            fixed=Money(500, "EUR"),
+            effective_from=date(2026, 1, 1),
+            effective_to=None,
+        )
+
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            context = browser.new_context(viewport={"width": 1440, "height": 900})
+            context.add_init_script(VIOLATION_RECORDER)
+            page = context.new_page()
+            page.goto(f"{base}/login", wait_until="networkidle")
+            page.get_by_label("Email").fill("admin@example.com")
+            page.get_by_label("Password").fill(PASSWORD)
+            page.get_by_role("button", name="Sign in").click()
+            page.wait_for_url(f"{base}/")
+
+            def check_original_overview() -> None:
+                page.goto(f"{base}/loans/{original_id}", wait_until="networkidle")
+                expect(page.locator("[data-lifetime-summary]")).to_be_visible()
+                expect(page.locator("[data-lifetime-coverage]")).to_contain_text("Jan 1, 2026")
+                expect(page.locator("[data-lifetime-coverage]")).to_contain_text("Jan 1, 2028")
+                expect(page.locator("[data-overview-interest-remaining]")).to_contain_text(
+                    "6,466.95"
+                )
+                expect(page.locator("[data-overview-interest-lifetime]")).to_contain_text(
+                    "7,643.36"
+                )
+                expect(page.locator("[data-lifetime-interest-recorded]")).to_contain_text("600.00")
+                expect(page.locator("[data-lifetime-interest-estimated]")).to_contain_text(
+                    "7,043.36"
+                )
+                expect(page.locator("[data-lifetime-recorded]")).to_contain_text(
+                    "1 recorded payment on Feb 1, 2026."
+                )
+                expect(page.locator("[data-lifetime-prior-unknown]")).to_have_count(0)
+                _no_page_overflow(page)
+                assert page.evaluate("window.__cspViolations") == []
+
+            def check_scenario_coverage() -> None:
+                page.goto(f"{base}/loans/{original_id}/scenarios", wait_until="networkidle")
+                expect(page.locator("[data-scenario-coverage]")).to_be_visible()
+                expect(page.locator("[data-scenario-coverage]")).to_contain_text(
+                    "Interest and costs cover Jan 1, 2026 to each row's payoff date."
+                )
+                expect(page.locator("[data-scenario-recorded]")).to_contain_text(
+                    "1 recorded payment on Feb 1, 2026."
+                )
+                expect(page.locator("[data-scenario-shared-history]")).to_be_visible()
+                expect(page.locator("[data-saved-scenario]")).to_be_visible()
+                expect(page.locator("[data-scenario-prior-unknown]")).to_have_count(0)
+                _no_page_overflow(page)
+                assert page.evaluate("window.__cspViolations") == []
+
+            def check_current_overview() -> None:
+                page.goto(f"{base}/loans/{current_id}", wait_until="networkidle")
+                expect(page.locator("[data-lifetime-summary]")).to_be_visible()
+                expect(page.locator("[data-lifetime-coverage]")).to_contain_text("Feb 1, 2026")
+                expect(page.locator("[data-lifetime-prior-unknown]")).to_be_visible()
+                expect(page.locator("[data-lifetime-prior-unknown]")).to_contain_text(
+                    "Interest and costs before Feb 1, 2026 are unknown"
+                )
+                expect(page.locator("[data-lifetime-costs-estimated]")).to_contain_text("120.00")
+                _no_page_overflow(page)
+                assert page.evaluate("window.__cspViolations") == []
+
+            check_original_overview()
+            check_scenario_coverage()
+            check_current_overview()
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            check_original_overview()
+            check_scenario_coverage()
+            check_current_overview()
+            browser.close()

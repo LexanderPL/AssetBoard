@@ -603,3 +603,506 @@ def test_new_checkpoint_recovers_from_an_earlier_unusable_projection(team: Works
     recovered = _schedule_after(team, loan_id, day)
     assert recovered.starting_balance == confirmed
     assert recovered.rows[0].installment_total == _money(100_000)
+
+
+def test_lifetime_summary_preserves_history_interest_at_a_matching_checkpoint(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team, principal_original=_money(12_000_000), fixed_rate_bp=600, term_months=24
+    )
+    ctx = team.ctx("owner", "owner")
+    before = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert before.schedule is not None
+    balance = next(row.closing for row in before.schedule.rows if row.date == date(2026, 3, 1))
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=date(2026, 3, 1), remaining_principal=balance
+    )
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.error_code is None and data.schedule is not None and data.summary is not None
+    assert data.summary == summarize_schedule(data.schedule, data.summary.as_of)
+    assert data.summary.remaining_interest == _money(646_695)
+    # summarize_schedule() itself stays checkpoint-forward (unchanged).
+    assert data.summary.total_interest == _money(646_695)
+    assert data.lifetime is not None
+    assert data.lifetime.coverage_start == date(2026, 1, 1)
+    assert data.lifetime.coverage_end == date(2028, 1, 1)
+    assert data.lifetime.prior_unknown is False
+    assert data.lifetime.recorded_interest == _money(0)
+    assert data.lifetime.estimated_interest == _money(764_336)
+    assert data.lifetime.lifetime_interest == _money(764_336)
+    assert data.lifetime.remaining_interest == _money(646_695)
+    assert data.lifetime.lifetime_interest.amount_minor == 117_641 + 646_695
+
+
+def test_lifetime_costs_preserve_history_and_remaining_costs_at_a_checkpoint(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team, principal_original=_money(12_000_000), fixed_rate_bp=600, term_months=24
+    )
+    ctx = team.ctx("owner", "owner")
+    loans.add_cost_component(
+        team.factory,
+        ctx,
+        loan_id,
+        name="Fee",
+        mode="fixed",
+        rate_bp=None,
+        fixed=_money(2_500),
+        effective_from=date(2026, 1, 1),
+        effective_to=None,
+    )
+    loans.add_cost_component(
+        team.factory,
+        ctx,
+        loan_id,
+        name="Insurance",
+        mode="percent",
+        rate_bp=50,
+        fixed=None,
+        effective_from=date(2026, 1, 1),
+        effective_to=None,
+    )
+    before = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert before.schedule is not None and before.summary is not None
+    full_costs = before.summary.total_costs
+    assert full_costs.amount_minor > 0
+    balance = next(row.closing for row in before.schedule.rows if row.date == date(2026, 3, 1))
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=date(2026, 3, 1), remaining_principal=balance
+    )
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.schedule is not None and data.summary is not None
+    assert data.lifetime is not None
+    assert data.lifetime.lifetime_costs == full_costs
+    assert data.lifetime.remaining_costs == data.summary.remaining_costs
+    history_costs = sum(
+        row.costs.amount_minor for row in before.schedule.rows if row.date <= date(2026, 3, 1)
+    )
+    assert history_costs > 0
+    assert data.lifetime.estimated_costs.amount_minor == full_costs.amount_minor
+    assert data.summary.total_costs.amount_minor == full_costs.amount_minor - history_costs
+
+
+def test_current_balance_entry_starts_coverage_at_the_earliest_checkpoint_and_keeps_prior_unknown(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        entry_path="current",
+        name="Car loan",
+        principal_original=_money(12_000_000),
+        current_balance=_money(12_000_000),
+        balance_date=date(2026, 2, 1),
+        origination_date=None,
+        first_payment_date=date(2026, 3, 1),
+        term_months=12,
+        fixed_rate_bp=600,
+    )
+    ctx = team.ctx("owner", "owner")
+    loans.add_cost_component(
+        team.factory,
+        ctx,
+        loan_id,
+        name="Admin fee",
+        mode="fixed",
+        rate_bp=None,
+        fixed=_money(1_000),
+        effective_from=date(2026, 1, 1),
+        effective_to=None,
+    )
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.schedule is not None and data.summary is not None and data.lifetime is not None
+    assert data.lifetime.coverage_start == date(2026, 2, 1)
+    assert data.lifetime.coverage_end == data.summary.payoff_date
+    assert data.lifetime.prior_unknown is True
+    assert data.lifetime.prior_interest_unknown is True
+    assert data.lifetime.prior_costs_unknown is True
+    assert data.lifetime.estimated_interest == data.summary.total_interest
+    assert data.lifetime.lifetime_interest == data.summary.total_interest
+    assert data.lifetime.estimated_costs == data.summary.total_costs
+    assert data.lifetime.lifetime_costs == data.summary.total_costs
+    assert data.lifetime.recorded_count == 0
+
+
+def test_repeated_matching_checkpoints_preserve_the_full_lifetime(team: WorkspaceDb) -> None:
+    loan_id = _create(
+        team, principal_original=_money(12_000_000), fixed_rate_bp=600, term_months=24
+    )
+    ctx = team.ctx("owner", "owner")
+    full = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert full.schedule is not None
+    march = next(row.closing for row in full.schedule.rows if row.date == date(2026, 3, 1))
+    july = next(row.closing for row in full.schedule.rows if row.date == date(2026, 7, 1))
+    team.clock = FixedClock("2026-07-15T12:00:00+00:00")
+    ctx = team.ctx("owner", "owner")
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=date(2026, 3, 1), remaining_principal=march
+    )
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=date(2026, 7, 1), remaining_principal=july
+    )
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.schedule is not None and data.lifetime is not None
+    assert data.lifetime.coverage_start == date(2026, 1, 1)
+    assert data.lifetime.estimated_interest == _money(764_336)
+    assert data.lifetime.lifetime_interest == _money(764_336)
+    assert data.lifetime.remaining_interest.amount_minor < 646_695
+
+
+@pytest.mark.parametrize(
+    ("day", "balance_minor", "history_rows_through"),
+    [
+        (date(2026, 3, 15), 10_500_000, date(2026, 3, 1)),
+        (date(2026, 4, 1), 10_000_000, date(2026, 4, 1)),
+    ],
+)
+def test_changed_and_off_cycle_checkpoints_preserve_prior_projected_segments(
+    team: WorkspaceDb, day: date, balance_minor: int, history_rows_through: date
+) -> None:
+    loan_id = _create(
+        team, principal_original=_money(12_000_000), fixed_rate_bp=600, term_months=24
+    )
+    ctx = team.ctx("owner", "owner")
+    full = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert full.schedule is not None
+    history_interest = sum(
+        row.interest.amount_minor for row in full.schedule.rows if row.date <= history_rows_through
+    )
+    assert history_interest > 0
+    team.clock = FixedClock("2026-05-01T12:00:00+00:00")
+    ctx = team.ctx("owner", "owner")
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=day, remaining_principal=_money(balance_minor)
+    )
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.schedule is not None and data.lifetime is not None
+    assert data.lifetime.coverage_start == date(2026, 1, 1)
+    assert data.lifetime.prior_unknown is False
+    forward_interest = sum(row.interest.amount_minor for row in data.schedule.rows)
+    assert data.summary is not None
+    assert data.summary.total_interest.amount_minor == forward_interest
+    assert data.lifetime.estimated_interest.amount_minor == history_interest + forward_interest
+    assert data.lifetime.lifetime_interest == data.lifetime.estimated_interest
+
+
+def test_current_balance_entry_with_later_checkpoint_keeps_earliest_coverage_and_history(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        entry_path="current",
+        name="Car loan",
+        principal_original=_money(12_000_000),
+        current_balance=_money(12_000_000),
+        balance_date=date(2026, 2, 1),
+        origination_date=None,
+        first_payment_date=date(2026, 3, 1),
+        term_months=24,
+        fixed_rate_bp=600,
+    )
+    team.clock = FixedClock("2026-07-01T12:00:00+00:00")
+    ctx = team.ctx("owner", "owner")
+    loan_payments.create_loan_checkpoint(
+        team.factory,
+        ctx,
+        loan_id,
+        as_of=date(2026, 6, 1),
+        remaining_principal=_money(10_000_000),
+    )
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.schedule is not None and data.lifetime is not None
+    assert data.lifetime.coverage_start == date(2026, 2, 1)
+    assert data.lifetime.prior_unknown is True
+    forward_interest = sum(row.interest.amount_minor for row in data.schedule.rows)
+    assert data.lifetime.estimated_interest.amount_minor > forward_interest
+    assert data.lifetime.lifetime_interest == data.lifetime.estimated_interest
+
+
+def test_an_earlier_unreplayable_segment_stays_unknown_until_a_later_checkpoint(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        principal_original=_money(12_000_000),
+        fixed_rate_bp=600,
+        term_months=24,
+        installment_override=_money(100_000),
+    )
+    ctx = team.ctx("owner", "owner")
+    loan_payments.create_loan_checkpoint(
+        team.factory,
+        ctx,
+        loan_id,
+        as_of=date(2026, 2, 1),
+        remaining_principal=_money(100_000_000),
+    )
+    broken = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert broken.error_code == "negative_amortization"
+    confirmed = _money(10_000_000)
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=date(2026, 3, 1), remaining_principal=confirmed
+    )
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.error_code is None and data.schedule is not None and data.summary is not None
+    assert data.schedule.starting_balance == confirmed
+    assert data.lifetime is not None
+    assert data.lifetime.coverage_start == date(2026, 3, 1)
+    assert data.lifetime.coverage_end == data.summary.payoff_date
+    assert data.lifetime.prior_unknown is True
+    assert data.lifetime.prior_interest_unknown is True
+    assert data.lifetime.prior_costs_unknown is True
+    forward_interest = sum(row.interest.amount_minor for row in data.schedule.rows)
+    assert data.summary is not None
+    assert data.summary.total_interest.amount_minor == forward_interest
+    # The base projection failed, so no earlier history is invented or retained.
+    assert data.lifetime.estimated_interest.amount_minor == forward_interest
+    assert data.lifetime.lifetime_interest == data.lifetime.estimated_interest
+
+
+def test_a_broken_base_projection_can_recover_from_a_current_balance_checkpoint(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        principal_original=_money(12_000_000),
+        fixed_rate_bp=600,
+        term_months=24,
+        installment_override=_money(50_000),
+    )
+    ctx = team.ctx("owner", "owner")
+    loan_payments.create_loan_checkpoint(
+        team.factory,
+        ctx,
+        loan_id,
+        as_of=date(2026, 3, 1),
+        remaining_principal=_money(5_000_000),
+    )
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.error_code is None and data.schedule is not None and data.summary is not None
+    assert data.schedule.starting_balance == _money(5_000_000)
+    assert data.lifetime is not None
+    assert data.lifetime.coverage_start == date(2026, 3, 1)
+    assert data.lifetime.prior_unknown is True
+    forward_interest = sum(row.interest.amount_minor for row in data.schedule.rows)
+    assert data.summary.total_interest.amount_minor == forward_interest
+    assert data.lifetime.estimated_interest.amount_minor == forward_interest
+
+
+def test_recorded_payments_replace_matching_rows_without_double_counting(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        principal_original=_money(30_000),
+        fixed_rate_bp=0,
+        term_months=3,
+    )
+    ctx = team.ctx("owner", "owner")
+    schedule = loan_schedule.loan_schedule(team.factory, ctx, loan_id).schedule
+    assert schedule is not None
+    first, second, _third = schedule.rows
+
+    def pay(day: date, kind: str, total: int, **parts: int) -> None:
+        loan_payments.create_loan_payment(
+            team.factory,
+            ctx,
+            loan_id,
+            date_value=day,
+            kind=kind,
+            total=_money(total),
+            principal=_money(parts.get("principal", 0)),
+            interest=_money(parts.get("interest", 0)),
+            costs=_money(parts.get("costs", 0)),
+            overpayment=_money(parts.get("overpayment", 0)),
+        )
+
+    pay(
+        first.date,
+        "installment",
+        9_000,
+        principal=6_000,
+        interest=2_000,
+        costs=500,
+        overpayment=500,
+    )
+    pay(
+        first.date,
+        "installment",
+        5_500,
+        principal=4_000,
+        interest=1_000,
+        costs=250,
+        overpayment=250,
+    )
+    pay(
+        date(2026, 2, 15),
+        "installment",
+        2_000,
+        principal=1_500,
+        interest=200,
+        costs=50,
+        overpayment=250,
+    )
+    pay(second.date, "overpayment", 700, overpayment=700)
+    pay(date(2026, 4, 15), "installment", 1_000, principal=1_000)
+
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.schedule is not None and data.summary is not None
+    assert data.summary == summarize_schedule(data.schedule, data.summary.as_of)
+    lifetime = data.lifetime
+    assert lifetime is not None
+    assert lifetime.recorded_count == 4
+    assert lifetime.recorded_start == first.date
+    assert lifetime.recorded_end == second.date
+    assert lifetime.recorded_interest == _money(3_200)
+    assert lifetime.recorded_costs == _money(800)
+    assert lifetime.recorded_principal == _money(11_500)
+    assert lifetime.recorded_overpayment == _money(1_700)
+    assert lifetime.recorded_total == _money(17_200)
+    # The matched first row is removed once; the off-cycle and overpayment rows leave all
+    # other projected rows (including the second row on the overpayment's date) in estimates.
+    assert lifetime.estimated_principal == _money(20_000)
+    assert lifetime.estimated_interest == _money(0)
+    assert lifetime.estimated_costs == _money(0)
+    assert lifetime.estimated_overpayment == _money(0)
+    assert lifetime.estimated_total == _money(20_000)
+    assert lifetime.lifetime_interest == _money(3_200)
+    assert lifetime.lifetime_costs == _money(800)
+    assert lifetime.lifetime_paid == _money(37_200)
+    assert lifetime.remaining_interest == _money(0)
+    assert lifetime.remaining_costs == _money(0)
+
+
+def test_recorded_payment_replaces_a_history_row_at_a_checkpoint(team: WorkspaceDb) -> None:
+    loan_id = _create(
+        team, principal_original=_money(12_000_000), fixed_rate_bp=600, term_months=24
+    )
+    ctx = team.ctx("owner", "owner")
+    before = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert before.schedule is not None
+    february = before.schedule.rows[0]
+    balance = next(row.closing for row in before.schedule.rows if row.date == date(2026, 3, 1))
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=date(2026, 3, 1), remaining_principal=balance
+    )
+    loan_payments.create_loan_payment(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=february.date,
+        kind="installment",
+        total=_money(531_000),
+        principal=_money(470_000),
+        interest=_money(60_000),
+        costs=_money(1_000),
+        overpayment=_money(0),
+    )
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.schedule is not None and data.summary is not None
+    assert data.lifetime is not None
+    lifetime = data.lifetime
+    assert lifetime.recorded_count == 1
+    assert lifetime.recorded_interest == _money(60_000)
+    assert lifetime.recorded_costs == _money(1_000)
+    assert lifetime.recorded_total == _money(531_000)
+    assert lifetime.coverage_start == date(2026, 1, 1)
+    assert lifetime.prior_unknown is False
+    # Row 1's projected interest (600.00) was replaced by the actual 600.00; row 2 remains
+    # estimated (576.41) plus the forward schedule interest (6,466.95).
+    assert lifetime.estimated_interest == _money(57_641 + 646_695)
+    assert lifetime.lifetime_interest == _money(60_000 + 57_641 + 646_695)
+    assert lifetime.remaining_interest == _money(646_695)
+
+
+def test_tranched_lifetime_coverage_starts_at_first_transfer_and_no_transfer_is_not_drawn(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        principal_original=_money(12_000_000),
+        fixed_rate_bp=600,
+        term_months=6,
+        first_payment_date=date(2026, 2, 1),
+        drawdown_mode="tranches",
+        interest_only_months=0,
+    )
+    ctx = team.ctx("owner", "owner")
+    not_drawn = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert not_drawn.error_code is None and not_drawn.schedule is not None
+    assert not_drawn.schedule.rows == ()
+    assert not_drawn.lifetime is not None
+    assert not_drawn.lifetime.coverage_start is None
+    assert not_drawn.lifetime.coverage_end is None
+    assert not_drawn.lifetime.lifetime_interest == _money(0)
+    assert not_drawn.lifetime.lifetime_costs == _money(0)
+    assert not_drawn.lifetime.prior_unknown is False
+
+    loans.add_transfer(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=date(2026, 1, 15),
+        amount=_money(8_000_000),
+    )
+    drawn = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert drawn.schedule is not None and drawn.summary is not None and drawn.lifetime is not None
+    assert drawn.schedule.rows
+    assert drawn.lifetime.coverage_start == date(2026, 1, 15)
+    assert drawn.lifetime.coverage_end == drawn.summary.payoff_date
+    assert drawn.lifetime.prior_unknown is False
+    assert drawn.lifetime.estimated_interest == drawn.summary.total_interest
+    assert drawn.lifetime.estimated_interest.amount_minor > 0
+
+    balance = next(row.closing for row in drawn.schedule.rows if row.date == date(2026, 3, 1))
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=date(2026, 3, 1), remaining_principal=balance
+    )
+    confirmed = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert confirmed.schedule is not None and confirmed.lifetime is not None
+    assert confirmed.lifetime.coverage_start == date(2026, 1, 15)
+    assert confirmed.lifetime.estimated_interest == drawn.summary.total_interest
+
+
+def test_lifetime_counts_a_recorded_linked_overpayment_once_without_invented_interest(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        principal_original=_money(12_000_000),
+        fixed_rate_bp=0,
+        term_months=12,
+    )
+    ctx = team.ctx("owner", "owner")
+    loans.add_overpayment(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=date(2026, 2, 1),
+        amount=_money(1_200_000),
+        note="Bonus",
+    )
+    plan = loans.get_loan(team.factory, ctx, loan_id).overpayments[0]
+    loan_payments.create_loan_payment(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=date(2026, 2, 1),
+        kind="overpayment",
+        total=_money(1_200_000),
+        planned_overpayment_id=plan.id,
+    )
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.schedule is not None and data.summary is not None and data.lifetime is not None
+    lifetime = data.lifetime
+    assert data.summary.total_paid == _money(12_000_000)
+    assert lifetime.recorded_count == 1
+    assert lifetime.recorded_total == _money(1_200_000)
+    assert lifetime.recorded_overpayment == _money(1_200_000)
+    assert lifetime.recorded_interest == _money(0)
+    assert lifetime.recorded_costs == _money(0)
+    assert lifetime.estimated_interest == _money(0)
+    assert lifetime.lifetime_paid == _money(12_000_000)
+    assert lifetime.lifetime_interest == _money(0)
+    assert lifetime.lifetime_costs == _money(0)

@@ -22,6 +22,7 @@ from assetboard.domain.loans import (
     DayCount,
     Drawdown,
     DrawdownMode,
+    LoanLifetimeSummary,
     LoanPaymentKind,
     LoanScheduleSummary,
     LoanTerms,
@@ -30,12 +31,16 @@ from assetboard.domain.loans import (
     OverpaymentMode,
     OverpaymentStrategy,
     RatePeriod,
+    RecordedLoanPayment,
     Schedule,
     ScheduleAnchor,
     ScheduleContinuation,
     ScheduleError,
+    ScheduleRow,
     build_schedule,
+    scheduled_payment_dates,
     select_anchor,
+    summarize_lifetime,
     summarize_schedule,
 )
 from assetboard.domain.money import Money
@@ -78,6 +83,18 @@ class LoanScheduleData:
     actual_by_date: Mapping[date, ScheduleActual] = field(
         default_factory=dict[date, ScheduleActual]
     )
+    lifetime: LoanLifetimeSummary | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LoanScheduleReplay:
+    """The anchor-adjusted terms, continuation and prior-segment history of one loan."""
+
+    adjusted_terms: LoanTerms
+    continuation: ScheduleContinuation | None
+    history_rows: tuple[ScheduleRow, ...]
+    coverage_start: date | None
+    prior_unknown: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -243,13 +260,33 @@ def _remaining_terms(terms: LoanTerms, elapsed: int) -> LoanTerms:
     return replace(terms, term_months=remaining, interest_only_months=io_remaining)
 
 
-def _adjusted_terms(
-    inputs: LoanScheduleInputs,
-) -> tuple[LoanTerms, ScheduleContinuation | None]:
-    """Recover the current repayment state by following confirmed checkpoints in order."""
+def _coverage_start(inputs: LoanScheduleInputs, base: ScheduleAnchor) -> date | None:
+    """The date from which the loan's lifetime interest and costs can be known."""
+    if DrawdownMode(inputs.terms.drawdown_mode) is DrawdownMode.TRANCHES:
+        if not inputs.drawdowns:
+            return None
+        return min(row.date for row in inputs.drawdowns)
+    return base.date
+
+
+def replay_loan_schedule(inputs: LoanScheduleInputs) -> LoanScheduleReplay:
+    """Recover the current repayment state and preserve earlier projected segments.
+
+    A changed, off-cycle or matching checkpoint follows the same rules as before. When an
+    earlier segment cannot be projected, its prefix stays unknown conservatively: nothing is
+    invented for it, and the coverage starts at the next usable anchor (or the current one).
+    """
     base = _base_anchor(inputs)
+    coverage_start = _coverage_start(inputs, base)
+    initial_unknown = inputs.view.entry_path == "current"
     if inputs.anchor.date <= base.date:
-        return inputs.terms, None
+        return LoanScheduleReplay(
+            adjusted_terms=inputs.terms,
+            continuation=None,
+            history_rows=(),
+            coverage_start=coverage_start,
+            prior_unknown=initial_unknown,
+        )
     earlier = [
         ScheduleAnchor(row.as_of, row.remaining_principal)
         for row in _checkpoints(inputs.view)
@@ -272,10 +309,31 @@ def _adjusted_terms(
             continuation_dates=continuation_dates,
         )
 
-    base_schedule = project(inputs.terms, base)
+    try:
+        base_schedule: Schedule | None = project(inputs.terms, base)
+    except (ScheduleError, LoanValidationError):
+        base_schedule = None
+    known_rows: list[ScheduleRow] = []
     projected: Schedule | None = base_schedule
     projected_terms = inputs.terms
+    prefix_unknown = base_schedule is None
+    needs_recovery = base_schedule is None
+    if base_schedule is None:
+        coverage_start = None
+
+    def elapsed_until(day: date) -> int:
+        if base_schedule is not None:
+            return sum(1 for row in base_schedule.rows if row.date <= day)
+        if inputs.terms.term_months <= 0:
+            return 0
+        try:
+            dates = scheduled_payment_dates(inputs.terms, base.date)
+        except (ScheduleError, LoanValidationError):
+            return 0
+        return sum(1 for due in dates if due <= day)
+
     for anchor in anchors:
+        is_final = anchor.date == inputs.anchor.date
         row = (
             next((row for row in projected.rows if row.date == anchor.date), None)
             if projected is not None
@@ -284,22 +342,53 @@ def _adjusted_terms(
         if projected is not None and row is not None and row.closing == anchor.balance:
             # The entire next installment still follows the prior repayment plan. Keep the
             # held payment across the checkpoint and let the next rate change or draw reset it.
-            if anchor == inputs.anchor:
-                continuation = dict(projected.continuations)[row.date]
-                return _remaining_terms(projected_terms, row.n), continuation
-            continue
-        elapsed = sum(1 for row in base_schedule.rows if row.date <= anchor.date)
+            if not is_final:
+                continue
+            continuation = dict(projected.continuations)[row.date]
+            known_rows.extend(item for item in projected.rows if item.date <= anchor.date)
+            return LoanScheduleReplay(
+                adjusted_terms=_remaining_terms(projected_terms, row.n),
+                continuation=continuation,
+                history_rows=tuple(known_rows),
+                coverage_start=coverage_start,
+                prior_unknown=initial_unknown or prefix_unknown,
+            )
+        if projected is not None:
+            known_rows.extend(item for item in projected.rows if item.date <= anchor.date)
+        elapsed = elapsed_until(anchor.date)
         adjusted = _remaining_terms(inputs.terms, elapsed)
-        if anchor == inputs.anchor:
-            return adjusted, None
+        if is_final:
+            if needs_recovery or coverage_start is None:
+                known_rows = []
+                coverage_start = anchor.date
+                prefix_unknown = True
+            return LoanScheduleReplay(
+                adjusted_terms=adjusted,
+                continuation=None,
+                history_rows=tuple(known_rows),
+                coverage_start=coverage_start,
+                prior_unknown=initial_unknown or prefix_unknown or needs_recovery,
+            )
         # A changed (or off-cycle) balance starts a new projection. Later checkpoints match it,
         # even when they no longer match the original schedule.
         projected_terms = adjusted
         try:
-            projected = project(adjusted, anchor)
+            new_projected = project(adjusted, anchor)
         except (ScheduleError, LoanValidationError):
-            # A later usable bank balance can recover from a broken historical projection.
+            # A later usable bank balance can recover from a broken historical projection, but
+            # nothing before that recovery anchor is known; keep its prefix explicitly unknown.
             projected = None
+            needs_recovery = True
+            prefix_unknown = True
+            known_rows = []
+            coverage_start = None
+            continue
+        if needs_recovery:
+            known_rows = []
+            coverage_start = anchor.date
+            needs_recovery = False
+            prefix_unknown = True
+        projected = new_projected
     raise AssertionError("the final anchor is always present")
 
 
@@ -310,9 +399,12 @@ def build_inputs_schedule(
     rates: list[RatePeriod] | None = None,
     overpayments: list[OneOffOverpayment] | None = None,
     strategy: OverpaymentStrategy | str | None = None,
+    replay: LoanScheduleReplay | None = None,
 ) -> Schedule:
     """Build a schedule from loaded inputs, replacing only what a scenario changes."""
-    adjusted, continuation = _adjusted_terms(inputs)
+    state = replay if replay is not None else replay_loan_schedule(inputs)
+    adjusted = state.adjusted_terms
+    continuation = state.continuation
     if terms is None:
         effective_terms = adjusted
     else:
@@ -408,6 +500,27 @@ def _actual_payments(
     )
 
 
+def _recorded_payment(payment: SchedulePaymentActual) -> RecordedLoanPayment:
+    return RecordedLoanPayment(
+        date=payment.date,
+        kind=payment.kind,
+        total=payment.total,
+        principal=payment.principal,
+        interest=payment.interest,
+        costs=payment.costs,
+        overpayment=payment.overpayment,
+    )
+
+
+def load_recorded_payments(
+    factory: sessionmaker[Session], ctx: Context, loan_id: UUID, currency: str
+) -> tuple[RecordedLoanPayment, ...]:
+    """Actual payments of one loan in the domain form used by lifetime summaries."""
+    return tuple(
+        _recorded_payment(payment) for payment in _actual_payments(factory, ctx, loan_id, currency)
+    )
+
+
 def _actual_by_date(
     actuals: tuple[SchedulePaymentActual, ...],
 ) -> dict[date, ScheduleActual]:
@@ -457,10 +570,11 @@ def loan_schedule(factory: sessionmaker[Session], ctx: Context, loan_id: UUID) -
     require_role(ctx, Role.VIEWER)
     try:
         inputs = load_loan_schedule_inputs(factory, ctx, loan_id)
+        replay = replay_loan_schedule(inputs)
         has_overpayments = inputs.view.overpayment_mode is not OverpaymentMode.NONE or bool(
             inputs.view.overpayments
         )
-        schedule = build_inputs_schedule(inputs)
+        schedule = build_inputs_schedule(inputs, replay=replay)
         if has_overpayments:
             baseline = build_inputs_schedule(
                 inputs,
@@ -470,12 +584,20 @@ def loan_schedule(factory: sessionmaker[Session], ctx: Context, loan_id: UUID) -
                     overpayment_amount=None,
                 ),
                 overpayments=[],
+                replay=replay,
             )
         else:
             baseline = schedule
         summary = summarize_schedule(schedule, inputs.as_of)
         actual_payments = _actual_payments(factory, ctx, loan_id, inputs.view.currency)
         actual_by_date = _actual_by_date(actual_payments)
+        lifetime = summarize_lifetime(
+            schedule,
+            replay.history_rows,
+            tuple(_recorded_payment(payment) for payment in actual_payments),
+            coverage_start=replay.coverage_start,
+            prior_unknown=replay.prior_unknown,
+        )
     except (ScheduleError, LoanValidationError) as exc:
         view = loans.get_loan(factory, ctx, loan_id)
         return LoanScheduleData(
@@ -497,12 +619,14 @@ def loan_schedule(factory: sessionmaker[Session], ctx: Context, loan_id: UUID) -
         error_code=None,
         actual_payments=actual_payments,
         actual_by_date=actual_by_date,
+        lifetime=lifetime,
     )
 
 
 __all__ = [
     "LoanScheduleData",
     "LoanScheduleInputs",
+    "LoanScheduleReplay",
     "ScheduleActual",
     "SchedulePaymentActual",
     "anchor_for_date",
@@ -510,7 +634,9 @@ __all__ = [
     "list_figures",
     "load_loan_schedule_inputs",
     "load_loan_schedule_inputs_in_session",
+    "load_recorded_payments",
     "loan_schedule",
+    "replay_loan_schedule",
     "schedule_from_anchor",
     "schedule_inputs_from_view",
 ]

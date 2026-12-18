@@ -10768,6 +10768,50 @@ msgstr "Odsetki łącznie"
 msgid "Costs lifetime"
 msgstr "Koszty łącznie"
 
+msgid "Coverage and breakdown"
+msgstr "Zakres i podział"
+
+#, python-format
+msgid "Interest and costs cover %(start)s to %(end)s."
+msgstr "Odsetki i koszty obejmują okres od %(start)s do %(end)s."
+
+msgid "No interest or costs are covered yet."
+msgstr "Nie objęto jeszcze żadnych odsetek ani kosztów."
+
+#, python-format
+msgid "%(num)d recorded payment on %(date)s."
+msgid_plural "%(num)d recorded payments on %(date)s."
+msgstr[0] "Zarejestrowano %(num)d płatność dnia %(date)s."
+msgstr[1] "Zarejestrowano %(num)d płatności dnia %(date)s."
+msgstr[2] "Zarejestrowano %(num)d płatności dnia %(date)s."
+
+#, python-format
+msgid "%(num)d recorded payment from %(start)s to %(end)s."
+msgid_plural "%(num)d recorded payments from %(start)s to %(end)s."
+msgstr[0] "Zarejestrowano %(num)d płatność od %(start)s do %(end)s."
+msgstr[1] "Zarejestrowano %(num)d płatności od %(start)s do %(end)s."
+msgstr[2] "Zarejestrowano %(num)d płatności od %(start)s do %(end)s."
+
+msgid "No recorded payments in the covered period."
+msgstr "Brak zarejestrowanych płatności w objętym okresie."
+
+#, python-format
+msgid ""
+"Interest and costs before %(date)s are unknown and are not included in "
+"these totals."
+msgstr ""
+"Odsetki i koszty sprzed %(date)s są nieznane i nie zostały uwzględnione w "
+"tych sumach."
+
+msgid "Recorded"
+msgstr "Zarejestrowane"
+
+msgid "Estimated"
+msgstr "Szacowane"
+
+msgid "Lifetime"
+msgstr "Łącznie"
+
 msgid "Property and loan-to-value (LTV)"
 msgstr "Nieruchomość i wskaźnik LTV (loan-to-value)"
 
@@ -11696,6 +11740,19 @@ msgstr ""
 "Zaoszczędzone odsetki to odsetki w całym okresie bazowym minus odsetki w "
 "danym wariancie. Zaoszczędzone miesiące porównują liczbę płatności ze "
 "scenariuszem bazowym."
+
+#, python-format
+msgid "Interest and costs cover %(start)s to each row's payoff date."
+msgstr "Odsetki i koszty obejmują okres od %(start)s do dnia spłaty w każdym wierszu."
+
+msgid ""
+"Every row shares the same recorded and historical amounts; a what-if "
+"changes future payments only. Total interest and total paid combine "
+"recorded and estimated amounts."
+msgstr ""
+"Każdy wiersz współdzieli te same zarejestrowane i historyczne kwoty; "
+"scenariusz warunkowy zmienia tylko przyszłe płatności. Łączne odsetki i "
+"łączna zapłacona kwota łączą kwoty zarejestrowane i szacowane."
 
 msgid "Balance over time by scenario"
 msgstr "Saldo w czasie według scenariuszy"

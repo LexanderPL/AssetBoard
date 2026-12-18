@@ -9791,6 +9791,46 @@ msgstr ""
 msgid "Costs lifetime"
 msgstr ""
 
+msgid "Coverage and breakdown"
+msgstr ""
+
+#, python-format
+msgid "Interest and costs cover %(start)s to %(end)s."
+msgstr ""
+
+msgid "No interest or costs are covered yet."
+msgstr ""
+
+#, fuzzy, python-format
+msgid "%(num)d recorded payment on %(date)s."
+msgid_plural "%(num)d recorded payments on %(date)s."
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)d recorded payment from %(start)s to %(end)s."
+msgid_plural "%(num)d recorded payments from %(start)s to %(end)s."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "No recorded payments in the covered period."
+msgstr ""
+
+#, python-format
+msgid ""
+"Interest and costs before %(date)s are unknown and are not included in "
+"these totals."
+msgstr ""
+
+msgid "Recorded"
+msgstr ""
+
+msgid "Estimated"
+msgstr ""
+
+msgid "Lifetime"
+msgstr ""
+
 msgid "Property and loan-to-value (LTV)"
 msgstr ""
 
@@ -10625,6 +10665,16 @@ msgid ""
 "Interest saved is the baseline's lifetime interest minus the variation's "
 "lifetime interest. Months saved compares the number of payments with the "
 "baseline."
+msgstr ""
+
+#, python-format
+msgid "Interest and costs cover %(start)s to each row's payoff date."
+msgstr ""
+
+msgid ""
+"Every row shares the same recorded and historical amounts; a what-if "
+"changes future payments only. Total interest and total paid combine "
+"recorded and estimated amounts."
 msgstr ""
 
 msgid "Balance over time by scenario"

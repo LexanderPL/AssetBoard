@@ -944,6 +944,7 @@ def _detail_context(
         "schedule_data": data,
         "schedule": data.schedule,
         "summary": data.summary,
+        "lifetime": data.lifetime,
         "schedule_page": page,
         "schedule_view": schedule_view,
         "charts": charts,

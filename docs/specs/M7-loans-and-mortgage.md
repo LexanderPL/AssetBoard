@@ -691,3 +691,33 @@ pay interest only on the money actually drawn; during the first years I may pay 
 - Archive export/import and the restore rollback cover `loan_transfers.csv`; the 1.6 golden
   archive still reads with the documented defaults and a 1.7 golden archive exercises a
   tranched loan.
+
+### As built (lifetime totals, #484)
+
+- `domain/loans.py` adds pure `summarize_lifetime()` with `LoanLifetimeSummary` and
+  `RecordedLoanPayment`. `summarize_schedule()` stays checkpoint-forward and unchanged for
+  remaining interest/costs; the new fields add `coverage_start` / `coverage_end`, `prior_unknown`
+  (also exposed as prior interest/cost flags), recorded/estimated/lifetime totals and the
+  remaining totals. Recorded payments dated on or before `as_of` are known history: an
+  installment on a projected row's date replaces that row once (several payments on the date
+  aggregate), while off-cycle installments and overpayment-only rows remain unmatched recorded
+  history that does not remove projected rows; overpayments count toward paid without inventing
+  interest or costs. Later-dated recorded payments are excluded.
+- `services/loan_schedule.py` replays original-balance projections from origination across
+  matching, changed and off-cycle checkpoints and keeps prior segments. A current-balance loan
+  starts coverage at its earliest checkpoint and marks the prefix unknown; an earlier segment
+  that cannot be projected is discarded conservatively and the prefix before the next usable
+  checkpoint stays unknown. Tranched coverage starts at the first transfer; no-transfer stays
+  not drawn. `LoanScheduleData.lifetime` carries the summary while `summary` remains
+  `summarize_schedule(schedule, as_of)`.
+- `services/loan_scenarios.py` builds the replay and recorded payments once and shares them
+  across baseline, current, saved and what-if rows; variations apply only forward. `total_interest`
+  is lifetime interest, `interest_saved` remains the lifetime interest difference and
+  `total_paid` uses recorded plus estimated amounts. The overview and scenario templates add
+  accessible coverage notes, the recorded/estimated/lifetime breakdown, recorded count/date
+  range and the unknown-prefix note; routes contain no finance math. Tests cover the exact
+  €120,000 / 6% / 24-month regression (€1,176.41 history + €6,466.95 forward = €7,643.36
+  lifetime, €6,466.95 remaining), costs, original/current entry, repeated/off-cycle/changed
+  and unreplayable segments, matching/multiple/unmatched recorded payments, scenarios,
+  tranches, English/Polish HTML and browser coverage at 390/1440. No schema, migration,
+  archive-format or dependency change was needed.
