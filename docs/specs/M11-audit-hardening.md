@@ -40,9 +40,9 @@ new strings are translated; no release tag or image publish while the owner's v1
   All-zero daily nets return `NO_CASHFLOWS`, one-sign flows return `NO_SIGN_CHANGE` (including a
   cancelling first day followed only by a positive flow), and ambiguous, multiple, tangent or
   unresolved roots outside the bounded finite domain above -1 return `NO_SOLUTION`. Valid zero
-  and negative returns remain valid. One sign change has a unique root; flows with multiple
-  sign changes are isolated by derivative recursion and accepted only for one verified simple
-  root. Dividends and closing values on the same date net in `xirr()`, while
+  and negative returns remain valid. One sign change has at most one root in the supported
+  domain. For multiple sign changes, root isolation has a fixed work budget and accepts only
+  one verified simple root. Dividends and closing values on the same date net in `xirr()`, while
   `cashflows_for_period()` stays event-level. Undefined period returns show “—” plus a translated
   reason note; incomplete rows keep the Incomplete data badge.
 - **SEC-02:** the per-email bucket counts failures only; a successful sign-in releases its own

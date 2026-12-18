@@ -42,6 +42,7 @@ _XIRR_MIN_RATE = Decimal("-0.999999")
 _XIRR_MAX_RATE = Decimal("1000000")
 _XIRR_X_TOLERANCE = Decimal("1e-40")
 _XIRR_ZERO_RELATIVE_TOLERANCE = Decimal("1e-40")
+_XIRR_ISOLATION_TERM_LIMIT = 30_000
 
 
 class _XirrUnresolved(Exception):
@@ -467,6 +468,16 @@ class _ExpRoot:
     multiple: bool = False
 
 
+@dataclass(slots=True)
+class _IsolationBudget:
+    remaining: int
+
+    def consume(self, terms: int) -> None:
+        self.remaining -= terms
+        if self.remaining < 0:
+            raise _XirrUnresolved
+
+
 def _normalise_coefficients(coeffs: Sequence[Decimal]) -> tuple[Decimal, ...]:
     peak = max(abs(coeff) for coeff in coeffs)
     if peak == 0:
@@ -486,9 +497,14 @@ def _sign_changes(coeffs: Sequence[Decimal]) -> int:
 
 
 def _exp_evaluate(
-    coeffs: Sequence[Decimal], days: Sequence[int], x: Decimal
+    coeffs: Sequence[Decimal],
+    days: Sequence[int],
+    x: Decimal,
+    budget: _IsolationBudget | None = None,
 ) -> tuple[Decimal, Decimal, Decimal]:
     """Evaluate sum(c_i * e^(d_i x)), its derivative and sum(abs(terms)) in one pass."""
+    if budget is not None:
+        budget.consume(len(coeffs))
     z = x.exp()
     value = Decimal(0)
     slope = Decimal(0)
@@ -512,6 +528,7 @@ def _solve_bracket(
     high: Decimal,
     low_value: Decimal,
     high_value: Decimal,
+    budget: _IsolationBudget | None,
 ) -> Decimal:
     """Deterministic Newton with a bracket fallback; never returns an unverified seed."""
     if low_value == 0:
@@ -522,7 +539,7 @@ def _solve_bracket(
         raise _XirrUnresolved
     x = Decimal(0) if low < 0 < high else (low + high) / 2
     for _ in range(_XIRR_MAX_ITERATIONS):
-        value, slope, scale = _exp_evaluate(coeffs, days, x)
+        value, slope, scale = _exp_evaluate(coeffs, days, x, budget)
         if _is_zero_value(value, scale):
             return x
         if (value > 0) == (low_value > 0):
@@ -535,7 +552,7 @@ def _solve_bracket(
         if candidate is None or not candidate.is_finite() or not (low < candidate < high):
             candidate = (low + high) / 2
         if abs(candidate - x) <= _XIRR_X_TOLERANCE:
-            candidate_value, _, candidate_scale = _exp_evaluate(coeffs, days, candidate)
+            candidate_value, _, candidate_scale = _exp_evaluate(coeffs, days, candidate, budget)
             if _is_zero_value(candidate_value, candidate_scale):
                 return candidate
             candidate = (low + high) / 2
@@ -548,9 +565,10 @@ def _simple_roots_in_interval(
     days: Sequence[int],
     low: Decimal,
     high: Decimal,
+    budget: _IsolationBudget | None,
 ) -> tuple[_ExpRoot, ...]:
-    low_value, _, low_scale = _exp_evaluate(coeffs, days, low)
-    high_value, _, high_scale = _exp_evaluate(coeffs, days, high)
+    low_value, _, low_scale = _exp_evaluate(coeffs, days, low, budget)
+    high_value, _, high_scale = _exp_evaluate(coeffs, days, high, budget)
     low_zero = _is_zero_value(low_value, low_scale)
     high_zero = _is_zero_value(high_value, high_scale)
     if low_zero and high_zero:
@@ -561,7 +579,7 @@ def _simple_roots_in_interval(
         return (_ExpRoot(high),)
     if (low_value > 0) == (high_value > 0):
         return ()
-    root = _solve_bracket(coeffs, days, low, high, low_value, high_value)
+    root = _solve_bracket(coeffs, days, low, high, low_value, high_value, budget)
     return (_ExpRoot(root),)
 
 
@@ -570,6 +588,7 @@ def _isolate_exp_roots(
     days: Sequence[int],
     low: Decimal,
     high: Decimal,
+    budget: _IsolationBudget | None,
 ) -> tuple[_ExpRoot, ...]:
     """Isolate all roots of sum(c_i e^(d_i x)) in [low, high] by derivative recursion.
 
@@ -578,7 +597,13 @@ def _isolate_exp_roots(
     have at most one simple root, so recursion stops there; otherwise roots of the derivative
     partition the domain into monotonic intervals. Critical points where the function is
     within relative tolerance of zero are marked multiple/tangent instead of accepted.
+
+    Charge each level for its coefficient work as well as each evaluation. The number of
+    coefficients falls by one per level, so the fixed budget bounds recursion depth and
+    total work even when the intervals contain no roots.
     """
+    if budget is not None:
+        budget.consume(len(coeffs))
     if len(coeffs) == 1:
         return ()
     normalised = _normalise_coefficients(coeffs)
@@ -597,13 +622,13 @@ def _isolate_exp_roots(
     if changes == 0:
         return ()
     if changes == 1:
-        return _simple_roots_in_interval(normalised, days, low, high)
+        return _simple_roots_in_interval(normalised, days, low, high, budget)
 
     derivative_coeffs = tuple(
         normalised[index] * days[index] for index in range(1, len(normalised))
     )
     derivative_days = tuple(days[index] - days[1] for index in range(1, len(days)))
-    critical = _isolate_exp_roots(derivative_coeffs, derivative_days, low, high)
+    critical = _isolate_exp_roots(derivative_coeffs, derivative_days, low, high, budget)
 
     points = [low]
     for root in critical:
@@ -613,7 +638,7 @@ def _isolate_exp_roots(
             continue
         points.append(root.x)
     points.append(high)
-    evaluations = [_exp_evaluate(normalised, days, point) for point in points]
+    evaluations = [_exp_evaluate(normalised, days, point, budget) for point in points]
     zeros = [_is_zero_value(value, scale) for value, _, scale in evaluations]
     roots: list[_ExpRoot] = []
     for index, is_zero in enumerate(zeros):
@@ -638,6 +663,7 @@ def _isolate_exp_roots(
             points[index + 1],
             left_value,
             right_value,
+            budget,
         )
         roots.append(_ExpRoot(root))
     roots.sort(key=lambda root: root.x)
@@ -681,7 +707,8 @@ def xirr(cashflows: Sequence[CashFlow], *, day_count: int = 365) -> XirrResult:
             context.prec = max(context.prec, _DECIMAL_PRECISION)
             x_low = -((Decimal(1) + _XIRR_MAX_RATE).ln()) / Decimal(day_count)
             x_high = -((Decimal(1) + _XIRR_MIN_RATE).ln()) / Decimal(day_count)
-            roots = _isolate_exp_roots(coefficients, days, x_low, x_high)
+            budget = _IsolationBudget(_XIRR_ISOLATION_TERM_LIMIT) if sign_changes > 1 else None
+            roots = _isolate_exp_roots(coefficients, days, x_low, x_high, budget)
             if len(roots) != 1:
                 return XirrResult(None, XirrFailure.NO_SOLUTION)
             root = roots[0]

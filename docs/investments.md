@@ -512,10 +512,10 @@ time, and the money-weighted return for standard periods. It is read-only.
   because there are no cash flows; flows with only one sign are undefined because there is no
   sign change (a cancelling first day followed only by a positive flow is one example). A zero
   return and a negative return are valid and display normally. XIRR uses actual/365 and a
-  bounded finite rate domain above -1. With at most one change of sign the sequence has one
-  unique root; flows with multiple sign changes are root-isolated and only a single verified,
-  non-tangent root is accepted. Ambiguous multiple roots, tangent/multiple roots, no root or a
-  rate outside the supported domain are undefined; an ambiguous flow is never guessed. Periods
+  bounded finite rate domain above -1. With one change of sign the sequence has at most one
+  root in that domain. For flows with several sign changes, the solver accepts a single
+  verified, non-tangent root within a fixed work budget. Multiple roots, tangent roots, rates
+  outside the supported domain and results the solver cannot verify are undefined. Periods
   shorter than 365 days show the period money-weighted return,
   `(1 + annual rate)^(days/365) − 1`, labelled *Period return*; periods of 365 days or more
   (1 year, or an all-time history at least that long) show the annualised XIRR. An undefined

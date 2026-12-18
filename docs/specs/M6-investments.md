@@ -367,10 +367,11 @@ Property tests: class totals sum exactly to the portfolio total; allocation weig
 drops zero-net dates, then applies the date and sign checks before solving. All-zero daily nets
 return `NO_CASHFLOWS`, one-sign flows return `NO_SIGN_CHANGE` (including a cancelling first day
 followed only by a positive flow), and ambiguous, multiple, tangent or unresolved roots return
-`NO_SOLUTION`. Valid zero and negative returns are kept. With at most one sign change the root
-is unique; flows with multiple sign changes are isolated by derivative recursion and only a
-single verified simple root in the bounded finite domain above -1 is accepted. Dividends and a
-closing value on the same date net together, while `cashflows_for_period()` keeps emitting
+`NO_SOLUTION`. Valid zero and negative returns are kept. With one sign change there is at most
+one root in the supported domain. For multiple sign changes, derivative recursion is bounded
+by a fixed work budget and accepts only a verified simple root in the finite domain above -1.
+Dividends and a closing value on the same date net together, while
+`cashflows_for_period()` keeps emitting
 event-level flows. The performance table shows “—” with a translated reason note for undefined
 XIRR and keeps **Incomplete data** for incomplete rows.
 

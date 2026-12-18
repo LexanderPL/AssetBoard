@@ -238,6 +238,32 @@ def test_xirr_nets_same_day_flows_to_their_total() -> None:
     assert netted.rate == base.rate
 
 
+def test_xirr_bounds_work_for_a_large_alternating_history() -> None:
+    flows = [
+        CashFlow(DAY + timedelta(days=index), Money(-1_000 if index % 2 == 0 else 1_000, BASE))
+        for index in range(1_100)
+    ]
+
+    result = xirr(flows)
+
+    assert result.rate is None
+    assert result.reason is XirrFailure.NO_SOLUTION
+
+
+def test_xirr_still_solves_a_large_history_with_one_sign_change() -> None:
+    flows = [CashFlow(DAY + timedelta(days=index), Money(-1_000, BASE)) for index in range(1_100)]
+    flows.append(CashFlow(DAY + timedelta(days=1_100), Money(1_200_000, BASE)))
+
+    result = xirr(flows)
+
+    assert result.rate is not None and result.rate > 0
+    residual = sum(
+        flow.amount.amount_minor / (1 + result.rate) ** (Decimal((flow.date - DAY).days) / 365)
+        for flow in flows
+    )
+    assert abs(residual) < Decimal("0.0000001")
+
+
 def test_xirr_undefined_reasons() -> None:
     assert xirr(()).reason is XirrFailure.NO_CASHFLOWS
     same_sign = xirr(
