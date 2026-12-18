@@ -1272,9 +1272,9 @@ def test_partial_wizard_suggestions_render_and_copy_in_polish(owner) -> None:
         income_card = suggestion_html(text, "income")
         expenses_card = suggestion_html(text, "expenses")
         assert "Niepełny rok" in income_card and "Niepełny rok" in expenses_card
-        assert "Zapisana suma" in income_card and "Przeliczona kwota roczna" in income_card
-        assert "Zapisano w 4 z 12 miesięcy z danymi (brakuje 8)." in income_card
-        assert "Użyj zapisanej sumy jako rocznej" in income_card
+        assert "Zarejestrowana suma" in income_card and "Przeliczona kwota roczna" in income_card
+        assert "Zarejestrowano w 4 z 12 miesięcy (brakuje 8)." in income_card
+        assert "Użyj zarejestrowanej sumy jako rocznej" in income_card
         assert "Użyj przeliczonej kwoty rocznej" in income_card
         assert "Use recorded total as a full year" not in income_card
         assert "Use scaled annual estimate" not in income_card
@@ -1299,7 +1299,7 @@ def test_partial_wizard_suggestions_render_and_copy_in_polish(owner) -> None:
         assert 'name="income_manual" value="60000,00"' in copied
         assert 'data-fire-suggestion-selected="recorded"' in copied
         assert (
-            "Używanie zapisanej sumy jako rocznej. Zakłada to, że w brakujących "
+            "Używasz zarejestrowanej sumy jako rocznej. Zakłada to, że w brakujących "
             "miesiącach nie było dochodu." in copied
         )
     finally:

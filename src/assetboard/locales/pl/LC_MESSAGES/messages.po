@@ -8153,7 +8153,9 @@ msgstr "Siatka zawsze używa zapisanego planu, a nie niezapisanych zmian."
 
 #, python-format
 msgid "Saved: %(amount)s. This matches the recorded total used as a full year."
-msgstr "Zapisano: %(amount)s. To odpowiada zapisanej sumie przyjętej jako roczna."
+msgstr ""
+"Zapisano: %(amount)s. To odpowiada zarejestrowanej sumie przyjętej jako "
+"roczna."
 
 #, python-format
 msgid "Saved: %(amount)s. This matches the scaled annual estimate."
@@ -8164,8 +8166,8 @@ msgid ""
 "Saved: %(amount)s. This differs from both the recorded total and the "
 "scaled annual estimate; the saved amount changes only when you save."
 msgstr ""
-"Zapisano: %(amount)s. To różni się zarówno od zapisanej sumy, jak i od "
-"przeliczonej kwoty rocznej; zapisana kwota zmienia się dopiero po "
+"Zapisano: %(amount)s. To różni się zarówno od zarejestrowanej sumy, jak i"
+" od przeliczonej kwoty rocznej; zapisana kwota zmienia się dopiero po "
 "zapisaniu."
 
 #, python-format
@@ -8188,25 +8190,25 @@ msgid "for %(label)s"
 msgstr "dla: %(label)s"
 
 msgid "Recorded total"
-msgstr "Zapisana suma"
+msgstr "Zarejestrowana suma"
 
 #, python-format
 msgid ""
 "Recorded in %(months)d of 12 months with data (%(missing)d missing). "
 "Using it as a full year assumes the missing months have no income."
 msgstr ""
-"Zapisano w %(months)d z 12 miesięcy z danymi (brakuje %(missing)d). "
-"Przyjęcie tej kwoty jako rocznej oznacza, że w brakujących miesiącach nie"
-" było dochodu."
+"Zarejestrowano w %(months)d z 12 miesięcy (brakuje %(missing)d). "
+"Przyjęcie tej sumy jako rocznej oznacza, że w brakujących miesiącach nie "
+"było dochodu."
 
 #, python-format
 msgid ""
 "Recorded in %(months)d of 12 months with data (%(missing)d missing). "
 "Using it as a full year assumes the missing months have no expenses."
 msgstr ""
-"Zapisano w %(months)d z 12 miesięcy z danymi (brakuje %(missing)d). "
-"Przyjęcie tej kwoty jako rocznej oznacza, że w brakujących miesiącach nie"
-" było wydatków."
+"Zarejestrowano w %(months)d z 12 miesięcy (brakuje %(missing)d). "
+"Przyjęcie tej sumy jako rocznej oznacza, że w brakujących miesiącach nie "
+"było wydatków."
 
 msgid "Scaled annual estimate"
 msgstr "Przeliczona kwota roczna"
@@ -8219,7 +8221,7 @@ msgstr ""
 "wyglądają jak miesiące z danymi."
 
 msgid "Use recorded total as a full year"
-msgstr "Użyj zapisanej sumy jako rocznej"
+msgstr "Użyj zarejestrowanej sumy jako rocznej"
 
 msgid "Use scaled annual estimate"
 msgstr "Użyj przeliczonej kwoty rocznej"
@@ -8228,21 +8230,21 @@ msgid ""
 "Using the recorded total as a full year. This assumes the missing months "
 "have no income."
 msgstr ""
-"Używanie zapisanej sumy jako rocznej. Zakłada to, że w brakujących "
+"Używasz zarejestrowanej sumy jako rocznej. Zakłada to, że w brakujących "
 "miesiącach nie było dochodu."
 
 msgid ""
 "Using the recorded total as a full year. This assumes the missing months "
 "have no expenses."
 msgstr ""
-"Używanie zapisanej sumy jako rocznej. Zakłada to, że w brakujących "
+"Używasz zarejestrowanej sumy jako rocznej. Zakłada to, że w brakujących "
 "miesiącach nie było wydatków."
 
 msgid ""
 "Using the scaled annual estimate. This assumes the missing months look "
 "like the months with data."
 msgstr ""
-"Używanie przeliczonej kwoty rocznej. Zakłada to, że brakujące miesiące "
+"Używasz przeliczonej kwoty rocznej. Zakłada to, że brakujące miesiące "
 "wyglądają jak miesiące z danymi."
 
 msgid "Partial year"

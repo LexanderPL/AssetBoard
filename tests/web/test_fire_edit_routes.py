@@ -1900,13 +1900,13 @@ def test_partial_edit_suggestions_render_in_polish(owner) -> None:
     income = suggestion_html(text, "income")
     expenses = suggestion_html(text, "expenses")
     assert "Niepełny rok" in income and "Niepełny rok" in expenses
-    assert "Zapisana suma" in income and "Przeliczona kwota roczna" in income
-    assert "Zapisano w 4 z 12 miesięcy z danymi (brakuje 8)." in income
-    assert "Użyj zapisanej sumy jako rocznej" in income
+    assert "Zarejestrowana suma" in income and "Przeliczona kwota roczna" in income
+    assert "Zarejestrowano w 4 z 12 miesięcy (brakuje 8)." in income
+    assert "Użyj zarejestrowanej sumy jako rocznej" in income
     assert "Użyj przeliczonej kwoty rocznej" in income
     assert 'data-suggested-input="60000,00"' in income
     assert 'data-suggested-input="180000,00"' in income
-    assert "To odpowiada zapisanej sumie przyjętej jako roczna." in income
+    assert "To odpowiada zarejestrowanej sumie przyjętej jako roczna." in income
     assert "To odpowiada przeliczonej kwocie rocznej." in expenses
     assert "Use recorded total as a full year" not in text
     assert "Scaled annual estimate" not in text
