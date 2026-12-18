@@ -44,10 +44,12 @@ variable under `environment:`. Compose publishes the app on
 
 ## Upgrade
 
-Back up first ([Backups](../deployment.md#backups)), then point `ASSETBOARD_IMAGE` at the new
-version and run `docker compose -f compose.example.yaml up -d --no-build`. Pending database
-migrations are applied at startup. Read the [Upgrading](../deployment.md#upgrading) notes for the
-versions you skip.
+Back up first ([Backups](../deployment.md#backups)), and run the isolated
+[recovery drill](../backup.md#recovery-drill) against a scratch copy. Then point
+`ASSETBOARD_IMAGE` at the new version and run
+`docker compose -f compose.example.yaml up -d --no-build`. Pending database migrations are
+applied at startup. Read the [Upgrading](../deployment.md#upgrading) notes for the versions you
+skip.
 
 ## Proxmox
 

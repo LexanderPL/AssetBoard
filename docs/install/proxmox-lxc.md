@@ -136,9 +136,10 @@ Two layers, use both:
 
 1. Optionally take a snapshot first: the container's **Snapshots** → **Take Snapshot** (needs
    storage with snapshot support, such as LVM-thin or ZFS; the default `local-lvm` has it).
-2. In the container, run the new release's `install-debian.sh` as in
+2. Rehearse the isolated [recovery drill](../backup.md#recovery-drill) against a scratch copy.
+3. In the container, run the new release's `install-debian.sh` as in
    [Upgrade](native.md#upgrade). It backs up the database before it changes anything.
-3. Keep the container's Debian up to date: `apt update && apt full-upgrade -y` from time to time.
+4. Keep the container's Debian up to date: `apt update && apt full-upgrade -y` from time to time.
 
 ## Troubleshooting
 

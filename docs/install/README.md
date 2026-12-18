@@ -36,7 +36,8 @@ troubleshooting.
   token printed in the log at startup ("Generated first-run setup token"); each guide says where
   to find that log.
 - **Upgrades** migrate the database automatically (`ASSETBOARD_AUTO_MIGRATE=true`, the default),
-  or with `assetboard migrate`. Take a backup first; the native install script does that for you.
+  or with `assetboard migrate`. Take a backup first and run the isolated
+  [recovery drill](../backup.md#recovery-drill); the native install script backs up for you.
 - **No outgoing requests by default.** The app calls out only for features you configure (sign-in
   providers, email, notifications). To hear about new releases, an administrator can turn on
   **Check for updates** under Instance settings: one request a day to the GitHub releases API,

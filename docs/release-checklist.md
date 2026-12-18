@@ -99,7 +99,11 @@ docker build --build-arg VERSION=v${VERSION} -t assetboard:release-candidate .
 
   It takes a consistent online SQLite backup plus `secret_key`, restores them with
   `assetboard restore` into a clean volume, signs in with the original account and compares the
-  data and key hash.
+  data and key hash. Also rehearse the isolated [recovery drill](backup.md#recovery-drill) (this
+  synthetic check, or a scratch copy of a real backup) and record the result in the
+  [recovery drill record](#recovery-drill-record) below; it is maintenance evidence for
+  [#83](https://github.com/LexanderPL/AssetBoard/issues/83), not a substitute for these v1.0
+  rows.
 
 - [ ] Forward-only migrations on a copy of demo data. Keep this older-schema rehearsal separate
       from the previous-release upgrade above: use `OLDER_SCHEMA_TAG`, whose schema predates the
@@ -305,6 +309,16 @@ reason.
 Manifest digest: `sha256:________________`
 
 Release URL: `________________`
+
+## Recovery drill record
+
+Maintenance record for the repeatable [recovery drill](backup.md#recovery-drill), tracked in
+[#83 — F9.8 Release v1.0](https://github.com/LexanderPL/AssetBoard/issues/83). This is **not** a
+v1.0 release checklist row and does not tick or replace any step above.
+
+| Date / operator | Source (synthetic or scratch backup) | Command(s) | Result | Notes |
+| --- | --- | --- | --- | --- |
+|  |  | `scripts/release_checks.sh backup-restore <image>` and the read-only verification block |  |  |
 
 ## Failure handling
 

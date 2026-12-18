@@ -539,7 +539,9 @@ pre-tag and post-publish sequence, including the operator-only tag and publish s
 ### Upgrading to 1.0.0
 
 - **Back up first.** Stop the app and copy the whole data directory (the database with its
-  `-wal`/`-shm` files and `secret_key`), or use the in-app backup before upgrading. See
+  `-wal`/`-shm` files and `secret_key`), or use the in-app backup before upgrading. Rehearse the
+  isolated [recovery drill](backup.md#recovery-drill) in a scratch directory (or run its
+  synthetic `scripts/release_checks.sh` checks) before you upgrade. See
   [Backups](#backups) and [Backups and restore](backup.md).
 - **Migrations run on the first start.** `ASSETBOARD_AUTO_MIGRATE` is `true` by default and in
   `compose.example.yaml`. The log shows `database migrations applied at startup: <from> -> <to>`

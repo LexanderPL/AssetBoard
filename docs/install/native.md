@@ -186,8 +186,10 @@ and the command's `--password-stdin` option.
 
 ## Upgrade
 
-Read the [Upgrading](../deployment.md#upgrading) notes, then run the new release's script the same
-way as the first install (download, check, read), with the new version:
+Read the [Upgrading](../deployment.md#upgrading) notes and rehearse the isolated
+[recovery drill](../backup.md#recovery-drill) against a scratch copy before upgrading, then run
+the new release's script the same way as the first install (download, check, read), with the
+new version:
 
 ```bash
 bash install-debian.sh --version X.Y.Z
