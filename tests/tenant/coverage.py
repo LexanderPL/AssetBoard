@@ -434,7 +434,14 @@ EXTRA_METHOD_COVERAGE: dict[tuple[str, str], str] = {
     },
     **{
         ("LoanPaymentRepository", method): "test_loan_queries_stay_in_their_workspace"
-        for method in ("create", "for_loan", "get_for_loan", "for_loan_on_date")
+        for method in (
+            "create",
+            "for_loan",
+            "get_for_loan",
+            "for_loan_on_date",
+            "reconciled_for_loans",
+            "has_planned_overpayment",
+        )
     },
     **{
         ("FireScenarioRepository", method): "test_fire_queries_stay_in_their_workspace"
