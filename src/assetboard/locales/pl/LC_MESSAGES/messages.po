@@ -3139,8 +3139,12 @@ msgstr "Nieaktualny kurs walutowy"
 msgid "This month: in vs out"
 msgstr "Ten miesiąc: wpływy i wydatki"
 
-msgid "The current month's income, spending and what is left."
-msgstr "Przychody, wydatki i pozostała kwota w bieżącym miesiącu."
+msgid ""
+"The current month's earnings, spending, saved / invested and what is left"
+" from earnings; withdrawals from savings are not included."
+msgstr ""
+"Zarobki, wydatki, zaoszczędzone / zainwestowane oraz to, co zostało z "
+"zarobków w bieżącym miesiącu; wypłaty z oszczędności nie są uwzględniane."
 
 msgid "This month: expenses by category"
 msgstr "Ten miesiąc: wydatki według kategorii"
@@ -9904,6 +9908,14 @@ msgid "Return"
 msgstr "Stopa zwrotu"
 
 msgid ""
+"Year to date opens at the previous 31 December close, so trades and "
+"dividends on 1 January count as this year's flows."
+msgstr ""
+"Okres „od początku roku” zaczyna się od zamknięcia z 31 grudnia "
+"poprzedniego roku, więc transakcje i dywidendy z 1 stycznia są liczone "
+"jako tegoroczne przepływy."
+
+msgid ""
 "No dated investment transactions yet. Record a purchase to see "
 "performance."
 msgstr "Brak transakcji inwestycyjnych z datą. Zapisz zakup, aby zobaczyć wyniki."
@@ -12319,17 +12331,20 @@ msgstr "Razem wpływy"
 #, python-format
 msgid ""
 "Earned %(earned)s: spent %(spent)s, saved or invested %(saved)s, left "
-"%(net)s."
+"from earnings %(net)s."
 msgstr ""
 "Zarobiono %(earned)s: wydano %(spent)s, zaoszczędzono lub zainwestowano "
-"%(saved)s, zostało %(net)s."
+"%(saved)s, zostało z zarobków %(net)s."
 
 #, python-format
 msgid "Spending and saving exceed earnings by %(amount)s."
 msgstr "Wydatki i oszczędności przekraczają zarobki o %(amount)s."
 
-msgid "Left"
-msgstr "Zostało"
+msgid "Left from earnings"
+msgstr "Zostało z zarobków"
+
+msgid "Does not include withdrawals from savings."
+msgstr "Nie uwzględnia wypłat z oszczędności."
 
 #, python-format
 msgid "Forecast spent %(spent)s · forecast earned %(earned)s."
@@ -12377,12 +12392,14 @@ msgstr ""
 "zainwestowano %(saved)s."
 
 #, python-format
-msgid "Short by %(amount)s: more went out than came in."
-msgstr "Brakuje %(amount)s: wyszło więcej, niż wpłynęło."
+msgid "Short by %(amount)s including withdrawals: more went out than came in."
+msgstr ""
+"Brakuje %(amount)s z uwzględnieniem wypłat z oszczędności: wyszło więcej,"
+" niż wpłynęło."
 
 #, python-format
-msgid "Left %(amount)s."
-msgstr "Zostało %(amount)s."
+msgid "Left %(amount)s including withdrawals."
+msgstr "Zostało %(amount)s z uwzględnieniem wypłat z oszczędności."
 
 #, python-format
 msgid ""
@@ -12394,12 +12411,16 @@ msgstr ""
 "zaoszczędzone lub zainwestowane %(saved)s)."
 
 #, python-format
-msgid "If everything pending arrives, short by %(amount)s."
-msgstr "Jeśli wszystko oczekujące wpłynie, zabraknie %(amount)s."
+msgid "If everything pending arrives, short by %(amount)s including withdrawals."
+msgstr ""
+"Jeśli wszystko oczekujące wpłynie, zabraknie %(amount)s z uwzględnieniem "
+"wypłat z oszczędności."
 
 #, python-format
-msgid "If everything pending arrives, left %(amount)s."
-msgstr "Jeśli wszystko oczekujące wpłynie, zostanie %(amount)s."
+msgid "If everything pending arrives, left %(amount)s including withdrawals."
+msgstr ""
+"Jeśli wszystko oczekujące wpłynie, zostanie %(amount)s z uwzględnieniem "
+"wypłat z oszczędności."
 
 msgid "In"
 msgstr "Wpływy"
@@ -12408,16 +12429,26 @@ msgstr "Wpływy"
 msgid "earned %(earned)s + withdrawn %(withdrawn)s"
 msgstr "zarobione %(earned)s + wypłacone z oszczędności %(withdrawn)s"
 
-msgid "Short by"
-msgstr "Brakuje"
+msgid "Short by including withdrawals"
+msgstr "Brakuje, wliczając wypłaty z oszczędności"
+
+msgid "Left including withdrawals"
+msgstr "Zostało, wliczając wypłaty z oszczędności"
 
 #, python-format
-msgid "short by %(amount)s if everything pending arrives"
-msgstr "zabraknie %(amount)s, jeśli wszystko oczekujące wpłynie"
+msgid "short by %(amount)s including withdrawals if everything pending arrives"
+msgstr ""
+"zabraknie %(amount)s z uwzględnieniem wypłat z oszczędności, jeśli "
+"wszystko oczekujące wpłynie"
 
 #, python-format
-msgid "%(amount)s if everything pending arrives"
-msgstr "%(amount)s, jeśli wszystko oczekujące wpłynie"
+msgid "%(amount)s including withdrawals if everything pending arrives"
+msgstr ""
+"%(amount)s z uwzględnieniem wypłat z oszczędności, jeśli wszystko "
+"oczekujące wpłynie"
+
+msgid "Includes withdrawals from savings."
+msgstr "Uwzględnia wypłaty z oszczędności."
 
 msgid "Striped: pending, not confirmed yet"
 msgstr "Paski: oczekujące, jeszcze niepotwierdzone"
@@ -16630,4 +16661,16 @@ msgstr "Usuń obszar roboczy…"
 
 #~ msgid "Not defined for this rule: it does not use a net-worth target."
 #~ msgstr "Nieokreślony dla tej reguły: nie używa celu wartości netto."
+
+#~ msgid "The current month's income, spending and what is left."
+#~ msgstr "Przychody, wydatki i pozostała kwota w bieżącym miesiącu."
+
+#~ msgid "Left"
+#~ msgstr "Zostało"
+
+#~ msgid "Left %(amount)s."
+#~ msgstr "Zostało %(amount)s."
+
+#~ msgid "Short by"
+#~ msgstr "Brakuje"
 

@@ -107,6 +107,12 @@ The app listens only inside the container (`127.0.0.1`). Pick one:
   (delete the `127.0.0.1`). Restart, then open `http://<container-ip>:8000`. Do not forward this
   port from your router to the internet; use a reverse proxy with HTTPS for that.
 
+Before exposing it to the internet, follow the
+[deployment profiles](../deployment.md#deployment-profiles): HTTPS behind the proxy, list only
+the proxy in `ASSETBOARD_TRUSTED_PROXIES`, enable administrator TOTP or provider MFA with tested
+recovery, and keep any public demo on its own instance/volume. See the
+[account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting).
+
 `ip -4 addr show eth0` in the container shows its address.
 
 ## 5. First run
@@ -136,9 +142,10 @@ Two layers, use both:
 
 1. Optionally take a snapshot first: the container's **Snapshots** → **Take Snapshot** (needs
    storage with snapshot support, such as LVM-thin or ZFS; the default `local-lvm` has it).
-2. In the container, run the new release's `install-debian.sh` as in
+2. Rehearse the isolated [recovery drill](../backup.md#recovery-drill) against a scratch copy.
+3. In the container, run the new release's `install-debian.sh` as in
    [Upgrade](native.md#upgrade). It backs up the database before it changes anything.
-3. Keep the container's Debian up to date: `apt update && apt full-upgrade -y` from time to time.
+4. Keep the container's Debian up to date: `apt update && apt full-upgrade -y` from time to time.
 
 ## Troubleshooting
 

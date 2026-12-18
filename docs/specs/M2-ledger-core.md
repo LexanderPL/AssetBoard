@@ -400,7 +400,10 @@ Tests: unique per (month, category), copy never overwrites, closed-month protect
   **P1** positive is always favourable: expense `planned - actual`, income `actual - planned`,
   **saved / invested `actual - planned`, withdrawn from savings `planned - actual`** (the
   literal kind rule would invert both); **P2** `net = earned - spent - saved` as specified,
-  withdrawals are shown only as their own block total; **P3** one sort toggle for all blocks;
+  withdrawals are shown only in their own block and in the Month page's In (never in Home's
+  net: its label is "Left from earnings", with the note "Does not include withdrawals from
+  savings."; the Month page's left is "Left including withdrawals" or "Short by including
+  withdrawals" with the note "Includes withdrawals from savings."); **P3** one sort toggle for all blocks;
   **P4** the sort choice is kept per browser (cookie `summary_sort`, HttpOnly, SameSite=Lax,
   one year), not per account.
 - KPIs: earned (income/regular), spent (expense/regular), saved (expense/savings), net, savings
@@ -430,17 +433,20 @@ Tests: unique per (month, category), copy never overwrites, closed-month protect
   actuals only. The heading is "Summary".
 - **UI polish (owner, 2026-10-24), replacing the KPI cards and the bar look above:**
   - **Flow bar** instead of the five KPI boxes: one stacked SVG bar of what was earned, split
-    into Spent (danger), Saved / invested (primary) and Left = net (success);
+    into Spent (danger), Saved / invested (primary) and Left from earnings (success;
+    `earned - spent - saved`, excluding withdrawals from savings);
     `domain.summary.flow_bar` gives the positions on 0–1000, scaled to
     max(earned, spent + saved), each floored once from the exact ratio so the segments tile.
     When spending and saving exceed earnings, the bar scales to their sum, the part beyond
     earnings is hatched red (an SVG pattern) and a line marks earnings; net is then red. A
-    legend gives Earned (the total, above the bar), Spent, Saved / invested and Left with
-    their amounts (`data-kpi="earned|spent|saved|net"`), and the caption "Saved / invested
-    26.7% of income" the savings rate (`saved / earned`) (`data-kpi="savings-rate"`; no caption when nothing was earned,
-    so the "—" is gone). Screen readers get one sentence ("Earned …: spent …, saved or
-    invested …, left …." plus "Spending and saving exceed earnings by …." when they do); the
-    bar and the visual legend are hidden from them.
+    legend gives Earned (the total, above the bar), Spent, Saved / invested and Left from
+    earnings with their amounts (`data-kpi="earned|spent|saved|net"`), and the caption "Saved /
+    invested 26.7% of income" the savings rate (`saved / earned`; unchanged, never
+    `(earned - spent) / earned` or a withdrawal-adjusted rate) (`data-kpi="savings-rate"`; no caption when nothing was earned,
+    so the "—" is gone). A note under the legend reads "Does not include withdrawals from
+    savings." Screen readers get one sentence ("Earned …: spent …, saved or invested …,
+    left from earnings …." plus "Spending and saving exceed earnings by …." when they do); the
+    bar and the visual legend are hidden from them, and the note is readable text after them.
   - **Planned-vs-actual bars:** taller (16 px), an outlined track (`line-strong`, 3:1 against
     the card in both themes), the actual as a fill (primary; danger for expenses over plan,
     success for income over plan) and the plan as a dark `ink` line that overhangs the
@@ -453,8 +459,9 @@ Tests: unique per (month, category), copy never overwrites, closed-month protect
   the Month page:** the table has **Plan** (was "Planned"), **Actual** and **Difference**. The
   pending amount (F3.5's "expected": recurring items and income occurrences not yet
   confirmed) is part of Actual: a lighter second line "+ €1,200.00 pending" under the confirmed
-  amount, only when it is above zero, in rows, totals and the KPI legend (Left shows
-  "<forecast net> if everything pending arrives"). The forecast (actual + pending) is a hover
+  amount, only when it is above zero, in rows, totals and the KPI legend (Left including
+  withdrawals shows "<forecast net> including withdrawals if everything pending arrives", and
+  Short by including withdrawals says "short by … including withdrawals"). The forecast (actual + pending) is a hover
   and screen-reader detail only: the pending line's `title` and sr-only text "If everything
   pending arrives: X". Difference and the over-plan tint stay confirmed-only; when only actual
   + pending exceeds the plan (expense and income rows), a softer line "Over plan if everything
@@ -475,10 +482,13 @@ Tests: unique per (month, category), copy never overwrites, closed-month protect
   unchanged: `web.plan` only presents their numbers (`KpiView.forecast_saved` was unused and
   is removed).
 - **In and Out (owner, 2026-10-31, "option A"), the Month page only:** Out = spent +
-  saved / invested, In = earned + withdrawn from savings, left = In - Out ("Short by" when
-  negative). **Header:** "In vs out" ("Expected in vs expected out" for a future month), then
-  "In <amount>" with "earned A + withdrawn B" in muted text when something is withdrawn
-  (confirmed or pending), "+ X pending", and on the right "Left X" or, in red, "Short by X".
+  saved / invested, In = earned + withdrawn from savings, left = In - Out ("Short by including
+  withdrawals" when negative). **Header:** "In vs out" ("Expected in vs expected out" for a
+  future month), then "In <amount>" with "earned A + withdrawn B" in muted text when something
+  is withdrawn (confirmed or pending), "+ X pending", and on the right "Left including
+  withdrawals X" or, in red, "Short by including withdrawals X". A note under the legend reads
+  "Includes withdrawals from savings." The savings rate stays `saved / earned` with its
+  existing caption, unaffected by withdrawals.
   **Strip and bar** (`domain.summary.in_out_flow`, pure geometry with table tests and a
   hypothesis property): a thin strip (8 px) of where the money came from (earned, `success`;
   withdrawn from savings, the new `withdrawn` teal token, fills only) directly above the bar of
@@ -488,9 +498,13 @@ Tests: unique per (month, category), copy never overwrites, closed-month protect
   earnings line of the old bar are gone from the Month page. Pending parts are striped (left is
   solid while confirmed money in covers it); the confirmed-only twin (`data-pending-off`) is
   the same function without pending amounts. Legend: Earned, Withdrawn from savings (only when
-  something is withdrawn), Spent, Saved / invested, Left or Short by (with its value if
-  everything pending arrives). Screen readers get an sr-only list (In and its parts, Out and its
-  parts, Left or Short by, and the pending amounts). **Bars:** Out (plan = planned expenses +
+  something is withdrawn), Spent, Saved / invested, Left including withdrawals or Short by
+  including withdrawals (with its value including withdrawals if everything pending arrives;
+  the pending text names the measure, e.g. "€250.00 including withdrawals if everything
+  pending arrives" or "short by €50.00 including withdrawals if everything pending arrives").
+  Screen readers get an sr-only list (In and its parts, Out and its parts, Left including
+  withdrawals or Short by including withdrawals, and the pending amounts with the same
+  "including withdrawals" wording). **Bars:** Out (plan = planned expenses +
   planned savings) and In (plan = planned income + planned withdrawals; withdrawals do take a
   plan), worded "Out A (+ C pending) of B planned" / "In A (+ C pending) of B planned" (the
   pending part only when above zero; "(no plan)" without a plan). **Table:** two tables, money
@@ -514,6 +528,17 @@ Tests: unique per (month, category), copy never overwrites, closed-month protect
 - **Follow-up (review, 2026-10-19):** `web.plan.build_summary` reads twice per render
   (`services.budget.get_plan` for the transfer group and the copy banner, then
   `services.summary.month_summary`); fold them into one read when the summary grows.
+- **Clarified savings withdrawals (issue #502, 2026-12-18, presentation only):** the two
+  cash-left measures keep their different numbers and got distinct labels and notes. Home's
+  earned-only net (`earned - spent - saved`) is **Left from earnings** with the note "Does not
+  include withdrawals from savings."; its value stays signed (negative when overspent) and the
+  `data-kpi="net"` / flow hooks are unchanged. The Month page's `In - Out` is **Left including
+  withdrawals** or **Short by including withdrawals**, with the note "Includes withdrawals
+  from savings." Legend, header, inline note, sr-only text and pending forecasts all use those
+  labels/wording. The savings rate is unchanged in definition and caption: `saved / earned`,
+  never withdrawal-adjusted. The Home widget key (`month-in-out`) and title are unchanged; its
+  catalogue description now says the left is from earnings and excludes withdrawals from
+  savings. No domain, `in_out_flow`, `summarize_month` or view-model number changed.
 
 **As built (F2.4 part B: filtering the transaction tables by category)**
 - Every category name in the summary links to `/m/YYYY-MM?category=<id>#ledger`. Without
@@ -756,8 +781,9 @@ current month). `aria-current` is unchanged. The hrefs come from the template gl
 - **Home (`/`)** shows the current month (workspace time zone, from the Clock), headed with the
   month name and a link "Open month" to `/m/YYYY-MM`:
   - the **F2.4 flow bar** (the KPI design of PR #144): one stacked bar of the month's earned
-    income split into Spent / Saved / invested / Left, overspend hatched, captioned "Saved /
-    invested X% of income", rendered from the same partial as the Month page, not a copy;
+    income split into Spent / Saved / invested / Left from earnings (withdrawals from savings
+    are not included), overspend hatched, captioned "Saved / invested X% of income" (the
+    savings rate `saved / earned`), rendered from the same partial as the Month page, not a copy;
   - a **donut of the month's expenses by category** (actuals of `kind=expense,
     treatment=regular`) next to a **donut of income by category** (actuals of `kind=income,
     treatment=regular`). `savings` and `transfer` categories are in neither chart: there is no
@@ -856,8 +882,9 @@ current month). `aria-current` is unchanged. The hrefs come from the template gl
 4. **F9.1's dashboard cards go on this Home page** (see the note in F9.1): one landing page,
    not two.
 5. **"Flow bar"** means the F2.4 flow bar, the KPI design of PR #144: one stacked bar of earned
-   income split into Spent / Saved / invested / Left, overspend hatched, captioned "Saved /
-   invested X% of income".
+   income split into Spent / Saved / invested / Left from earnings (withdrawals from savings
+   are not included), overspend hatched, captioned "Saved / invested X% of income" (the savings
+   rate `saved / earned`).
 
 **Implementation notes (2026-10-25)**
 - `category_breakdown(summary, block, max_slices=8)`: beyond eight categories the smallest are

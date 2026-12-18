@@ -36,7 +36,8 @@ troubleshooting.
   token printed in the log at startup ("Generated first-run setup token"); each guide says where
   to find that log.
 - **Upgrades** migrate the database automatically (`ASSETBOARD_AUTO_MIGRATE=true`, the default),
-  or with `assetboard migrate`. Take a backup first; the native install script does that for you.
+  or with `assetboard migrate`. Take a backup first and run the isolated
+  [recovery drill](../backup.md#recovery-drill); the native install script backs up for you.
 - **No outgoing requests by default.** The app calls out only for features you configure (sign-in
   providers, email, notifications). To hear about new releases, an administrator can turn on
   **Check for updates** under Instance settings: one request a day to the GitHub releases API,
@@ -44,3 +45,15 @@ troubleshooting.
   shown at the bottom of the sidebar.
 - **Something does not work?** [Troubleshooting](../troubleshooting.md) starts with the log and
   health endpoints and links to the detailed guide for each symptom.
+
+## Before exposing it beyond your machine
+
+Every guide starts with loopback-only defaults for local-only use. Before exposing AssetBoard
+to the internet or an untrusted network (internet-facing use), choose a
+[deployment profile](../deployment.md#deployment-profiles): HTTPS behind a reverse proxy with a
+matching `ASSETBOARD_BASE_URL`, only the proxy's address in `ASSETBOARD_TRUSTED_PROXIES`,
+administrator TOTP or provider MFA with tested recovery, and a separate instance/volume if you
+enable the public demo. See the
+[account protection decisions](../security-checklist.md#account-protection-decisions-for-public-self-hosting)
+and [Your account](../accounts.md#account-protection-mfa-and-recovery-decisions). No extra
+external service is required, and existing accounts are not locked out by the defaults.

@@ -13,10 +13,10 @@ Screenshots: [desktop light](assets/screenshots/desktop/light/home.jpg) ·
 
 | Widget | What it shows |
 |---|---|
-| This month: in vs out | The current month's earnings, spending, saved/invested and what is left |
+| This month: in vs out | The current month's earnings, spending, saved/invested and what is left from earnings (withdrawals from savings are not included) |
 | This month: expenses by category | The month's spending by category |
 | This month: income by category | The month's income by category |
-| This month: planned vs actual | Spending and income against the plan, the savings rate and the forecast |
+| This month: planned vs actual | Spending and income against the plan, the savings rate (`saved / earned`) and the forecast |
 | Upcoming payments | Overdue items and payments due in the Upcoming window; editors and owners can confirm or skip them |
 | Net worth | The current net worth and its trend over the chosen range |
 | Portfolio | The portfolio value, gain and allocation by asset class |
@@ -28,6 +28,12 @@ Screenshots: [desktop light](assets/screenshots/desktop/light/home.jpg) ·
 
 A module that has no data yet shows a short empty state with a link to set it up, for example
 “Set up investments”. A widget for a module that has not shipped is not in the catalogue.
+
+**This month: in vs out** is earnings-only: its **Left from earnings** subtracts spending and
+saved / invested from earnings and excludes withdrawals from savings (a note says so). The
+Month page's **Left including withdrawals** (or **Short by including withdrawals**) does
+include them. In both places the savings rate is `saved / earned`, with money merely left over
+not counted as savings.
 
 ## Defaults
 

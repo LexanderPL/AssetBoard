@@ -484,7 +484,16 @@ time, and the money-weighted return for standard periods. It is read-only.
   available. Ranges up to 90 days use daily points; longer ranges use weekly points, and an
   all-time range over five years uses monthly points. The end date is always included. Points
   before the first dated transaction are dropped, so the chart does not start with a flat zero
-  prefix.
+  prefix. Only YTD has a special start: its chart range and period both open at the previous
+  31 December close, while 1 month, 3 months, 1 year, 3 years, 5 years and all time keep their
+  usual rolling or all-time starts.
+- **Year to date**: the previous 31 December close includes that day's trades and valuation.
+  Buys, sells and dividends on 1 January are therefore opening-day flows counted once in the
+  current year, not buried in the opening value. This also applies when today is 1 January:
+  the period runs from 31 December through 1 January. A missing or incomplete opening valuation
+  marks the YTD period incomplete and hides its changes, flows and return rather than treating
+  it as zero. A genuine zero opening emits no opening cashflow; when every flow falls on one
+  date (for example a 1 January purchase viewed on 1 January), XIRR is undefined.
 - **Class filter**: the default is the whole portfolio. Choosing an asset class applies the
   same look-through weights as the Portfolio tab to both value and invested capital, so an
   80/20 fund contributes 80% to Stocks. Class series add up exactly to the whole-portfolio
@@ -498,9 +507,10 @@ time, and the money-weighted return for standard periods. It is read-only.
   marked incomplete. The chart draws a gap there (it does not connect across it) and the
   plotted-data table shows “—”, so missing data never appears as a fake zero. A period whose
   start or end is incomplete shows a warning and dashes for changes, flows and returns.
-- **Periods**: 1 month, 3 months, year to date, 1 year and all time. The table shows start and
-  end value, absolute and percentage value change, net flows, **Δ value − net flows** (the gain
-  not explained by deposits or withdrawals), and the return.
+- **Periods**: 1 month, 3 months, year to date, 1 year and all time. Year to date starts at
+  the previous 31 December close; the other periods keep their usual starts. The table shows
+  start and end value, absolute and percentage value change, net flows, **Δ value − net
+  flows** (the gain not explained by deposits or withdrawals), and the return.
 - **XIRR**: start value is a negative cashflow at the end of the start date (after that day's
   trades); buys after the start are negative and sells positive; the end value is positive.
   All-time starts at zero on the day before the first dated transaction, so every flow is

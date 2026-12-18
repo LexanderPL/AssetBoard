@@ -15,7 +15,9 @@ make check
 
 `make check` runs formatting/lint checks, type checking, tests, and Alembic consistency checks. Tests
 must not access the network. Add or update tests for behavior changes and update English and Polish
-translation catalogs when user-facing strings change.
+translation catalogs when user-facing strings change. See
+[Verifying financial changes and maintenance](docs/verification.md) for the focused test map, a
+worked synthetic regression, browser setup and single-core commands.
 
 `make check` and `make test` run pytest in parallel with pytest-xdist, one worker per CPU core. Use
 `PYTEST_WORKERS=0 make test` to run serially, or `PYTEST_WORKERS=2` to pick a count. Plain `pytest`
@@ -70,5 +72,6 @@ Justify new runtime dependencies in the PR description, including purpose, licen
 and why the standard library or existing dependencies are insufficient. Dependencies and vendored
 assets must be compatible with AGPL-3.0-or-later; retain required license and notice files.
 
-For the reproducible refresh, review and Docker base-image steps, see
-[docs/dependency-updates.md](docs/dependency-updates.md).
+See [Dependency updates](docs/dependency-updates.md) for lockfile, license and Docker base-image
+checks. See [verification and release maintenance](docs/verification.md#dependencies-and-release-maintenance)
+for review cadence, Dependabot overlap, the release hold and upgrade rehearsals.

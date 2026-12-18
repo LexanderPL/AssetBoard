@@ -3,12 +3,18 @@ from __future__ import annotations
 import ast
 import re
 from pathlib import Path
+from urllib.parse import unquote
 
 from assetboard.branding import ENV_PREFIX
 from assetboard.config import Settings
 
 DEPLOYMENT = Path(__file__).resolve().parents[2] / "docs" / "deployment.md"
 FIRE_GUIDE = Path(__file__).resolve().parents[2] / "docs" / "fire.md"
+VERIFICATION_GUIDE = Path(__file__).resolve().parents[2] / "docs" / "verification.md"
+CONTRIBUTING = Path(__file__).resolve().parents[2] / "CONTRIBUTING.md"
+_FENCED_CODE = re.compile(r"```.*?```", re.DOTALL)
+_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.MULTILINE)
+_MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 TABLE_VARIABLE = re.compile(r"^\| `(?P<name>ASSETBOARD_[A-Z_]+)` \|", re.MULTILINE)
 README_TABLE_ROW = re.compile(
     r"^\| `(?P<name>ASSETBOARD_[A-Z_]+)` \| `?(?P<default>[^|`]+?)`? \|",
@@ -278,3 +284,58 @@ def test_proxy_auth_guide_opens_with_the_warning_and_links_each_proxy() -> None:
     test_it = guide.split("## Test it", 1)[1].split("\n## ", 1)[0]
     assert "challenged" in test_it and "overwritten" in test_it and "another host" in test_it
     assert "OIDC_ALLOWED_DOMAINS" in guide and "same accounts" in guide
+
+
+def _without_fenced_code(text: str) -> str:
+    return _FENCED_CODE.sub("", text)
+
+
+def _heading_anchors(text: str) -> set[str]:
+    anchors: set[str] = set()
+    for heading in _HEADING.findall(_without_fenced_code(text)):
+        slug = re.sub(r"[^\w\s-]", "", heading.lower())
+        anchors.add(re.sub(r"\s+", "-", slug.strip()))
+    return anchors
+
+
+def _local_markdown_links(path: Path) -> list[tuple[Path, str | None]]:
+    links: list[tuple[Path, str | None]] = []
+    text = _without_fenced_code(path.read_text(encoding="utf-8"))
+    for raw_target in _MARKDOWN_LINK.findall(text):
+        target = raw_target.strip()
+        if target.startswith("<") and target.endswith(">"):
+            target = target[1:-1]
+        if not target or target.startswith("//") or re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target):
+            continue
+        relative, _, fragment = target.partition("#")
+        resolved = (path.parent / unquote(relative)).resolve() if relative else path.resolve()
+        links.append((resolved, unquote(fragment) or None))
+    return links
+
+
+def _assert_local_links_resolve(path: Path, links: list[tuple[Path, str | None]]) -> None:
+    assert links
+    for target, fragment in links:
+        assert target.exists(), f"{path.name} links to missing {target}"
+        if fragment:
+            assert fragment in _heading_anchors(target.read_text(encoding="utf-8")), (
+                f"{path.name} links to missing anchor {fragment} in {target}"
+            )
+
+
+def test_verification_guide_local_links_and_anchors_resolve() -> None:
+    assert VERIFICATION_GUIDE.is_file()
+    _assert_local_links_resolve(VERIFICATION_GUIDE, _local_markdown_links(VERIFICATION_GUIDE))
+
+
+def test_contributing_links_the_verification_guide_in_setup_and_dependencies() -> None:
+    document = CONTRIBUTING.read_text(encoding="utf-8")
+    links = _local_markdown_links(CONTRIBUTING)
+    _assert_local_links_resolve(CONTRIBUTING, links)
+    guide_links = [fragment for target, fragment in links if target == VERIFICATION_GUIDE.resolve()]
+    assert None in guide_links
+    assert "dependencies-and-release-maintenance" in guide_links
+    setup = document.split("## Set up and check\n", 1)[1].split("\n## ", 1)[0]
+    dependencies = document.split("## Dependencies and licensing\n", 1)[1]
+    assert "](docs/verification.md)" in setup
+    assert "](docs/verification.md#dependencies-and-release-maintenance)" in dependencies
