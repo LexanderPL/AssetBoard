@@ -477,3 +477,32 @@ def test_empty_workspace_and_viewer_access(db: WorkspaceDb, team: WorkspaceDb) -
     assert page.chart == ()
     assert page.periods
     assert page.class_options == ()
+
+
+def test_period_rows_report_undefined_xirr_when_daily_nets_cancel(
+    db: WorkspaceDb, team: WorkspaceDb
+) -> None:
+    ctx = _owner(db)
+    instrument = _instrument(db, ctx, quote_currency="EUR")
+    _tx(db, ctx, instrument.id, day="2026-01-10", fx="1")
+    _tx(
+        db,
+        ctx,
+        instrument.id,
+        day="2026-01-10",
+        type_value="sell",
+        quantity="10",
+        unit_price="100",
+        fx="1",
+    )
+    _tx(db, ctx, instrument.id, day="2026-03-10", fx="1")
+    _price(db, ctx, instrument.id, "2026-01-10", "100")
+    _price(db, ctx, instrument.id, "2026-03-10", "100")
+
+    page = performance_page(db.factory, ctx)
+
+    assert page.periods
+    for period in page.periods:
+        assert period.xirr.rate is None
+        assert period.xirr.reason is XirrFailure.NO_CASHFLOWS
+        assert period.display_rate is None
