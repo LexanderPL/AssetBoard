@@ -15779,9 +15779,3 @@ msgstr ""
 #~ msgid "%(amount)s if everything pending arrives"
 #~ msgstr ""
 
-#~ msgid ""
-#~ "Only %(months)d of the last 12 "
-#~ "full months have data. The yearly "
-#~ "amount is scaled from those months."
-#~ msgstr ""
-

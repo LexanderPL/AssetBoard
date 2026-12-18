@@ -16756,13 +16756,3 @@ msgstr "Usuń obszar roboczy…"
 #~ msgid "Short by"
 #~ msgstr "Brakuje"
 
-#~ msgid ""
-#~ "Only %(months)d of the last 12 "
-#~ "full months have data. The yearly "
-#~ "amount is scaled from those months."
-#~ msgstr ""
-#~ "Dane są dostępne tylko w %(months)d "
-#~ "z ostatnich 12 pełnych miesięcy. Roczna"
-#~ " kwota jest przeliczona z tych "
-#~ "miesięcy."
-
