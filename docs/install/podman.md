@@ -88,7 +88,8 @@ machine. To restore, stop the service and run `podman volume import assetboard-d
 
 ## Upgrade
 
-Back up, then change the `Image=` tag in the Quadlet file to the new version, and run
+Back up and run the isolated [recovery drill](../backup.md#recovery-drill) against a scratch
+copy, then change the `Image=` tag in the Quadlet file to the new version, and run
 `systemctl --user daemon-reload && systemctl --user restart assetboard`. Migrations are applied
 at startup. Read the [Upgrading](../deployment.md#upgrading) notes first.
 
