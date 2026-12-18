@@ -30,11 +30,27 @@ is equal and the installment falls over time). You can change the type later. Th
 type** is chosen at creation; later **rate changes** may switch between fixed and reference-rate
 segments, so a fixed period can be followed by a variable one on the same loan.
 
-The last step shows a read-only **Review**: the name, entry path, original principal or current
-balance, term, first payment date, rate configuration, regular overpayment, cost components and
-the **calculated first installment**. A current-balance loan calculates from today's balance. An
-installment override replaces the calculated amount and is marked **override**. If the amount
-cannot be calculated, the wizard shows the same validation message as saving would.
+The last step is **Review**. The read-only **Review** panel comes first: the name, entry path,
+original principal or current balance, term, first payment date, rate configuration, regular
+overpayment, cost components and the **calculated first installment**. A current-balance loan
+calculates from today's balance. An installment override replaces the calculated amount and is
+marked **override**. If the amount cannot be calculated, the wizard shows the same validation
+message as saving would.
+
+Optional **cost components** are opt-in. They start collapsed behind **Add cost component**, and
+each click adds one row (up to three). The section shows a count such as
+**Cost components: 1 of 3**, and each row has **Remove**. Removing a row renumbers the remaining
+rows, and a removed row does not come back after **Back**, **Next**, a validation error or
+saving. The closed **Advanced options** disclosure holds the installment override and regular
+overpayment settings; it opens automatically when one of those fields has an error.
+
+A validation error keeps the posted rows and opens the owning section. Optional values that are
+not valid yet are left out of the review panel until they are corrected, including after a save
+error such as a target total below the installment or a cost end date before its start date.
+**Back** and **Next** keep the cost rows and advanced state. Add and remove work without
+JavaScript as normal full-page form submissions; with JavaScript they update only the wizard
+region and move focus to the new row's name or back to **Add cost component**. Pressing Enter in
+a field saves the loan on the last step rather than adding or removing a cost row.
 
 **Save loan** stores the loan and opens its Settings page. **Save and add another** stores it
 and returns to a fresh Add loan form with a confirmation, which is useful when entering several
@@ -409,11 +425,12 @@ only editors and owners can save or delete them.
 
 ## Costs and overpayments
 
-**Cost components** can be added in the last step of the loan wizard (up to three) or later on
-Settings → Costs. They are charged every month while active: a percentage of the opening balance or
-a fixed amount. Their dates are inclusive on both ends, and several active components may
-overlap; all of them are added to the installment, and the Upcoming amounts derived from the
-schedule follow the change. A wizard row with an empty **Applies from** starts with the loan.
+**Cost components** can be added one at a time in the **Review** step of the loan wizard (up to
+three) or later on Settings → Costs. They are charged every month while active: a percentage of
+the opening balance or a fixed amount. Their dates are inclusive on both ends, and several active
+components may overlap; all of them are added to the installment, and the Upcoming amounts
+derived from the schedule follow the change. A wizard row with an empty **Applies from** starts
+with the loan.
 
 Costs are configuration, not versioned history: editing a component changes every projected row
 in its date range. To keep an old premium visible and change it from a date, set the old

@@ -715,3 +715,523 @@ def test_variable_loan_wizard_uses_a_reference_rate(owner):
         assert loan.rate_mode == "variable"
         assert loan.reference_rate_id == rate_id
         assert loan.margin_bp == 150
+
+
+def _wizard_post(owner, data: dict[str, str], *, headers: dict[str, str] | None = None):
+    return owner.client.post(
+        "/loans/new",
+        data={"csrf_token": owner.token("/loans/new"), **data},
+        headers=headers or {},
+        follow_redirects=False,
+    )
+
+
+def _cost_row(index: int, **fields: str) -> dict[str, str]:
+    return {f"cost_{field}_{index}": value for field, value in fields.items()}
+
+
+def _open_review(owner, data: dict[str, str]):
+    response = None
+    for step in (1, 2, 3):
+        response = _step(owner, data, step)
+        assert response.status_code == 200, response.text
+    assert response is not None
+    return response
+
+
+def _count_costs(owner) -> list[LoanCostComponent]:
+    with owner.db() as session:
+        return list(session.scalars(select(LoanCostComponent).order_by(LoanCostComponent.name)))
+
+
+def _advanced_details_open(html: str) -> bool:
+    marker = '<details class="border border-line p-4" data-wizard-advanced'
+    start = html.index(marker)
+    end = html.index(">", start)
+    return " open" in html[start:end]
+
+
+def test_review_first_wizard_collapses_costs_and_advanced_options(owner):
+    response = _open_review(owner, _wizard_data())
+    assert response.status_code == 200
+    assert "data-wizard-review" in response.text
+    review_at = response.text.index("data-wizard-review")
+    advanced_at = response.text.index("data-wizard-advanced")
+    costs_at = response.text.index("data-wizard-costs")
+    assert review_at < advanced_at < costs_at
+    assert not _advanced_details_open(response.text)
+    assert ' name="installment_override"' in response.text
+    assert "data-wizard-cost-row" not in response.text
+    assert 'name="cost_name_1"' not in response.text
+    assert "data-wizard-cost-add" in response.text
+    assert "data-wizard-cost-count" in response.text and "0 of 3" in response.text
+    assert "data-wizard-default-submit" in response.text
+    assert (
+        '<li class="flex items-center gap-2 font-semibold text-ink " aria-current="step">'
+        in response.text
+    )
+    assert "Review" in response.text
+
+
+def test_wizard_costs_add_one_at_a_time_count_remove_and_limit(owner):
+    data = _wizard_data()
+    _open_review(owner, data)
+
+    first = _wizard_post(owner, data | {"step": "4", "cost_add": "1"})
+    assert first.status_code == 200
+    assert first.text.count("data-wizard-cost-row=") == 1
+    assert "1 of 3" in first.text
+    assert "data-autofocus" in first.text
+    assert 'name="cost_name_1"' in first.text
+
+    row1 = _cost_row(1, name="Insurance", mode="fixed", fixed_amount="75.00")
+    second = _wizard_post(
+        owner,
+        data
+        | {
+            "step": "4",
+            "cost_add": "1",
+            "cost_present_1": "1",
+        }
+        | row1,
+    )
+    assert second.status_code == 200
+    assert second.text.count("data-wizard-cost-row=") == 2
+    assert "2 of 3" in second.text
+    assert "data-review-cost" in second.text and "Insurance" in second.text
+    assert 'value="75.00"' in second.text
+
+    third = _wizard_post(
+        owner,
+        data
+        | {"step": "4", "cost_add": "1", "cost_present_1": "1", "cost_present_2": "1"}
+        | row1
+        | _cost_row(2, name="Life insurance", mode="percent", rate_percent="0.25"),
+    )
+    assert third.status_code == 200
+    assert third.text.count("data-wizard-cost-row=") == 3
+    assert "3 of 3" in third.text
+    assert "data-wizard-cost-add" not in third.text
+    assert "Life insurance" in third.text
+
+    rows = (
+        data
+        | {"step": "4", "cost_present_1": "1", "cost_present_2": "1", "cost_present_3": "1"}
+        | row1
+        | _cost_row(2, name="Life insurance", mode="percent", rate_percent="0.25")
+        | _cost_row(3, name="Property tax", mode="fixed", fixed_amount="12.50")
+    )
+    refused = _wizard_post(owner, rows | {"go": "next", "cost_add": "1"})
+    assert refused.status_code == 400
+    assert "You can add up to three cost components." in refused.text
+    assert refused.text.count("data-wizard-cost-row=") == 3
+    assert "data-wizard-cost-add" not in refused.text
+    assert _count_costs(owner) == []
+
+    removed = _wizard_post(owner, rows | {"go": "save_add", "cost_remove": "2"})
+    assert removed.status_code == 200
+    assert removed.text.count("data-wizard-cost-row=") == 2
+    assert "2 of 3" in removed.text
+    assert "data-wizard-cost-add" in removed.text
+    assert "Life insurance" not in removed.text
+    assert "Property tax" in removed.text
+    assert removed.text.count("data-review-cost>") == 2
+    assert _count_costs(owner) == []
+
+    bad_remove = _wizard_post(owner, data | {"step": "4", "cost_remove": "9"})
+    assert bad_remove.status_code == 400
+    assert "That cost component is no longer available." in bad_remove.text
+
+
+def test_wizard_three_mixed_fees_are_reviewed_and_saved(owner):
+    data = _wizard_data()
+    _open_review(owner, data)
+    rows = {
+        "cost_present_1": "1",
+        "cost_present_2": "1",
+        "cost_present_3": "1",
+    }
+    row1 = _cost_row(
+        1,
+        name="Property insurance",
+        mode="fixed",
+        fixed_amount="75.00",
+        effective_from="2026-02-01",
+    )
+    row2 = _cost_row(2, name="Life insurance", mode="percent", rate_percent="0.25")
+    row3 = _cost_row(
+        3,
+        name="Administration fee",
+        mode="fixed",
+        fixed_amount="12.50",
+        effective_from="2026-03-01",
+        effective_to="2026-12-31",
+    )
+    values = data | {"step": "4"} | rows | row1 | row2 | row3
+    added = _wizard_post(owner, values | {"cost_add": "1"})
+    # Already three rows: the limit refuses a fourth without saving or losing the rows.
+    assert added.status_code == 400
+    assert added.text.count("data-review-cost>") == 3
+    for name in ("Property insurance", "Life insurance", "Administration fee"):
+        assert name in added.text
+    saved = _wizard_post(owner, values | {"go": "next"})
+    assert saved.status_code == 303
+    with owner.db() as session:
+        loan = session.scalars(select(Loan).where(Loan.workspace_id == owner.home_id)).one()
+        components = {
+            row.name: row
+            for row in session.scalars(
+                select(LoanCostComponent).where(LoanCostComponent.loan_id == loan.id)
+            )
+        }
+    assert set(components) == {"Property insurance", "Life insurance", "Administration fee"}
+    assert components["Property insurance"].mode == "fixed"
+    assert components["Property insurance"].fixed_minor == 7_500
+    assert components["Property insurance"].effective_from == date(2026, 2, 1)
+    assert components["Property insurance"].effective_to is None
+    assert components["Life insurance"].mode == "percent"
+    assert components["Life insurance"].rate_bp == 25
+    assert components["Life insurance"].effective_from == date(2026, 1, 1)
+    assert components["Administration fee"].fixed_minor == 1_250
+    assert components["Administration fee"].effective_from == date(2026, 3, 1)
+    assert components["Administration fee"].effective_to == date(2026, 12, 31)
+
+
+def test_wizard_advanced_state_and_rows_survive_errors_back_and_next(owner):
+    data = _wizard_data(
+        installment_override="1,200.00",
+        overpayment_mode="fixed_extra",
+        overpayment_amount="100.00",
+        overpayment_strategy="reduce_installment",
+        advanced_open="1",
+        cost_present_1="1",
+        cost_present_2="1",
+        cost_name_1="Insurance",
+        cost_mode_1="fixed",
+        cost_fixed_amount_1="75.00",
+        cost_name_2="Life insurance",
+        cost_mode_2="percent",
+        cost_rate_percent_2="0.25",
+    )
+    review = _open_review(owner, data)
+    assert review.status_code == 200
+    assert _advanced_details_open(review.text)
+    assert "data-review-first-installment>€1,200.00 " in review.text
+    assert ">override</span>" in review.text
+    assert "data-review-overpayment>Extra €100.00 each month · lower the installment" in review.text
+    assert review.text.count("data-review-cost>") == 2
+
+    back = _wizard_post(owner, data | {"step": "4", "go": "back"})
+    assert back.status_code == 200
+    assert 'data-loan-wizard="3"' in back.text
+    assert 'type="hidden" name="installment_override" value="1,200.00"' in back.text
+    assert 'type="hidden" name="overpayment_mode" value="fixed_extra"' in back.text
+    assert 'type="hidden" name="advanced_open" value="1"' in back.text
+    assert 'type="hidden" name="cost_name_1" value="Insurance"' in back.text
+    assert 'type="hidden" name="cost_present_2" value="1"' in back.text
+
+    next_values = data | {"step": "3", "go": "next", "fixed_rate_percent": "6"}
+    next_review = _wizard_post(owner, next_values)
+    assert next_review.status_code == 200
+    assert 'data-loan-wizard="4"' in next_review.text
+    assert "data-review-rate>Fixed · 6%" in next_review.text
+    assert next_review.text.count("data-review-cost>") == 2
+    assert "data-review-cost>Life insurance" in next_review.text
+    assert ">override</span>" in next_review.text
+    assert "data-review-overpayment>Extra €100.00 each month" in next_review.text
+    assert _advanced_details_open(next_review.text)
+    saved = _wizard_post(owner, next_values | {"step": "4", "go": "next"})
+    assert saved.status_code == 303
+    with owner.db() as session:
+        loan = session.scalars(select(Loan).where(Loan.workspace_id == owner.home_id)).one()
+        assert loan.installment_override_minor == 120_000
+        assert loan.overpayment_mode == "fixed_extra"
+        assert loan.overpayment_amount_minor == 10_000
+        assert loan.overpayment_strategy == "reduce_installment"
+        assert len(session.scalars(select(LoanCostComponent)).all()) == 2
+
+
+def test_wizard_validation_errors_keep_sections_and_omit_invalid_optional_values(owner):
+    data = _wizard_data()
+    _open_review(owner, data)
+
+    bad_cost = _wizard_post(
+        owner,
+        data
+        | {
+            "step": "4",
+            "go": "next",
+            "cost_present_1": "1",
+            "cost_name_1": "",
+            "cost_mode_1": "fixed",
+            "cost_fixed_amount_1": "75.00",
+            "advanced_open": "0",
+        },
+    )
+    assert bad_cost.status_code == 400
+    assert 'data-field-error="cost_name_1"' in bad_cost.text
+    assert 'aria-describedby="wizard-cost_name_1-error"' in bad_cost.text
+    review_panel = bad_cost.text[
+        bad_cost.text.index("data-wizard-review") : bad_cost.text.index("data-wizard-advanced")
+    ]
+    assert "€75.00" not in review_panel
+    assert "data-review-cost>" not in bad_cost.text
+    assert not _advanced_details_open(bad_cost.text)
+
+    override_data = _wizard_data(
+        kind="equal_principal",
+        installment_override="1,200.00",
+        advanced_open="1",
+    )
+    override_review = _open_review(owner, override_data)
+    assert ">override</span>" not in override_review.text
+    override_error = _wizard_post(
+        owner, override_data | {"step": "4", "go": "next", "fixed_rate_percent": "5.5"}
+    )
+    assert override_error.status_code == 400
+    assert "An installment override applies only to an annuity loan." in override_error.text
+    assert 'data-field-error="installment_override"' in override_error.text
+    assert 'aria-invalid="true"' in override_error.text
+    assert _advanced_details_open(override_error.text)
+    override_panel = override_error.text[
+        override_error.text.index("data-wizard-review") : override_error.text.index(
+            "data-wizard-advanced"
+        )
+    ]
+    assert "€1,200.00" not in override_panel
+    assert ">override</span>" not in override_panel
+
+    target_data = _wizard_data(
+        overpayment_mode="target_total",
+        overpayment_amount="100.00",
+        advanced_open="0",
+    )
+    target_review = _open_review(owner, target_data)
+    assert "data-review-overpayment>" in target_review.text
+    assert "Target total" not in target_review.text
+    target_error = _wizard_post(owner, target_data | {"step": "4", "go": "next"})
+    assert target_error.status_code == 400
+    assert "The target total cannot be below the monthly installment." in target_error.text
+    assert 'data-field-error="overpayment_amount"' in target_error.text
+    target_panel = target_error.text[
+        target_error.text.index("data-wizard-review") : target_error.text.index(
+            "data-wizard-advanced"
+        )
+    ]
+    assert "Target total" not in target_panel
+    assert "€100.00" not in target_panel
+    assert _advanced_details_open(target_error.text)
+
+
+def test_wizard_removed_cost_does_not_return_after_back_next_or_save(owner):
+    data = _wizard_data(
+        cost_present_1="1",
+        cost_present_2="1",
+        cost_name_1="Keep me",
+        cost_mode_1="fixed",
+        cost_fixed_amount_1="75.00",
+        cost_name_2="Remove me",
+        cost_mode_2="percent",
+        cost_rate_percent_2="0.25",
+    )
+    removed = _wizard_post(owner, data | {"step": "4", "cost_remove": "2"})
+    assert removed.status_code == 200
+    assert "Remove me" not in removed.text
+    assert "Keep me" in removed.text
+    assert _count_costs(owner) == []
+    cleaned = {
+        "entry_path": "original",
+        "name": "Mortgage",
+        "kind": "annuity",
+        "principal_original": "300,000.00",
+        "origination_date": "2026-01-01",
+        "current_balance": "",
+        "balance_date": "",
+        "first_payment_date": "2026-02-01",
+        "term_months": "360",
+        "payment_day": "1",
+        "rate_mode": "fixed",
+        "fixed_rate_percent": "5.5",
+        "reference_rate_id": "",
+        "margin_percent": "",
+        "high_rate_confirmed": "",
+        "drawdown_mode": "full_at_origination",
+        "interest_only_months": "0",
+        "installment_override": "",
+        "overpayment_mode": "none",
+        "overpayment_amount": "",
+        "overpayment_strategy": "reduce_term",
+        "advanced_open": "0",
+        "step": "4",
+        "cost_present_1": "1",
+        "cost_name_1": "Keep me",
+        "cost_mode_1": "fixed",
+        "cost_fixed_amount_1": "75.00",
+    }
+    back_ok = _wizard_post(owner, cleaned | {"go": "back"})
+    assert back_ok.status_code == 200 and 'data-loan-wizard="3"' in back_ok.text
+    assert "Remove me" not in back_ok.text
+    next_review = _wizard_post(owner, cleaned | {"step": "3", "go": "next"})
+    assert next_review.status_code == 200
+    assert "Keep me" in next_review.text and "Remove me" not in next_review.text
+    saved = _wizard_post(owner, cleaned | {"step": "4", "go": "next"})
+    assert saved.status_code == 303
+    assert [row.name for row in _count_costs(owner)] == ["Keep me"]
+
+
+def test_wizard_htmx_add_remove_fragments_and_full_page_responses(owner):
+    data = _wizard_data()
+    _open_review(owner, data)
+    token = owner.token("/loans/new")
+    headers = {"HX-Request": "true", "X-CSRF-Token": token}
+
+    full = _wizard_post(owner, data | {"step": "4", "cost_add": "1"})
+    assert full.status_code == 200
+    assert "<!doctype html>" in full.text
+    assert "data-sidebar" in full.text
+    assert 'data-wizard-cost-row="1"' in full.text
+    assert "1 of 3" in full.text
+    assert "HX-Request" in full.headers["Vary"]
+
+    fragment = owner.client.post(
+        "/loans/new",
+        data=data | {"step": "4", "cost_add": "1"},
+        headers=headers,
+        follow_redirects=False,
+    )
+    assert fragment.status_code == 200
+    assert "<!doctype html>" not in fragment.text.lower()
+    assert "data-sidebar" not in fragment.text
+    assert 'id="loan-wizard-region"' in fragment.text
+    assert 'data-wizard-cost-row="1"' in fragment.text
+    assert "1 of 3" in fragment.text
+    assert "data-wizard-review" in fragment.text
+    assert "data-autofocus" in fragment.text
+    assert "cost_name_1" in fragment.text
+    assert "HX-Request" in fragment.headers["Vary"]
+
+    rows = (
+        data
+        | {"step": "4", "cost_present_1": "1", "cost_present_2": "1"}
+        | _cost_row(1, name="Insurance", mode="fixed", fixed_amount="75.00")
+        | _cost_row(2, name="Life insurance", mode="percent", rate_percent="0.25")
+    )
+    removed = owner.client.post(
+        "/loans/new",
+        data=rows | {"cost_remove": "1"},
+        headers=headers,
+        follow_redirects=False,
+    )
+    assert removed.status_code == 200
+    assert "<!doctype html>" not in removed.text.lower()
+    assert 'data-wizard-cost-row="1"' in removed.text
+    assert 'data-wizard-cost-row="2"' not in removed.text
+    assert "Life insurance" in removed.text and "Insurance" not in removed.text
+    assert "1 of 3" in removed.text
+    assert "data-wizard-cost-add" in removed.text and "data-autofocus" in removed.text
+    assert "HX-Request" in removed.headers["Vary"]
+
+    limit_rows = (
+        data
+        | {
+            "step": "4",
+            "cost_present_1": "1",
+            "cost_present_2": "1",
+            "cost_present_3": "1",
+        }
+        | _cost_row(1, name="A", mode="fixed", fixed_amount="1.00")
+        | _cost_row(2, name="B", mode="fixed", fixed_amount="2.00")
+        | _cost_row(3, name="C", mode="fixed", fixed_amount="3.00")
+    )
+    refused = owner.client.post(
+        "/loans/new",
+        data=limit_rows | {"cost_add": "1"},
+        headers=headers,
+        follow_redirects=False,
+    )
+    assert refused.status_code == 400
+    assert "<!doctype html>" not in refused.text.lower()
+    assert "You can add up to three cost components." in refused.text
+    assert refused.text.count("data-wizard-cost-row=") == 3
+    assert "HX-Request" in refused.headers["Vary"]
+
+
+def test_wizard_cost_actions_require_csrf_and_editor(owner):
+    data = _wizard_data()
+    _open_review(owner, data)
+    no_csrf = owner.client.post(
+        "/loans/new",
+        data=data | {"step": "4", "cost_add": "1"},
+        follow_redirects=False,
+    )
+    assert no_csrf.status_code == 403
+    assert "Form expired" in no_csrf.text
+    bad_csrf = owner.client.post(
+        "/loans/new",
+        data=data | {"step": "4", "cost_add": "1", "csrf_token": "forged"},
+        follow_redirects=False,
+    )
+    assert bad_csrf.status_code == 403
+    assert "Form expired" in bad_csrf.text
+
+    owner.set_admin_role("viewer")
+    token = owner.token("/")
+    for action in ({"cost_add": "1"}, {"cost_remove": "1"}):
+        response = owner.client.post(
+            "/loans/new",
+            data=data | {"step": "4"} | action,
+            headers={"X-CSRF-Token": token},
+            follow_redirects=False,
+        )
+        assert response.status_code == 403
+        assert "Access denied" in response.text
+    with owner.db() as session:
+        assert session.scalars(select(Loan)).all() == []
+
+
+def test_wizard_polish_review_first_copy(owner):
+    owner.client.headers["Accept-Language"] = "pl"
+    data = _wizard_data()
+    response = _open_review(owner, data)
+    assert response.status_code == 200
+    assert "Podsumowanie" in response.text
+    assert "Opcje zaawansowane" in response.text
+    assert "Dodaj składnik kosztów" in response.text
+    assert "Składniki kosztów: 0 z 3" in response.text
+    added = _wizard_post(owner, data | {"step": "4", "cost_add": "1"})
+    assert added.status_code == 200
+    assert "Składnik kosztów 1" in added.text
+    assert "Usuń składnik kosztów 1" in added.text
+    assert "Składniki kosztów: 1 z 3" in added.text
+
+
+def test_wizard_cost_date_error_keeps_the_row_and_omits_it_from_review(owner):
+    data = _wizard_data(
+        cost_present_1="1",
+        cost_present_2="1",
+        cost_name_1="Good fee",
+        cost_mode_1="fixed",
+        cost_fixed_amount_1="10.00",
+        cost_name_2="Bad fee",
+        cost_mode_2="fixed",
+        cost_fixed_amount_2="20.00",
+        cost_effective_from_2="2026-05-01",
+        cost_effective_to_2="2026-04-01",
+    )
+    review = _open_review(owner, data)
+    assert review.status_code == 200
+    panel = review.text[
+        review.text.index("data-wizard-review") : review.text.index("data-wizard-advanced")
+    ]
+    assert "Good fee" in panel
+    assert "Bad fee" not in panel
+    response = _wizard_post(owner, data | {"step": "4", "go": "next"})
+    assert response.status_code == 400
+    assert "The end date must be on or after the start date." in response.text
+    assert 'value="Bad fee"' in response.text
+    panel = response.text[
+        response.text.index("data-wizard-review") : response.text.index("data-wizard-advanced")
+    ]
+    assert "Good fee" in panel
+    assert "Bad fee" not in panel
+    assert _count_costs(owner) == []

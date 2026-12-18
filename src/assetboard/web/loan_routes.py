@@ -26,6 +26,8 @@ from assetboard.domain.loans import (
     clean_loan_name,
     latest_value_on_or_before,
     payment_date_matches_day,
+    validate_cost_dates,
+    validate_cost_rate_bp,
     validate_payment_day,
     validate_term_months,
 )
@@ -51,6 +53,7 @@ from assetboard.services import occurrences as occurrence_service
 from assetboard.services.categories import list_categories
 from assetboard.services.context import Context, Role, has_role, require_role
 from assetboard.web.context import CurrentContext
+from assetboard.web.errors import is_htmx_fragment_request
 from assetboard.web.forms import InvalidPercentOrFixed, percent_to_bp, signed_percent_to_bp
 from assetboard.web.loan_charts import build_loan_charts, build_scenario_chart
 from assetboard.web.loan_page import (
@@ -97,6 +100,8 @@ ERRORS = {
     "rate_change_before_start": _("A rate change cannot start before the loan starts."),
     "rate_change_exists": _("Another rate change already starts on that date."),
     "invalid_cost": _("Enter a cost name, a percentage or a positive fixed amount."),
+    "too_many_costs": _("You can add up to three cost components."),
+    "invalid_cost_remove": _("That cost component is no longer available."),
     "invalid_effective_range": _("The end date must be on or after the start date."),
     "invalid_overpayment": _("Enter a positive overpayment amount and choose a strategy."),
     "target_below_installment": _("The target total cannot be below the monthly installment."),
@@ -229,20 +234,30 @@ WIZARD_STEPS = (
     _("The loan"),
     _("Terms"),
     _("Interest"),
-    _("Payments"),
+    _("Review"),
 )
 COST_COMPONENT_ROWS = 3
+COST_ROW_FIELDS = (
+    "name",
+    "mode",
+    "rate_percent",
+    "fixed_amount",
+    "effective_from",
+    "effective_to",
+)
 COST_COMPONENT_FIELDS = tuple(
     f"cost_{field}_{index}"
     for index in range(1, COST_COMPONENT_ROWS + 1)
-    for field in (
-        "name",
-        "mode",
-        "rate_percent",
-        "fixed_amount",
-        "effective_from",
-        "effective_to",
-    )
+    for field in COST_ROW_FIELDS
+)
+COST_PRESENT_FIELDS = tuple(f"cost_present_{index}" for index in range(1, COST_COMPONENT_ROWS + 1))
+ADVANCED_FIELDS = frozenset(
+    {
+        "installment_override",
+        "overpayment_mode",
+        "overpayment_amount",
+        "overpayment_strategy",
+    }
 )
 WIZARD_FIELDS = (
     "entry_path",
@@ -266,7 +281,9 @@ WIZARD_FIELDS = (
     "overpayment_strategy",
     "drawdown_mode",
     "interest_only_months",
+    "advanced_open",
     *COST_COMPONENT_FIELDS,
+    *COST_PRESENT_FIELDS,
 )
 STEP_FIELDS: dict[int, tuple[str, ...]] = {
     1: ("entry_path", "name", "kind"),
@@ -293,7 +310,9 @@ STEP_FIELDS: dict[int, tuple[str, ...]] = {
         "overpayment_mode",
         "overpayment_amount",
         "overpayment_strategy",
+        "advanced_open",
         *COST_COMPONENT_FIELDS,
+        *COST_PRESENT_FIELDS,
     ),
 }
 
@@ -402,6 +421,13 @@ def _loan_kind(value: str) -> LoanKind:
         raise loans.LoanError("kind", "invalid_kind") from None
 
 
+def _wizard_cost_row_has_fields(row: dict[str, str]) -> bool:
+    return any(
+        row.get(f"cost_{field}", "").strip()
+        for field in ("name", "rate_percent", "fixed_amount", "effective_from", "effective_to")
+    )
+
+
 def _wizard_values(raw: dict[str, str]) -> dict[str, str]:
     defaults = {
         "entry_path": "original",
@@ -411,14 +437,67 @@ def _wizard_values(raw: dict[str, str]) -> dict[str, str]:
         "overpayment_strategy": "reduce_term",
         "drawdown_mode": "full_at_origination",
         "interest_only_months": "0",
+        "advanced_open": "",
     }
-    values = {key: raw.get(key, defaults.get(key, "")) for key in WIZARD_FIELDS}
+    values = {
+        key: raw.get(key, defaults.get(key, ""))
+        for key in WIZARD_FIELDS
+        if key not in COST_COMPONENT_FIELDS and key not in COST_PRESENT_FIELDS
+    }
+    # Optional cost rows are compacted to 1..N. A present marker keeps a freshly added empty
+    # row, while a direct POST with cost_* fields and no markers still submits those rows.
+    rows: list[dict[str, str]] = []
+    for index in range(1, COST_COMPONENT_ROWS + 1):
+        row = {f"cost_{field}": raw.get(f"cost_{field}_{index}", "") for field in COST_ROW_FIELDS}
+        present = raw.get(f"cost_present_{index}", "") == "1"
+        if present or _wizard_cost_row_has_fields(row):
+            rows.append(row)
+    _wizard_set_cost_rows(values, rows)
     # The payment day is usually the first payment date's day. Leaving the field empty takes
     # that day; entering 31 keeps month-end semantics for the following months.
     if not values["payment_day"] and values["first_payment_date"]:
         with contextlib.suppress(ValueError):
             values["payment_day"] = str(date.fromisoformat(values["first_payment_date"]).day)
     return values
+
+
+def _wizard_set_cost_rows(values: dict[str, str], rows: list[dict[str, str]]) -> None:
+    for index in range(1, COST_COMPONENT_ROWS + 1):
+        values[f"cost_present_{index}"] = ""
+        for field in COST_ROW_FIELDS:
+            values[f"cost_{field}_{index}"] = ""
+    for index, row in enumerate(rows[:COST_COMPONENT_ROWS], start=1):
+        values[f"cost_present_{index}"] = "1"
+        for field in COST_ROW_FIELDS:
+            values[f"cost_{field}_{index}"] = row.get(f"cost_{field}", "")
+
+
+def _wizard_cost_count(values: dict[str, str]) -> int:
+    return sum(
+        1
+        for index in range(1, COST_COMPONENT_ROWS + 1)
+        if values.get(f"cost_present_{index}") == "1"
+    )
+
+
+def _wizard_cost_action(raw: dict[str, str]) -> tuple[str, int | None] | None:
+    """The add/remove cost action of a wizard POST, if any; these never save the loan."""
+    go = raw.get("go", "")
+    if raw.get("cost_add") in ("1", "true") or go in ("cost_add", "add_cost"):
+        return "add", None
+    remove = raw.get("cost_remove", "").strip()
+    if go.startswith("cost_remove_") and not remove:
+        remove = go.removeprefix("cost_remove_")
+    elif go in ("cost_remove", "remove_cost") and not remove:
+        remove = (
+            raw.get("cost_remove_index") or raw.get("remove_index") or raw.get("index") or ""
+        ).strip()
+    if remove:
+        try:
+            return "remove", int(remove)
+        except ValueError:
+            return "remove", 0
+    return None
 
 
 def _wizard_costs(
@@ -549,13 +628,31 @@ def _check_step(
     return False
 
 
-def _wizard_review(
+@dataclass(frozen=True)
+class _WizardCore:
+    name: str
+    entry_path: str
+    kind: LoanKind
+    principal: Money | None
+    balance: Money | None
+    term_months: int
+    interest_only_months: int
+    drawdown_mode: str
+    first_payment_date: date
+    start: date
+    rate_mode: RateMode
+    fixed_rate_bp: int | None
+    reference_rate_name: str | None
+    margin_bp: int | None
+    effective_rate_bp: int | None
+
+
+def _wizard_core(
     request: Request,
     ctx: Context,
     values: dict[str, str],
     reference_rates: tuple[loans.ReferenceRateView, ...],
-) -> dict[str, object]:
-    """Validate the draft and calculate its first installment for the final review panel."""
+) -> _WizardCore:
     locale = request.state.locale
     currency = ctx.workspace.base_currency
     entry = values.get("entry_path")
@@ -599,16 +696,67 @@ def _wizard_review(
             raise loans.LoanError("reference_rate_id", "missing_reference_value")
         reference_name = reference.name
         rate_bp = reference_value + margin
-    override = _money(values, "installment_override", locale, currency)
-    installment = loans.preview_first_installment(
-        entry_path=cast(loans.EntryPath, entry),
-        principal_original=principal,
-        current_balance=balance,
-        term_months=term,
+    return _WizardCore(
+        name=values.get("name", ""),
+        entry_path=entry,
         kind=kind,
-        rate_bp=rate_bp,
+        principal=principal,
+        balance=balance,
+        term_months=term,
+        interest_only_months=interest_only,
+        drawdown_mode=drawdown_mode,
+        first_payment_date=first,
+        start=start,
+        rate_mode=mode,
+        fixed_rate_bp=fixed_rate,
+        reference_rate_name=reference_name,
+        margin_bp=margin,
+        effective_rate_bp=rate_bp,
+    )
+
+
+def _wizard_core_review(core: _WizardCore) -> dict[str, object]:
+    return {
+        "name": core.name,
+        "entry_path": core.entry_path,
+        "kind": core.kind,
+        "base": core.principal if core.entry_path == "original" else core.balance,
+        "first_payment_date": core.first_payment_date,
+        "term_months": core.term_months,
+        "drawdown_mode": core.drawdown_mode,
+        "interest_only_months": core.interest_only_months,
+        "rate_mode": core.rate_mode,
+        "fixed_rate_bp": core.fixed_rate_bp,
+        "reference_rate_name": core.reference_rate_name,
+        "margin_bp": core.margin_bp,
+        "effective_rate_bp": core.effective_rate_bp,
+    }
+
+
+def _preview_installment(core: _WizardCore, override: Money | None) -> Money:
+    return loans.preview_first_installment(
+        entry_path=cast(loans.EntryPath, core.entry_path),
+        principal_original=core.principal,
+        current_balance=core.balance,
+        term_months=core.term_months,
+        kind=core.kind,
+        rate_bp=core.effective_rate_bp,
         installment_override=override,
     )
+
+
+def _wizard_review(
+    request: Request,
+    ctx: Context,
+    values: dict[str, str],
+    reference_rates: tuple[loans.ReferenceRateView, ...],
+) -> dict[str, object]:
+    """Validate the draft and calculate its first installment for the final review panel."""
+    locale = request.state.locale
+    currency = ctx.workspace.base_currency
+    core = _wizard_core(request, ctx, values, reference_rates)
+    override = _money(values, "installment_override", locale, currency)
+    installment = _preview_installment(core, override)
     try:
         overpayment_mode = OverpaymentMode(values.get("overpayment_mode", "none"))
         overpayment_strategy = OverpaymentStrategy(
@@ -618,36 +766,151 @@ def _wizard_review(
         raise loans.LoanError("overpayment_mode", "invalid_overpayment") from None
     costs = _wizard_costs(values, locale, currency)
     return {
-        "name": values.get("name", ""),
-        "entry_path": entry,
-        "kind": kind,
-        "base": principal if entry == "original" else balance,
-        "first_payment_date": first,
-        "term_months": term,
-        "drawdown_mode": drawdown_mode,
-        "interest_only_months": interest_only,
-        "rate_mode": mode,
-        "fixed_rate_bp": fixed_rate,
-        "reference_rate_name": reference_name,
-        "margin_bp": margin,
-        "effective_rate_bp": rate_bp,
+        **_wizard_core_review(core),
         "installment_override": override,
         "first_installment": installment,
         "overpayment_mode": overpayment_mode,
         "overpayment_amount": _money(values, "overpayment_amount", locale, currency),
         "overpayment_strategy": overpayment_strategy,
+        "overpayment_valid": True,
         "costs": tuple(
             {
                 "name": cost.name,
                 "mode": cost.mode,
                 "rate_bp": cost.rate_bp,
                 "fixed": cost.fixed,
-                "effective_from": cost.effective_from or start,
+                "effective_from": cost.effective_from or core.start,
                 "effective_to": cost.effective_to,
             }
             for cost in costs
         ),
     }
+
+
+def _safe_wizard_costs(
+    values: dict[str, str], start: date, locale: str, currency: str
+) -> tuple[dict[str, object], ...]:
+    """Only the cost rows that would pass validation; invalid optional rows are left out."""
+    costs: list[dict[str, object]] = []
+    for index in range(1, COST_COMPONENT_ROWS + 1):
+        name = values.get(f"cost_name_{index}", "").strip()
+        mode = values.get(f"cost_mode_{index}", "percent") or "percent"
+        rate_text = values.get(f"cost_rate_percent_{index}", "").strip()
+        fixed_text = values.get(f"cost_fixed_amount_{index}", "").strip()
+        from_text = values.get(f"cost_effective_from_{index}", "").strip()
+        to_text = values.get(f"cost_effective_to_{index}", "").strip()
+        if not any((name, rate_text, fixed_text, from_text, to_text)):
+            continue
+        try:
+            if not name:
+                raise loans.LoanError(f"cost_name_{index}", "invalid_cost")
+            rate_bp = _percent(values, f"cost_rate_percent_{index}", locale)
+            fixed = _money(values, f"cost_fixed_amount_{index}", locale, currency)
+            effective_from = _optional_date(from_text, f"cost_effective_from_{index}")
+            effective_to = _optional_date(to_text, f"cost_effective_to_{index}")
+            clean_name = clean_loan_name(name)
+            if mode == "percent":
+                if rate_bp is None or fixed is not None:
+                    raise loans.LoanError(f"cost_rate_percent_{index}", "invalid_cost")
+                validate_cost_rate_bp(rate_bp)
+            elif mode == "fixed":
+                if rate_bp is not None or fixed is None or fixed.amount_minor <= 0:
+                    raise loans.LoanError(f"cost_fixed_amount_{index}", "invalid_cost")
+            else:
+                raise loans.LoanError(f"cost_mode_{index}", "invalid_cost")
+            validate_cost_dates(effective_from or start, effective_to)
+        except (loans.LoanError, LoanValidationError):
+            continue
+        costs.append(
+            {
+                "name": clean_name,
+                "mode": mode,
+                "rate_bp": rate_bp,
+                "fixed": fixed,
+                "effective_from": effective_from or start,
+                "effective_to": effective_to,
+            }
+        )
+    return tuple(costs)
+
+
+def _safe_wizard_review(
+    request: Request,
+    ctx: Context,
+    values: dict[str, str],
+    reference_rates: tuple[loans.ReferenceRateView, ...],
+) -> dict[str, object]:
+    """The review panel after errors: valid optional values stay, invalid ones are omitted."""
+    locale = request.state.locale
+    currency = ctx.workspace.base_currency
+    core = _wizard_core(request, ctx, values, reference_rates)
+    override: Money | None = None
+    if values.get("installment_override", "").strip():
+        try:
+            candidate = _money(values, "installment_override", locale, currency)
+        except loans.LoanError:
+            candidate = None
+        if (
+            candidate is not None
+            and candidate.amount_minor > 0
+            and core.kind is not LoanKind.EQUAL_PRINCIPAL
+        ):
+            override = candidate
+    installment = _preview_installment(core, override)
+    overpayment_valid = True
+    overpayment_mode: OverpaymentMode | None = None
+    overpayment_strategy: OverpaymentStrategy | None = None
+    overpayment_amount: Money | None = None
+    try:
+        overpayment_mode = OverpaymentMode(values.get("overpayment_mode", "none"))
+        overpayment_strategy = OverpaymentStrategy(
+            values.get("overpayment_strategy", "reduce_term")
+        )
+    except ValueError:
+        overpayment_valid = False
+    if overpayment_valid and overpayment_mode is not None and overpayment_strategy is not None:
+        try:
+            parsed_amount = _money(values, "overpayment_amount", locale, currency)
+        except loans.LoanError:
+            overpayment_valid = False
+            parsed_amount = None
+        if overpayment_valid:
+            if overpayment_mode is OverpaymentMode.NONE:
+                if parsed_amount is not None:
+                    overpayment_valid = False
+            elif (
+                parsed_amount is None
+                or parsed_amount.amount_minor <= 0
+                or (
+                    overpayment_mode is OverpaymentMode.TARGET_TOTAL
+                    and parsed_amount.amount_minor < installment.amount_minor
+                )
+            ):
+                overpayment_valid = False
+            else:
+                overpayment_amount = parsed_amount
+    return {
+        **_wizard_core_review(core),
+        "installment_override": override,
+        "first_installment": installment,
+        "overpayment_mode": overpayment_mode,
+        "overpayment_amount": overpayment_amount,
+        "overpayment_strategy": overpayment_strategy,
+        "overpayment_valid": overpayment_valid,
+        "costs": _safe_wizard_costs(values, core.start, locale, currency),
+    }
+
+
+def _try_safe_wizard_review(
+    request: Request,
+    ctx: Context,
+    values: dict[str, str],
+    reference_rates: tuple[loans.ReferenceRateView, ...],
+) -> dict[str, object] | None:
+    try:
+        return _safe_wizard_review(request, ctx, values, reference_rates)
+    except (loans.LoanError, LoanValidationError):
+        return None
 
 
 def _loan_values_from_view(view: loans.LoanView, locale: str) -> dict[str, str]:
@@ -682,10 +945,25 @@ async def _wizard_context(
     high_rate: bool = False,
     notice: str | None = None,
     review: dict[str, object] | None = None,
+    autofocus: str | None = None,
 ) -> dict[str, object]:
     page = await run_in_threadpool(
         loans.list_reference_rates, request.app.state.session_factory, ctx
     )
+    # With JavaScript the marker is 1/0. Without JavaScript a filled advanced field opens the
+    # section again on a full-page reload, and an error in it always opens it.
+    advanced_has_values = (
+        bool(values.get("installment_override", "").strip())
+        or values.get("overpayment_mode", "none") != "none"
+        or bool(values.get("overpayment_amount", "").strip())
+    )
+    advanced_open = (
+        values.get("advanced_open") == "1"
+        or error_field in ADVANCED_FIELDS
+        or (not values.get("advanced_open") and advanced_has_values)
+    )
+    if advanced_open:
+        values["advanced_open"] = "1"
     return {
         "step": step,
         "last_step": 4,
@@ -694,6 +972,9 @@ async def _wizard_context(
         "hidden_fields": [name for name in WIZARD_FIELDS if name not in STEP_FIELDS[step]],
         "reference_rates": page.rates,
         "cost_rows": COST_COMPONENT_ROWS,
+        "cost_count": _wizard_cost_count(values),
+        "advanced_open": advanced_open,
+        "autofocus": autofocus,
         "error": error,
         "error_field": error_field if error_field in STEP_FIELDS[step] else None,
         "error_is_field": error_field in STEP_FIELDS[step],
@@ -721,6 +1002,8 @@ async def _render_wizard(
     notice: str | None = None,
     review: dict[str, object] | None = None,
     status_code: int = 200,
+    autofocus: str | None = None,
+    fragment: bool = False,
 ) -> Response:
     context = await _wizard_context(
         request,
@@ -732,8 +1015,12 @@ async def _render_wizard(
         high_rate=high_rate,
         notice=notice,
         review=review,
+        autofocus=autofocus,
     )
-    return render_template(request, "loans/new.html", context=context, status_code=status_code)
+    template = "loans/new_region.html" if fragment else "loans/new.html"
+    response = render_template(request, template, context=context, status_code=status_code)
+    response.headers["Vary"] = "HX-Request"
+    return response
 
 
 @router.get("/loans", name="loans")
@@ -763,6 +1050,70 @@ async def loan_new(request: Request, ctx: CurrentContext) -> Response:
         1,
         _wizard_values({}),
         notice=_notice(request, request.query_params.get("notice")),
+    )
+
+
+async def _handle_wizard_cost_action(
+    request: Request,
+    ctx: Context,
+    step: int,
+    values: dict[str, str],
+    reference_rates: tuple[loans.ReferenceRateView, ...],
+    action: tuple[str, int | None],
+) -> Response:
+    """Add or remove one optional cost row; the action re-renders and never saves."""
+    kind, index = action
+    error: str | None = None
+    error_field: str | None = None
+    status_code = 200
+    autofocus: str | None = None
+    count = _wizard_cost_count(values)
+    rows = [
+        {f"cost_{field}": values.get(f"cost_{field}_{position}", "") for field in COST_ROW_FIELDS}
+        for position in range(1, count + 1)
+    ]
+    if kind == "add":
+        if count >= COST_COMPONENT_ROWS:
+            error = _error(request, "too_many_costs")
+            status_code = 400
+            autofocus = "alert"
+        else:
+            rows.append(
+                {
+                    f"cost_{field}": ("percent" if field == "mode" else "")
+                    for field in COST_ROW_FIELDS
+                }
+            )
+            _wizard_set_cost_rows(values, rows)
+            autofocus = f"cost_name_{count + 1}"
+    elif index is None or not 1 <= index <= count:
+        error = _error(request, "invalid_cost_remove")
+        status_code = 400
+        autofocus = "alert"
+    else:
+        del rows[index - 1]
+        _wizard_set_cost_rows(values, rows)
+        autofocus = "cost-add"
+    review = _try_safe_wizard_review(request, ctx, values, reference_rates)
+    if review is None and error is None:
+        try:
+            _wizard_core(request, ctx, values, reference_rates)
+        except (loans.LoanError, LoanValidationError) as exc:
+            error = _error(request, getattr(exc, "code", "failed"))
+            error_field = getattr(exc, "field", None)
+            status_code = 400
+            autofocus = None
+    return await _render_wizard(
+        request,
+        ctx,
+        step,
+        values,
+        error=error,
+        error_field=error_field,
+        review=review,
+        status_code=status_code,
+        autofocus=autofocus,
+        fragment=is_htmx_fragment_request(request),
     )
 
 
@@ -801,11 +1152,13 @@ async def loan_new_step(request: Request, ctx: CurrentContext) -> Response:
             high_rate=high_rate or code == "high_rate_confirmation_required",
             status_code=400,
         )
+    if step == 4 and (action := _wizard_cost_action(raw)) is not None:
+        return await _handle_wizard_cost_action(request, ctx, step, values, reference_rates, action)
     if step < 4:
         next_step = step + 1
         if next_step == 4:
             try:
-                review = _wizard_review(request, ctx, values, reference_rates)
+                validated_review = _wizard_review(request, ctx, values, reference_rates)
             except (loans.LoanError, LoanValidationError) as exc:
                 return await _render_wizard(
                     request,
@@ -814,12 +1167,14 @@ async def loan_new_step(request: Request, ctx: CurrentContext) -> Response:
                     values,
                     error=_error(request, getattr(exc, "code", "failed")),
                     error_field=getattr(exc, "field", None),
+                    review=_try_safe_wizard_review(request, ctx, values, reference_rates),
                     status_code=400,
                 )
-            return await _render_wizard(request, ctx, 4, values, review=review)
+            review = _try_safe_wizard_review(request, ctx, values, reference_rates)
+            return await _render_wizard(request, ctx, 4, values, review=review or validated_review)
         return await _render_wizard(request, ctx, next_step, values)
     try:
-        review = _wizard_review(request, ctx, values, reference_rates)
+        validated_review = _wizard_review(request, ctx, values, reference_rates)
     except (loans.LoanError, LoanValidationError) as exc:
         return await _render_wizard(
             request,
@@ -828,8 +1183,10 @@ async def loan_new_step(request: Request, ctx: CurrentContext) -> Response:
             values,
             error=_error(request, getattr(exc, "code", "failed")),
             error_field=getattr(exc, "field", None),
+            review=_try_safe_wizard_review(request, ctx, values, reference_rates),
             status_code=400,
         )
+    review = _try_safe_wizard_review(request, ctx, values, reference_rates) or validated_review
     save_add = raw.get("go") == "save_add"
     try:
         loan_id = await run_in_threadpool(
@@ -872,6 +1229,11 @@ async def loan_new_step(request: Request, ctx: CurrentContext) -> Response:
     except (loans.LoanError, LoanValidationError) as exc:
         code = getattr(exc, "code", "failed")
         target_step = 3 if code == "high_rate_confirmation_required" else 4
+        error_review = (
+            _try_safe_wizard_review(request, ctx, values, reference_rates)
+            if target_step == 4
+            else None
+        )
         return await _render_wizard(
             request,
             ctx,
@@ -880,7 +1242,7 @@ async def loan_new_step(request: Request, ctx: CurrentContext) -> Response:
             error=_error(request, code),
             error_field=getattr(exc, "field", None),
             high_rate=code == "high_rate_confirmation_required",
-            review=review,
+            review=error_review,
             status_code=400,
         )
     if save_add:
