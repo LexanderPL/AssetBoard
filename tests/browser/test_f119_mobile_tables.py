@@ -226,32 +226,36 @@ def test_f119_mobile_tables_and_page_identity(tmp_path: Path) -> None:
                 else:
                     expect(page.locator("#ledger-expense [data-table-scroll-hint]")).to_be_hidden()
 
-            # Wide tables: a named, focusable scroll region with a visible phone hint; the
-            # keyboard can scroll it sideways.
+            # Transactions on a phone stack their rows: no sideways scroll and no scroll hint.
+            # Other wide tables keep the opt-in-off scroll region (History and Reports below).
             page.set_viewport_size({"width": 390, "height": 844})
             page.goto(f"{base}/transactions/{MONTH}", wait_until="networkidle")
             region = page.locator("#ledger-expense [data-table-scroll]")
             expect(region).to_have_attribute("role", "region")
             expect(region).to_have_attribute("aria-label", "Expenses")
             expect(region).to_have_attribute("tabindex", "0")
-            expect(page.locator("#ledger-expense [data-table-scroll-hint]")).to_be_visible()
-            region.focus()
-            before = region.evaluate("el => el.scrollLeft")
-            page.keyboard.press("ArrowRight")
-            after = region.evaluate("el => el.scrollLeft")
-            assert after > before, (
-                before,
-                after,
-                region.evaluate(
-                    "el => [el.scrollWidth, el.clientWidth, el.tabIndex,"
-                    " getComputedStyle(el).overflowX]"
-                ),
+            expect(page.locator("#ledger-expense [data-table-scroll-hint]")).to_be_hidden()
+            assert region.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), region.evaluate(
+                "el => [el.scrollWidth, el.clientWidth]"
+            )
+            assert (
+                page.locator("#ledger-expense tbody tr").first.evaluate(
+                    "el => getComputedStyle(el).display"
+                )
+                == "grid"
             )
 
+            # Wide tables: a named, focusable scroll region with a visible phone hint; the
+            # keyboard can scroll it sideways.
             page.goto(f"{base}/history", wait_until="networkidle")
             history_region = page.locator("[data-results] [data-table-scroll]").first
             expect(history_region).to_have_attribute("role", "region")
             expect(page.locator("[data-results] [data-table-scroll-hint]").first).to_be_visible()
+            history_region.focus()
+            before = history_region.evaluate("el => el.scrollLeft")
+            page.keyboard.press("ArrowRight")
+            after = history_region.evaluate("el => el.scrollLeft")
+            assert after > before, (before, after)
 
             page.goto(f"{base}/reports", wait_until="networkidle")
             year_region = page.locator("#year-overview [data-table-scroll]")
