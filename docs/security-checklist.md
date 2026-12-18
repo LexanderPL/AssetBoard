@@ -310,7 +310,7 @@ below because the residual risk stays inside the trusted household boundary.
 
 | # | Requirement (abbreviated) | Status | Evidence / gap |
 | --- | --- | --- | --- |
-| 14.2.1 | Verify that all components are up to date, preferably using a dependency checker during build or compile time. | Done | uv.lock, pip-audit and Trivy run in CI; Dependabot-style upgrades are handled by release-please. [security.yml](../.github/workflows/security.yml), [docker.yml](../.github/workflows/docker.yml) |
+| 14.2.1 | Verify that all components are up to date, preferably using a dependency checker during build or compile time. | Done | uv.lock is checked with `uv lock --check` in `make check` and CI; Dependabot proposes uv, Docker and Actions updates, release-please handles releases, and pip-audit and Trivy run in CI. See [dependency-updates.md](dependency-updates.md). [security.yml](../.github/workflows/security.yml), [docker.yml](../.github/workflows/docker.yml) |
 | 14.2.2 | Verify that all unneeded features, documentation, sample applications and configurations are removed. | Done | Runtime image has no test dependencies, compilers or package manager entry point; FastAPI's /docs, /redoc and /openapi.json are disabled and tested. [Dockerfile](../Dockerfile), [compose.example.yaml](../compose.example.yaml), [test_security_hardening.py](../tests/web/test_security_hardening.py) |
 | 14.2.3 | Verify that if application assets, such as JavaScript libraries, CSS or web fonts, are hosted externally on a Content Delivery Network (CDN) or… | N/A | No external CDN or remote asset. |
 | 14.3.2 | Verify that web or application server and application framework debug modes are disabled in production to eliminate debug features, developer… | Done | No debug mode; generic 500 pages in every environment. [app.py](../src/assetboard/app.py), [test_security_hardening.py](../tests/web/test_security_hardening.py) |
@@ -343,4 +343,6 @@ PSF) or otherwise compatible with AGPL-3.0-or-later. The generated
 [THIRD_PARTY_LICENSES](../THIRD_PARTY_LICENSES) lists every locked runtime distribution,
 its license metadata and the license/notice files from its wheel. Vendored JavaScript is
 covered by [vendor/README.md](../src/assetboard/static/vendor/README.md) with versions and
-SHA-256 checksums. Regenerate with `make licenses`; CI fails when the file is stale.
+SHA-256 checksums. Run `make deps-refresh` to refresh the lockfile and notices, review and commit
+both, then verify with `make lock-check` and `make licenses-check`; `make check` and CI fail when
+either file is stale. See [dependency-updates.md](dependency-updates.md).

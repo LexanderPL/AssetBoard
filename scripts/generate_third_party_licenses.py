@@ -201,7 +201,9 @@ def main(argv: list[str] | None = None) -> int:
         current = args.output.read_text(encoding="utf-8") if args.output.exists() else ""
         if current != text:
             print(
-                f"{args.output} is stale; run `make licenses` and commit the result.",
+                f"{args.output} is stale; run `make deps-refresh`, review with "
+                "`git diff -- pyproject.toml uv.lock THIRD_PARTY_LICENSES`, then rerun "
+                "`make lock-check` and `make licenses-check` before committing.",
                 file=sys.stderr,
             )
             return 1

@@ -1,4 +1,4 @@
-.PHONY: setup dev check test css icons migrate revision i18n-extract i18n-update i18n-compile i18n-check licenses licenses-check
+.PHONY: setup dev check test css icons migrate revision i18n-extract i18n-update i18n-compile i18n-check lock-check licenses licenses-check deps-refresh
 
 UV := uv
 # Parallel test workers for make check/test (pytest-xdist); PYTEST_WORKERS=0 runs serially.
@@ -13,7 +13,7 @@ setup:
 	$(UV) run pre-commit install
 	$(MAKE) css i18n-compile
 
-check: i18n-compile
+check: i18n-compile lock-check
 	$(UV) run ruff check .
 	$(UV) run ruff format --check .
 	$(UV) run pyright
@@ -84,12 +84,23 @@ i18n-compile:
 i18n-check:
 	$(UV) run python scripts/check_translations.py --locale pl --threshold $(I18N_MIN_COMPLETENESS)
 
+# Verify uv.lock is in sync with pyproject.toml without refreshing or downloading packages.
+lock-check:
+	$(UV) lock --check
+
 # Regenerate the third-party notices from the locked runtime dependencies.
 licenses:
 	$(UV) run --locked python scripts/generate_third_party_licenses.py
 
 licenses-check:
 	$(UV) run --locked python scripts/generate_third_party_licenses.py --check
+
+# Refresh the lockfile, regenerate notices, and verify both dependency gates.
+deps-refresh:
+	$(UV) lock
+	$(MAKE) licenses
+	$(MAKE) lock-check
+	$(MAKE) licenses-check
 
 dev:
 	$(MAKE) css i18n-compile
