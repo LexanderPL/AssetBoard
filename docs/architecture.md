@@ -34,7 +34,16 @@ used by `<dialog>`s (`dialog.popup` adds the larger shadow and the backdrop), po
 description suggestions list; toasts add `toast` (square, with a shadow). Data tables take the `sheet` class (a grid of thin cell borders, compact
 cells, a shaded header row); `sheet-sm` applies the grid from the `sm` breakpoint only (a table
 whose rows stack on a phone) and `sheet-flush` drops the grid's outer edge inside a panel that
-already draws it. A form field that is a table cell (the Transactions entry and edit rows, the
+already draws it. The Transactions ledger tables add `ledger-table` and opt into
+`table_scroll(..., phone_stack=true)`: below `sm` their real table rows become square stacked
+grid rows with the full localized date and amount, wrapping description/category/badges and
+44 px actions, without sideways scroll; from `sm` up the desktop table is unchanged. The
+`table_scroll` phone-stack behaviour is opt-in, so History and Reports keep their labelled
+horizontal scroll region. The base header's account summary is compact below `sm` (44 px avatar
+button; the profile name stays visually hidden as its accessible name). The Transactions row's
+Edit, Save and Cancel controls carry `data-keep-visible="#tx-<id>"`, so app.js restores the row's
+viewport position and focus after the row swap. A form field that is a table cell (the
+Transactions entry and edit rows, the
 Month page's plan inputs, the Income page's inline edit) adds `cell-input` to `form-control` or
 `form-select` and sits in a `cell-edit` cell: no border of its own, a light wash on hover and an
 outline in the link colour on focus. Action cells with buttons use `cell-tight`; a button that

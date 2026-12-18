@@ -913,3 +913,30 @@ file, CSP-safe (JSON script tag + static module), sr-only tables, colours from t
 reuse services.summary and the F3.2 occurrence service; add only the pure category_breakdown helper with tests.
 Move the existing route and template tests with the pages; add redirect and no-open-redirect tests.
 ```
+
+**As built (issue #500, 2026-12-18): compact Transactions phone header and stacked rows.**
+- The Transactions heading is the destination (`Transactions`, Polish `Transakcje`) with the
+  localized month as its subtitle (`data-month-subtitle`); the document title stays
+  `Transactions: <Month> · <app>`. The shared header's account summary is compact below `sm`
+  (44 × 44 px avatar button; the profile name stays visually hidden as the accessible name and
+  the menu is unchanged), and the **Add entry**/**Add income** actions keep 44 px targets in the
+  first viewport without horizontal overflow.
+- Below `sm` the transaction tables stack as square spreadsheet rows while keeping real
+  `<table>/<tr>/<td>` markup: full localized date and amount, wrapping description and
+  category (with archived label and badges), then Edit/Delete (or pending Confirm/Delete/Skip
+  and skipped Undo) actions — no horizontal panning, truncation or clipping. Entry and edit rows
+  become square cell grids with 44 px controls; the desktop table at `sm` and up is unchanged.
+  `macros/components.html`'s `table_scroll` gained opt-in `phone_stack=true` (hides the hint
+  below `sm` on the stacked phone table), which only the Transactions ledger uses; History and
+  Reports keep the existing scroll region and hint.
+- Row cells carry `data-ledger-cell` hooks; posted/pending/skipped date cells add a phone-only
+  full localized date span (`data-phone-date`) while keeping the desktop day markup. Edit
+  open, Save and Cancel carry `data-keep-visible="#tx-<id>"`, so `app.js` keeps the row in place
+  after the swap; the existing `data-autofocus` rules still move focus to the edit Day field,
+  back to Edit after save/cancel, and the entry day after writes. All existing ids, names,
+  `data-*` hooks, no-JavaScript redirects and CSP rules are unchanged.
+- No route, service, form, schema or migration changed. Web/unit tests cover the heading,
+  subtitle, opt-in macro, row variants/hooks and account control; the Chromium suite covers
+  360 × 800 and 390 × 844 in English/Polish, light/dark, 1440 × 900 desktop, edit
+  focus/scroll retention, viewer/closed/no-category/empty rows, pending/skipped actions, the
+  no-JavaScript flow and a clean CSP. Docs and the Transactions screenshots are updated.
