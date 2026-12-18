@@ -16,6 +16,7 @@ from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
+from assetboard.domain.performance import XirrFailure
 from assetboard.i18n import gettext
 from assetboard.i18n.dates import format_day
 from assetboard.i18n.numbers import (
@@ -58,6 +59,13 @@ PERIOD_LABELS = {
     "all": _("All time"),
 }
 WHOLE_PORTFOLIO = _("Whole portfolio")
+RETURN_NOTES = {
+    XirrFailure.NO_CASHFLOWS: _("Return is undefined: there are no net cash flows in this period."),
+    XirrFailure.NO_SIGN_CHANGE: _("Return is undefined: the cash flows all have the same sign."),
+    XirrFailure.NO_SOLUTION: _(
+        "Return is undefined: the cash flows do not have a single unique rate."
+    ),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +104,7 @@ class PeriodRowView:
     change_excluding_flows: str
     return_value: str | None
     return_label: str
+    return_note: str | None
     incomplete: bool
 
 
@@ -130,6 +139,8 @@ def _rate_text(rate: Decimal | None, locale: str) -> str | None:
 def build_view(request: Request, page: PerformancePage, locale: str) -> PerformanceView:
     periods: list[PeriodRowView] = []
     for row in page.periods:
+        reason = None if row.incomplete else row.xirr.reason
+        note_template = RETURN_NOTES.get(reason) if reason is not None else None
         periods.append(
             PeriodRowView(
                 code=row.code,
@@ -152,6 +163,7 @@ def build_view(request: Request, page: PerformancePage, locale: str) -> Performa
                     if row.annualized
                     else gettext("Period return", locale)
                 ),
+                return_note=(gettext(note_template, locale) if note_template is not None else None),
                 incomplete=row.incomplete,
             )
         )

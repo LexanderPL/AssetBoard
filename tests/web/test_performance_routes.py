@@ -16,6 +16,7 @@ from sqlalchemy import select
 from assetboard.clock import FixedClock
 from assetboard.db.models.investments import AssetClass, Instrument, InvestmentTransaction
 from assetboard.db.models.prices import PricePoint
+from assetboard.domain.performance import XirrFailure
 from tests.conftest import OwnerApp
 
 NOW = "2026-03-10T12:00:00+00:00"
@@ -246,6 +247,106 @@ def test_the_chart_does_not_start_with_a_zero_prefix(owner: OwnerApp) -> None:
     assert data["labels"][0] == "Jan 7, 2024"
     assert data["value"][0] and data["invested"][0]
     assert all(value is not None for value in data["value"])
+
+
+def _undefined_page(reason: XirrFailure, *, incomplete: bool = False) -> Any:
+    from assetboard.domain.money import Money
+    from assetboard.domain.performance import XirrResult
+    from assetboard.services.performance import PerformancePage, PerformancePeriod
+
+    return PerformancePage(
+        currency="EUR",
+        today=date(2026, 3, 10),
+        range_code="1y",
+        range_start=date(2025, 3, 10),
+        class_scope=None,
+        class_options=(),
+        chart=(),
+        periods=(
+            PerformancePeriod(
+                code="all",
+                start=date(2025, 3, 10),
+                end=date(2026, 3, 10),
+                start_value=Money(100_000, "EUR"),
+                end_value=Money(100_000, "EUR"),
+                change=Money(0, "EUR"),
+                change_tenths=0,
+                net_flows=Money(0, "EUR"),
+                change_excluding_flows=Money(0, "EUR"),
+                xirr=XirrResult(None, reason),
+                display_rate=None,
+                annualized=True,
+                incomplete=incomplete,
+            ),
+        ),
+        undated_count=0,
+        incomplete_points=0,
+        first_date=date(2025, 3, 10),
+    )
+
+
+def test_undefined_returns_show_a_dash_and_a_localized_note(
+    owner: OwnerApp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import assetboard.web.performance_routes as performance_routes
+
+    notes = (
+        (
+            XirrFailure.NO_CASHFLOWS,
+            "Return is undefined: there are no net cash flows in this period.",
+            "Stopa zwrotu jest nieokreślona: w tym okresie nie ma przepływów pieniężnych netto.",
+        ),
+        (
+            XirrFailure.NO_SIGN_CHANGE,
+            "Return is undefined: the cash flows all have the same sign.",
+            "Stopa zwrotu jest nieokreślona: wszystkie przepływy pieniężne mają ten sam znak.",
+        ),
+        (
+            XirrFailure.NO_SOLUTION,
+            "Return is undefined: the cash flows do not have a single unique rate.",
+            (
+                "Stopa zwrotu jest nieokreślona: przepływy pieniężne nie dają jednego "
+                "jednoznacznego rozwiązania."
+            ),
+        ),
+    )
+    for reason, english, polish in notes:
+        monkeypatch.setattr(
+            performance_routes,
+            "performance_page",
+            lambda *args, reason=reason, **kwargs: _undefined_page(reason),
+        )
+        html = owner.client.get(PERFORMANCE).text
+        row = re.search(r'<tr[^>]*data-performance-period="all".*?</tr>', html, re.S)
+        assert row is not None
+        assert "—" in row.group(0)
+        assert f"data-performance-return-note>{english}</span>" in row.group(0)
+        assert "Annualised XIRR" in row.group(0)
+        assert "Incomplete data" not in row.group(0)
+
+        polish_html = owner.client.get(PERFORMANCE, headers={"Accept-Language": "pl"}).text
+        polish_row = re.search(r'<tr[^>]*data-performance-period="all".*?</tr>', polish_html, re.S)
+        assert polish_row is not None
+        assert f"data-performance-return-note>{polish}</span>" in polish_row.group(0)
+        assert english not in polish_row.group(0)
+
+
+def test_incomplete_period_keeps_the_badge_and_has_no_return_note(
+    owner: OwnerApp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import assetboard.web.performance_routes as performance_routes
+
+    monkeypatch.setattr(
+        performance_routes,
+        "performance_page",
+        lambda *args, **kwargs: _undefined_page(XirrFailure.INCOMPLETE, incomplete=True),
+    )
+    html = owner.client.get(PERFORMANCE).text
+    row = re.search(r'<tr[^>]*data-performance-period="all".*?</tr>', html, re.S)
+    assert row is not None
+    assert 'data-incomplete="true"' in row.group(0)
+    assert "Incomplete data" in row.group(0)
+    assert "data-performance-return-note" not in row.group(0)
 
 
 def test_the_performance_chart_plots_value_and_invested_independently() -> None:

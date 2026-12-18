@@ -5467,6 +5467,21 @@ msgstr "Od początku roku"
 msgid "Whole portfolio"
 msgstr "Cały portfel"
 
+msgid "Return is undefined: there are no net cash flows in this period."
+msgstr ""
+"Stopa zwrotu jest nieokreślona: w tym okresie nie ma przepływów "
+"pieniężnych netto."
+
+msgid "Return is undefined: the cash flows all have the same sign."
+msgstr ""
+"Stopa zwrotu jest nieokreślona: wszystkie przepływy pieniężne mają ten "
+"sam znak."
+
+msgid "Return is undefined: the cash flows do not have a single unique rate."
+msgstr ""
+"Stopa zwrotu jest nieokreślona: przepływy pieniężne nie dają jednego "
+"jednoznacznego rozwiązania."
+
 msgid "Annualised XIRR"
 msgstr "Roczna stopa XIRR"
 

@@ -31,10 +31,20 @@ new strings are translated; no release tag or image publish while the owner's v1
 | F11.12 | Performance and benchmarks | OPS-01, OPS-02, OPS-03 | P2/P3 | Home net-worth/portfolio reads are bounded; Reports reads the report range, not all history; benchmark budgets match the spec or the spec is amended |
 | F11.13 | Documentation and release | DOC-01, DOC-02, DOC-03, DOC-04, DOC-05, DOC-06 | P2/P3 | Main README status, release branch, Reports screenshot, security checklist wording, Taxes docstring and demo backlog are consistent |
 | F11.14 | Prior-audit UI items | PA-01, PA-02, PA-03, PA-04 | P2/P3 | Net-worth add form is grouped; notification fields are conditional; summary totals are not repeated three times; disclosure targets are 44 px on phones |
-| F11.15 | Small correctness fixes | COR-05, COR-06, COR-07, COR-16, COR-18, COR-19 | P2/P3 | Domain block difference follows the spec; no-plan bars are neutral; future-dated undo is not offered; FIFO avg cost is correct; same-date XIRR is undefined; zero-total categories follow the chosen spec rule |
+| F11.15 | Small correctness fixes | COR-05, COR-06, COR-07, COR-16, COR-18, COR-19 | P2/P3 | Domain block difference follows the spec; no-plan bars are neutral; future-dated undo is not offered; FIFO avg cost is correct; same-date/cancelling XIRR flows are netted, zero-net dates dropped and valid zero/negative returns kept; ambiguous/multiple/tangent/undefined XIRR results are rejected with localized table notes; zero-total categories follow the chosen spec rule |
 
 ## Decisions
 
+- **COR-18:** `xirr()` validates one currency and a positive day count, nets flows by calendar
+  date, drops zero-net dates, then requires both signs and at least two dates before solving.
+  All-zero daily nets return `NO_CASHFLOWS`, one-sign flows return `NO_SIGN_CHANGE` (including a
+  cancelling first day followed only by a positive flow), and ambiguous, multiple, tangent or
+  unresolved roots outside the bounded finite domain above -1 return `NO_SOLUTION`. Valid zero
+  and negative returns remain valid. One sign change has at most one root in the supported
+  domain. For multiple sign changes, root isolation has a fixed work budget and accepts only
+  one verified simple root. Dividends and closing values on the same date net in `xirr()`, while
+  `cashflows_for_period()` stays event-level. Undefined period returns show “—” plus a translated
+  reason note; incomplete rows keep the Incomplete data badge.
 - **SEC-02:** the per-email bucket counts failures only; a successful sign-in releases its own
   attempt while earlier failures stay. The uniform response and dummy-hash timing are unchanged.
   A successful sign-in is therefore observable through the timing of a later block, which reveals

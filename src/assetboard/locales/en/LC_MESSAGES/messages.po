@@ -5052,6 +5052,15 @@ msgstr ""
 msgid "Whole portfolio"
 msgstr ""
 
+msgid "Return is undefined: there are no net cash flows in this period."
+msgstr ""
+
+msgid "Return is undefined: the cash flows all have the same sign."
+msgstr ""
+
+msgid "Return is undefined: the cash flows do not have a single unique rate."
+msgstr ""
+
 msgid "Annualised XIRR"
 msgstr ""
 
