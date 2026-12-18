@@ -85,9 +85,15 @@ Each row has an opening balance, interest, principal, costs, overpayments and a 
 - **The final payment** clears the remaining balance exactly, including a small rounding
   residual. The schedule stops at zero and never shows a negative balance.
 
-A balance checkpoint starts the schedule from the balance you owe on that date; earlier rows are
-not invented. When a checkpoint is used, the remaining months must be entered as the loan's term
-or the schedule will be too long.
+A balance checkpoint starts the schedule from the balance you owe on that date. Enter the
+remaining term when you first create a loan from a current balance. For later checkpoints, the
+app accounts for the elapsed installments automatically.
+
+If a checkpoint falls on a scheduled installment date and its balance matches the projected
+closing balance exactly, the schedule continues with the same repayment plan. This preserves
+the installment and payoff date after an overpayment that shortened the term. A checkpoint with
+a different balance or an off-cycle date recalculates the schedule from the confirmed balance.
+Later rate changes and new transfers still trigger their usual recalculations.
 
 ## Partial transfers (tranches)
 
@@ -325,7 +331,8 @@ shows the compact read-only property card):
 **Scenarios** in the loan navigation compares the same loan under several plans without changing
 the stored terms:
 
-- **Baseline** is the loan without any overpayments.
+- **Baseline** shows the loan with no future overpayments. It starts from the same confirmed
+  balance and preserves any installment already set by a matching checkpoint.
 - **Current plan** is the configured regular overpayment and one-off overpayments.
 - **Saved scenarios** are named variations that are always included.
 - **What-if cards** are up to three temporary variations for one comparison. Each card holds the

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
+from assetboard.clock import FixedClock
 from assetboard.db.repositories import LoanRepository
 from assetboard.domain.loans import (
     DayCount,
@@ -14,7 +16,7 @@ from assetboard.domain.loans import (
     summarize_schedule,
 )
 from assetboard.domain.money import Money
-from assetboard.services import loan_schedule, loans
+from assetboard.services import loan_links, loan_payments, loan_schedule, loans
 from tests.tenant.workspace_db import WorkspaceDb, workspace_db
 
 
@@ -369,3 +371,235 @@ def test_a_new_reference_value_reprices_its_variable_segment(team: WorkspaceDb) 
     rates = {(row.date.year, row.date.month): row.annual_rate_bp for row in data.schedule.rows}
     assert rates[(2027, 6)] == 550
     assert rates[(2027, 7)] == 650
+
+
+def _schedule_after(team: WorkspaceDb, loan_id, day: date):
+    owner = team.ctx("owner", "owner")
+    with team.factory() as session:
+        inputs = loan_schedule.load_loan_schedule_inputs_in_session(session, owner, loan_id, day)
+    return loan_schedule.build_inputs_schedule(inputs)
+
+
+def _assert_same_remaining_rows(before, after, day: date) -> None:
+    expected = [row for row in before.rows if row.date > day]
+    assert [replace(row, n=index) for index, row in enumerate(expected, 1)] == list(after.rows)
+
+
+def test_confirming_a_shortened_annuity_preserves_installments_payoff_and_interest(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team, principal_original=_money(12_000_000), fixed_rate_bp=600, term_months=24
+    )
+    ctx = team.ctx("owner", "owner")
+    loans.add_overpayment(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=date(2026, 2, 1),
+        amount=_money(3_000_000),
+        note="",
+    )
+    day = date(2026, 3, 1)
+    before = _schedule_after(team, loan_id, day)
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=day, remaining_principal=_money(8_038_946)
+    )
+    after = _schedule_after(team, loan_id, day)
+    summary = summarize_schedule(after, day)
+    assert summary.next_installment == _money(531_848)
+    assert summary.payoff_date == date(2027, 7, 1)
+    assert summary.remaining_interest == _money(341_131)
+    _assert_same_remaining_rows(before, after, day)
+    data = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert data.baseline is not None
+    assert data.baseline.rows == after.rows
+    with team.factory() as session:
+        valuation_date = date(2027, 2, 1)
+        assert loan_links.loan_balance_at(session, ctx, loan_id, valuation_date) == next(
+            row.closing for row in before.rows if row.date == valuation_date
+        )
+
+
+@pytest.mark.parametrize(
+    ("kind", "strategy", "installment_override"),
+    [
+        ("annuity", "reduce_installment", None),
+        ("annuity", "reduce_term", _money(600_000)),
+        ("equal_principal", "reduce_term", None),
+    ],
+)
+def test_matching_checkpoint_preserves_other_repayment_modes(
+    team: WorkspaceDb, kind, strategy, installment_override
+) -> None:
+    loan_id = _create(
+        team,
+        principal_original=_money(12_000_000),
+        term_months=24,
+        kind=kind,
+        overpayment_strategy=strategy,
+        installment_override=installment_override,
+    )
+    ctx = team.ctx("owner", "owner")
+    loans.add_overpayment(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=date(2026, 2, 1),
+        amount=_money(2_000_000),
+        note="",
+    )
+    day = date(2026, 3, 1)
+    before = _schedule_after(team, loan_id, day)
+    loan_payments.create_loan_checkpoint(
+        team.factory,
+        ctx,
+        loan_id,
+        as_of=day,
+        remaining_principal=next(row.closing for row in before.rows if row.date == day),
+    )
+    _assert_same_remaining_rows(before, _schedule_after(team, loan_id, day), day)
+
+
+def test_matching_checkpoints_follow_previous_changed_balance_and_future_rate_reset(
+    team: WorkspaceDb,
+) -> None:
+    team.clock = FixedClock("2026-07-14T12:00:00+00:00")
+    loan_id = _create(
+        team, principal_original=_money(12_000_000), fixed_rate_bp=600, term_months=24
+    )
+    ctx = team.ctx("owner", "owner")
+    loans.add_overpayment(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=date(2026, 2, 1),
+        amount=_money(2_000_000),
+        note="",
+    )
+    loans.add_overpayment(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=date(2026, 5, 1),
+        amount=_money(2_000_000),
+        note="",
+    )
+    loans.add_rate_change(
+        team.factory,
+        ctx,
+        loan_id,
+        effective_from=date(2026, 8, 1),
+        rate_bp=900,
+        high_rate_confirmed=False,
+    )
+    changed_day = date(2026, 4, 1)
+    day = date(2026, 6, 1)
+    original = _schedule_after(team, loan_id, day)
+    changed_balance = _money(11_234_567)
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=changed_day, remaining_principal=changed_balance
+    )
+    before = _schedule_after(team, loan_id, day)
+    assert before.starting_balance == changed_balance
+    assert before.rows[0].installment_total != next(
+        row.installment_total for row in original.rows if row.date > changed_day
+    )
+    for matching_day in (date(2026, 5, 1), day):
+        balance = next(row.closing for row in before.rows if row.date == matching_day)
+        loan_payments.create_loan_checkpoint(
+            team.factory, ctx, loan_id, as_of=matching_day, remaining_principal=balance
+        )
+    after = _schedule_after(team, loan_id, day)
+    assert after.rows[0].annual_rate_bp == 600
+    assert after.rows[1].annual_rate_bp == 900
+    assert after.rows[0].installment_total != after.rows[1].installment_total
+    _assert_same_remaining_rows(before, after, day)
+
+
+def test_tranche_checkpoint_preserves_interest_only_boundary_and_later_draw(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        principal_original=_money(12_000_000),
+        term_months=6,
+        drawdown_mode="tranches",
+        interest_only_months=4,
+    )
+    ctx = team.ctx("owner", "owner")
+    for day, amount in ((date(2026, 1, 1), 8_000_000), (date(2026, 6, 1), 4_000_000)):
+        loans.add_transfer(team.factory, ctx, loan_id, date_value=day, amount=_money(amount))
+    day = date(2026, 3, 1)
+    before = _schedule_after(team, loan_id, day)
+    loan_payments.create_loan_checkpoint(
+        team.factory,
+        ctx,
+        loan_id,
+        as_of=day,
+        remaining_principal=next(row.closing for row in before.rows if row.date == day),
+    )
+    after = _schedule_after(team, loan_id, day)
+    assert after.rows[0].principal.amount_minor == 0
+    assert after.rows[1].principal.amount_minor == 0
+    assert after.rows[2].transfer.amount_minor == 4_000_000
+    _assert_same_remaining_rows(before, after, day)
+
+
+def test_matching_zero_checkpoint_between_draws_keeps_due_dates(team: WorkspaceDb) -> None:
+    loan_id = _create(
+        team,
+        principal_original=_money(12_000_000),
+        fixed_rate_bp=600,
+        term_months=6,
+        drawdown_mode="tranches",
+    )
+    ctx = team.ctx("owner", "owner")
+    for day, amount in ((date(2026, 1, 1), 8_000_000), (date(2026, 5, 1), 4_000_000)):
+        loans.add_transfer(team.factory, ctx, loan_id, date_value=day, amount=_money(amount))
+    day = date(2026, 2, 1)
+    loans.add_overpayment(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=day,
+        amount=_money(8_000_000),
+        note="",
+    )
+    before = _schedule_after(team, loan_id, day)
+    assert before.rows[0].closing == _money(0)
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=day, remaining_principal=_money(0)
+    )
+    after = _schedule_after(team, loan_id, day)
+    assert after.rows[0].date == date(2026, 3, 1)
+    assert summarize_schedule(after, day).payoff_date == date(2026, 7, 1)
+    _assert_same_remaining_rows(before, after, day)
+
+
+def test_new_checkpoint_recovers_from_an_earlier_unusable_projection(team: WorkspaceDb) -> None:
+    loan_id = _create(
+        team,
+        principal_original=_money(12_000_000),
+        fixed_rate_bp=600,
+        term_months=24,
+        installment_override=_money(100_000),
+    )
+    ctx = team.ctx("owner", "owner")
+    loan_payments.create_loan_checkpoint(
+        team.factory,
+        ctx,
+        loan_id,
+        as_of=date(2026, 2, 1),
+        remaining_principal=_money(100_000_000),
+    )
+    broken = loan_schedule.loan_schedule(team.factory, ctx, loan_id)
+    assert broken.error_code == "negative_amortization"
+    day = date(2026, 3, 1)
+    confirmed = _money(10_000_000)
+    loan_payments.create_loan_checkpoint(
+        team.factory, ctx, loan_id, as_of=day, remaining_principal=confirmed
+    )
+    recovered = _schedule_after(team, loan_id, day)
+    assert recovered.starting_balance == confirmed
+    assert recovered.rows[0].installment_total == _money(100_000)

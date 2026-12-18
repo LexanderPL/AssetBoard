@@ -368,6 +368,16 @@ class LoanTerms:
 
 
 @dataclass(frozen=True, slots=True)
+class ScheduleContinuation:
+    """Repayment state at the closing balance of a projected installment."""
+
+    previous_rate_bp: int
+    held_annuity_payment: Decimal | None
+    equal_principal_minor: int | None
+    interest_only_until: date | None
+
+
+@dataclass(frozen=True, slots=True)
 class ScheduleRow:
     n: int
     date: date
@@ -394,6 +404,7 @@ class Schedule:
     currency: str
     drawdowns: tuple[Drawdown, ...] = ()
     recorded_overpayments: tuple[OneOffOverpayment, ...] = ()
+    continuations: tuple[tuple[date, ScheduleContinuation], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1020,12 +1031,18 @@ def build_schedule(
     strategy: OverpaymentStrategy | str,
     day_count: DayCount | str,
     drawdowns: Sequence[Drawdown] = (),
+    *,
+    continuation: ScheduleContinuation | None = None,
+    continuation_dates: frozenset[date] = frozenset(),
 ) -> Schedule:
     """Build a pure monthly loan schedule from ``anchor``.
 
     ``terms.term_months`` is the number of scheduled payments from the anchor. F7.3/F7.5 must
     pass the remaining months when re-anchoring at a checkpoint. Overpayments after the payoff
     are ignored; one dated on or before the anchor is already reflected in the checkpoint.
+
+    A confirmed balance matching an installment's closing balance can continue its existing
+    principal or held annuity payment. Callers may request that state for specific due dates.
 
     In ``tranches`` mode the anchor normally starts at zero; transfers during a period increase
     the debt and interest is accrued on the balance in force for each day/sub-period.
@@ -1072,9 +1089,16 @@ def build_schedule(
         )
 
     rates = _validate_rate_timeline(rate_timeline)
-    first_draw = future_draws[0].date if anchor.balance.amount_minor == 0 and future_draws else None
+    # A confirmed zero balance can fall between draws of an existing schedule. Only a
+    # fresh projection from undrawn principal needs to defer its first installment.
+    first_draw = (
+        future_draws[0].date
+        if continuation is None and anchor.balance.amount_minor == 0 and future_draws
+        else None
+    )
     dates = _payment_dates(terms, anchor.date, first_draw)
     rows: list[ScheduleRow] = []
+    continuations: list[tuple[date, ScheduleContinuation]] = []
     balance = anchor.balance.amount_minor
     currency = terms.currency
     minor_unit = minor_unit_for(currency)
@@ -1084,11 +1108,16 @@ def build_schedule(
         else _half_up(balance, 1, terms.term_months)
     )
     annuity_payment: Decimal | None = None
+    if continuation is not None:
+        if kind is LoanKind.EQUAL_PRINCIPAL:
+            base_equal_principal = continuation.equal_principal_minor
+        elif wanted_strategy is OverpaymentStrategy.REDUCE_TERM:
+            annuity_payment = continuation.held_annuity_payment
     annuity_growth: dict[int, tuple[int, Decimal]] = {}
     monthly_rates: dict[int, Decimal] = {}
-    hold_payment = False
-    previous_rate: int | None = None
-    recompute_next = True
+    hold_payment = annuity_payment is not None
+    previous_rate = continuation.previous_rate_bp if continuation is not None else None
+    recompute_next = not hold_payment
     one_off_index = 0
     draw_index = 0
     previous_date = anchor.date
@@ -1102,6 +1131,9 @@ def build_schedule(
         if terms.interest_only_months > 0
         else None
     )
+
+    if continuation is not None:
+        interest_only_until = continuation.interest_only_until
 
     for index, due in enumerate(dates, start=1):
         period_draws = [
@@ -1188,10 +1220,10 @@ def build_schedule(
                     recompute_next = False
                 else:
                     rate_changed = previous_rate is not None and previous_rate != rate
+                    monthly_rate = monthly_rates.get(rate)
+                    if monthly_rate is None:
+                        monthly_rate = monthly_rates[rate] = _monthly_rate(rate)
                     if recompute_next or rate_changed or not hold_payment or transfer_minor > 0:
-                        monthly_rate = monthly_rates.get(rate)
-                        if monthly_rate is None:
-                            monthly_rate = monthly_rates[rate] = _monthly_rate(rate)
                         with localcontext() as context:
                             context.prec = max(context.prec, 40)
                             if monthly_rate == 0:
@@ -1255,6 +1287,18 @@ def build_schedule(
                 hold_payment = False
             else:
                 hold_payment = True
+        if due in continuation_dates:
+            continuations.append(
+                (
+                    due,
+                    ScheduleContinuation(
+                        previous_rate_bp=rate,
+                        held_annuity_payment=annuity_payment if hold_payment else None,
+                        equal_principal_minor=base_equal_principal,
+                        interest_only_until=interest_only_until,
+                    ),
+                )
+            )
         rows.append(
             ScheduleRow(
                 n=index,
@@ -1294,6 +1338,7 @@ def build_schedule(
         currency=currency,
         drawdowns=tuple(draws),
         recorded_overpayments=tuple(item for item in one_off if item.recorded),
+        continuations=tuple(continuations),
     )
 
 

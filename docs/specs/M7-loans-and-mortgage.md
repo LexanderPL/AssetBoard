@@ -335,6 +335,14 @@ optional ledger transaction link. Tests: re-anchoring changes the future schedul
   updates the starting checkpoint and keeps the later balance updates; the new starting date
   must stay before the next checkpoint, and moving it past an existing rate change is refused
   with a clear message.
+- Checkpoints exactly matching a projected closing balance on its installment date confirm
+  the ongoing repayment state. This preserves the unrounded held annuity installment after
+  term reduction, the equal-principal installment and the interest-only boundary where
+  applicable. A rate change or later transfer can still trigger recalculation. Changed or
+  off-cycle checkpoints start a new projection, which later checkpoints can confirm.
+  Replay uses the configured terms and overpayment fulfilments dated through the requested
+  as-of date. Payments included in a confirmed balance are not reapplied.
+  Forward scenario comparisons share the confirmed opening state before applying variations.
 - `services.loan_schedule` now also loads actual payments. Installment payments are aggregated
   by date and replace the components/total in the schedule table with an **Actual** badge;
   overpayment-only payments stay in the payment list. The closing column remains projected.
