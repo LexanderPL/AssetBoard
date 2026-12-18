@@ -21,10 +21,25 @@ Two things are stored together:
   notification URLs and price-provider credentials. Without it those values cannot be read
   after a restore.
 
-If `ASSETBOARD_SECRET_KEY` (or a `*_FILE` setting) supplies a key that differs from
-`<DATA_DIR>/secret_key`, the job does not copy the file: keep the environment or secret file in
-your own configuration backup. A copy failure is recorded as a failed backup rather than a
-success without a readable key.
+The key has two possible homes, and a backup carries only the first one:
+
+- **Stored key (`<DATA_DIR>/secret_key`)** – when neither `ASSETBOARD_SECRET_KEY` nor
+  `ASSETBOARD_SECRET_KEY_FILE` supplies the key, AssetBoard generates it in `DATA_DIR` and each
+  backup gets the matching `<backup>.secret_key` sidecar. Restore that sidecar with that
+  database (and into the same scratch or live data directory as `secret_key`). A sidecar belongs
+  to the encrypted values of the backup it sits beside; do not mix it with another backup.
+- **External key (`ASSETBOARD_SECRET_KEY` or `ASSETBOARD_SECRET_KEY_FILE`)** – the key is read
+  from the environment or a file kept outside `DATA_DIR` (`_FILE` is the file form; setting both
+  is refused). The backup job does not copy the external key into a sidecar; it writes one only
+  when `<DATA_DIR>/secret_key` holds the same key and is copied as a stored key. Keep the
+  environment file or secret file in the same protected, off-host configuration backup; when
+  restoring, provide the matching key through the same variable or `_FILE` form. A database
+  restored without that key leaves two-factor secrets, notification URLs and provider
+  credentials unreadable.
+
+If an external key differs from a stale `<DATA_DIR>/secret_key`, the job does not copy the file:
+keep the environment or secret file in your own configuration backup. A copy failure is recorded
+as a failed backup rather than a success without a readable key.
 
 Settings such as `BASE_URL`, SMTP credentials, OIDC client secrets and `TRUSTED_PROXIES` are
 environment or configuration values, not database rows. Back them up separately.
@@ -189,20 +204,477 @@ Follow the 3-2-1 rule: at least three copies, on two kinds of media, with one of
 - Copy `<DATA_DIR>/backups/` (database and `.secret_key` sidecars together) to another machine,
   a NAS or object storage on a schedule. `restic`, `borg`, `rclone` or your NAS's snapshot
   replication all work; nothing in AssetBoard is tied to one tool.
+- If the instance uses an external key (`ASSETBOARD_SECRET_KEY` or
+  `ASSETBOARD_SECRET_KEY_FILE`), copy that key with the same encrypted backup set or keep it in
+  a separate encrypted secret store; the database copy has no sidecar unless
+  `<DATA_DIR>/secret_key` holds the same key, and a copy without its matching key cannot read
+  encrypted values.
 - Encrypt the destination. The database contains all financial records and the key sidecar
   decrypts other secrets stored in it.
 - Do not sync the live database file with a file-sync client while the app runs. Sync the
   finished files in `<DATA_DIR>/backups`, or stop the app and sync the whole data directory.
 - Keep at least one copy offline or on write-once storage, so a compromised host cannot delete
-  every backup.
-- Test a restore regularly, for example once a quarter, in a scratch data directory. A backup
-  that has never been restored is only a hope.
+  every backup, and keep at least one copy on another host.
+- Run the [recovery drill](#recovery-drill) regularly, for example once a quarter, from a
+  scratch copy of an off-host backup. A backup that has never been restored is only a hope.
 - Keep the configuration (Compose file, environment file, systemd unit, reverse-proxy config)
-  and the secret key outside the data disk too.
+  and the secret key outside the data disk too, including the external key file if you use
+  `ASSETBOARD_SECRET_KEY_FILE`.
 
 The application makes no network connections for the backup copies themselves. Backup failure
 notifications use the notification channels you configured (Apprise), and copying backups off
 the machine is your responsibility and is never automated.
+
+## Workspace archive and its omissions
+
+A workspace archive (**Export and import** → **Download archive**) is a portable copy of one
+workspace's financial data, not a full-instance backup. It omits users, memberships,
+invitations, sessions and their sign-in data; the audit log; import batches and remembered
+category mappings; notification delivery logs and provider error logs; per-user profile fields
+(`birth_year`, `life_expectancy`, `sidebar_items`) and dashboard layouts (`DashboardPreference`);
+instance settings and backup history; and the instance secret key. Notification channels travel
+only in the owner's optional passphrase-encrypted `secrets.json.enc` member, and provider API
+keys need that member too (otherwise key-requiring providers restore disabled). Loan schedules,
+FIRE projections, sensitivity grids and derived net-worth history are recomputed from the
+archived inputs, not stored. See
+[Not in the archive](archive-format.md#not-in-the-archive-format-26) and
+[Import and export](import-export.md#restoring-an-archive). A full-instance recovery therefore
+needs a SQLite backup and its matching secret key, not only a workspace archive.
+
+## Recovery drill
+
+Run this drill before an upgrade and at least once a quarter. It proves that a backup is
+readable and that the encrypted values in it decrypt with the key you actually keep. It never
+writes to the live `DATA_DIR`. Record the date, source, commands and result in the
+[recovery drill record](release-checklist.md#recovery-drill-record) (tracked in
+[#83](https://github.com/LexanderPL/AssetBoard/issues/83)); the record is maintenance evidence,
+not a v1.0 release row.
+
+### Rollback
+
+- **Upgrade or schema rollback:** stop the application and restore the pre-upgrade database
+  together with its matching secret key — the `.secret_key` sidecar when the key lived in
+  `<DATA_DIR>/secret_key`, or the same external `ASSETBOARD_SECRET_KEY`/
+  `ASSETBOARD_SECRET_KEY_FILE` when the key lives outside the data directory — then start the
+  older release. Never run `alembic downgrade` against a real database and never point an older
+  release at a database already migrated by a newer one; schema rollback is a database restore,
+  not an in-place downgrade. Anything entered after the backup is lost with the rollback.
+- **Workspace archive rollback:** rolling back a workspace archive restore or merge (and CSV
+  imports) is available only as **Roll back import** in **Recent imports** on **Export and
+  import**, with the limits in [Rolling back an import](import-export.md#rolling-back-an-import).
+  It is not a schema or instance rollback and cannot bring back data omitted from the archive
+  (see [Workspace archive and its omissions](#workspace-archive-and-its-omissions)). Use the
+  pre-upgrade database backup for that.
+
+### Isolated dry run
+
+**Stop writers before copying.** Stop the service or container before making a raw copy of a
+live data directory, and never copy `assetboard.db` alone from a running app (recent commits can
+sit in `assetboard.db-wal`). Prefer the in-app backup, the SQLite backup API shown under
+[Backups](deployment.md#backups), or a stopped copy. Work in a private scratch directory from
+`mktemp -d`, never in the live `DATA_DIR`, and remove the scratch copy afterwards because it
+contains your data and key.
+
+Synthetic rehearsal (no live data; works from a clean checkout):
+
+```bash
+docker build --build-arg VERSION=v0.0.0-drill -t assetboard:recovery-drill .
+scripts/release_checks.sh backup-restore assetboard:recovery-drill
+```
+
+The script creates a disposable container and volume, seeds an administrator and the
+deterministic [demo workspace](demo-mode.md), takes an online SQLite backup with its
+`secret_key`, restores both into a clean volume with `assetboard restore`, signs in with the
+original account and compares the data and key hash. For the upgrade path use
+`scripts/release_checks.sh upgrade <previous-image> assetboard:recovery-drill` (add
+`--require-migration` with an older tag); use the `IMAGE`, `PREVIOUS_TAG` and
+`OLDER_SCHEMA_TAG` parameters from
+[Release checklist — candidate checks](release-checklist.md#2-candidate-checks-before-the-tag).
+Both commands use disposable volumes and clean up their containers and temporary directories.
+
+Real backup rehearsal:
+
+```bash
+SCRATCH=$(mktemp -d)
+chmod 700 "$SCRATCH"
+# Stop the app first (for example systemctl stop assetboard, or
+# docker compose -f compose.example.yaml stop assetboard).
+# Restore the backup into the scratch directory only, never into live DATA_DIR:
+uv run assetboard restore --data-dir "$SCRATCH" /path/to/assetboard-20261117T033000Z.db
+```
+
+`assetboard restore` checks the backup, applies pending migrations to the scratch copy and
+copies the `.secret_key` sidecar when one sits beside the backup. With an external key and no
+`<DATA_DIR>/secret_key`, there is no sidecar and the restore warns `secret_key_missing`; if a
+sidecar exists while the key is set externally it warns `secret_key_env`. Provide the matching
+key through `ASSETBOARD_SECRET_KEY` or `ASSETBOARD_SECRET_KEY_FILE` for the verification step.
+Then run the read-only verification command:
+
+```bash
+uv run python - "$SCRATCH" <<'PY'
+from __future__ import annotations
+
+import logging
+import os
+import sqlite3
+import sys
+from pathlib import Path
+from urllib.parse import quote
+
+logging.disable(logging.CRITICAL)
+
+from alembic.script import ScriptDirectory
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from assetboard.clock import Clock
+from assetboard.config import Settings
+from assetboard.db.migrate import alembic_config
+from assetboard.db.models.identity import Membership, User, Workspace
+from assetboard.db.models.notifications import NotificationChannel
+from assetboard.db.models.prices import PriceSourceConfig
+from assetboard.db.models.totp import TotpFactor
+from assetboard.db.repositories import InstallmentPlanRepository, LoanRepository
+from assetboard.services import loan_schedule, totp
+from assetboard.services.context import Context, Role, UserRef, WorkspaceRef
+from assetboard.services.networth import load_item_histories
+from assetboard.services.notifications import decrypt_url
+from assetboard.services.portfolio import portfolio_page
+from assetboard.services.price_sources import provider_settings
+
+
+def load_key(scratch: Path) -> tuple[str | None, str]:
+    env_secret = os.environ.get("ASSETBOARD_SECRET_KEY")
+    env_file = os.environ.get("ASSETBOARD_SECRET_KEY_FILE")
+    if env_secret and env_file:
+        return None, "both ASSETBOARD_SECRET_KEY and ASSETBOARD_SECRET_KEY_FILE are set"
+    if env_file:
+        try:
+            key = Path(env_file).read_text(encoding="utf-8").rstrip("\r\n").strip()
+        except OSError:
+            return None, "ASSETBOARD_SECRET_KEY_FILE cannot be read"
+        source = "ASSETBOARD_SECRET_KEY_FILE"
+    elif env_secret:
+        key = env_secret.strip()
+        source = "ASSETBOARD_SECRET_KEY"
+    else:
+        sidecar = scratch / "secret_key"
+        if not sidecar.is_file():
+            return None, "no sidecar secret_key in the scratch data directory and no external key"
+        try:
+            key = sidecar.read_text(encoding="utf-8").strip()
+        except OSError:
+            return None, "the sidecar secret_key cannot be read"
+        source = "sidecar secret_key file"
+    if len(key) < 32:
+        return None, f"{source} is shorter than 32 characters"
+    return key, source
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print("FAIL usage: python - SCRATCH_DATA_DIR")
+        return 2
+    scratch = Path(sys.argv[1]).expanduser().resolve()
+    database = scratch / "assetboard.db"
+    problems: list[str] = []
+    if not database.is_file():
+        print(f"FAIL database file not found in {scratch}")
+        print("Recovery check FAILED: 1 check(s) failed")
+        return 1
+
+    try:
+        connection = sqlite3.connect(
+            f"file:{quote(str(database), safe='/')}?mode=ro", uri=True, timeout=30
+        )
+        try:
+            connection.execute("PRAGMA busy_timeout=30000")
+            integrity = connection.execute("PRAGMA integrity_check").fetchall()
+            foreign_keys = connection.execute("PRAGMA foreign_key_check").fetchall()
+            revisions = tuple(
+                sorted(
+                    str(row[0])
+                    for row in connection.execute(
+                        "SELECT version_num FROM alembic_version"
+                    ).fetchall()
+                )
+            )
+        finally:
+            connection.close()
+    except sqlite3.DatabaseError as exc:
+        print(f"FAIL sqlite read: {type(exc).__name__}")
+        print("Recovery check FAILED: 1 check(s) failed")
+        return 1
+
+    if integrity == [("ok",)]:
+        print("PASS sqlite integrity_check: ok")
+    else:
+        print(f"FAIL sqlite integrity_check: {len(integrity)} problem(s)")
+        problems.append("integrity_check")
+    if not foreign_keys:
+        print("PASS sqlite foreign_key_check: 0 violations")
+    else:
+        print(f"FAIL sqlite foreign_key_check: {len(foreign_keys)} violation(s)")
+        problems.append("foreign_key_check")
+
+    database_url = f"sqlite:///file:{quote(str(database), safe='/')}?mode=ro&uri=true"
+    settings_for_alembic = Settings.model_construct(
+        data_dir=scratch, database_url=database_url
+    )
+    heads = tuple(
+        sorted(ScriptDirectory.from_config(alembic_config(settings_for_alembic)).get_heads())
+    )
+    if revisions and set(revisions) == set(heads):
+        print(f"PASS alembic revision: {', '.join(revisions)} (matches shipped head)")
+    else:
+        print(
+            "FAIL alembic revision: database="
+            f"{','.join(revisions) or 'none'} head={','.join(heads) or 'none'}"
+        )
+        problems.append("alembic_revision")
+
+    engine = create_engine(database_url)
+    factory = sessionmaker(engine, class_=Session, expire_on_commit=False)
+    try:
+        with factory() as session:
+            channels = list(
+                session.scalars(select(NotificationChannel).order_by(NotificationChannel.id))
+            )
+            providers = list(
+                session.scalars(
+                    select(PriceSourceConfig)
+                    .where(PriceSourceConfig.settings_encrypted.is_not(None))
+                    .order_by(PriceSourceConfig.id)
+                )
+            )
+            factors = list(session.scalars(select(TotpFactor).order_by(TotpFactor.user_id)))
+            workspace_count = len(session.scalars(select(Workspace)).all())
+            owner_rows = session.execute(
+                select(Workspace, User)
+                .join(Membership, Membership.workspace_id == Workspace.id)
+                .join(User, User.id == Membership.user_id)
+                .where(Membership.role == "owner")
+                .order_by(Workspace.created_at, Workspace.id, User.created_at, User.id)
+            ).all()
+            contexts: list[Context] = []
+            seen: set[object] = set()
+            for workspace, user in owner_rows:
+                if workspace.id in seen:
+                    continue
+                seen.add(workspace.id)
+                contexts.append(
+                    Context(
+                        user=UserRef(
+                            id=user.id,
+                            email=user.email,
+                            display_name=user.display_name,
+                            locale=user.locale,
+                            is_instance_admin=user.is_instance_admin,
+                            is_demo=user.is_demo,
+                        ),
+                        workspace=WorkspaceRef(
+                            id=workspace.id,
+                            name=workspace.name,
+                            base_currency=workspace.base_currency,
+                            locale=workspace.locale,
+                            timezone=workspace.timezone,
+                            country_code=workspace.country_code,
+                            require_two_factor=workspace.require_two_factor,
+                            taxes_enabled=workspace.taxes_enabled,
+                            upcoming_days=workspace.upcoming_days,
+                            is_demo=workspace.is_demo,
+                        ),
+                        role=Role.OWNER,
+                        clock=Clock(),
+                        second_factor_verified=True,
+                    )
+                )
+
+            total_encrypted = len(channels) + len(providers) + len(factors)
+            if total_encrypted == 0:
+                print(
+                    "PASS encrypted settings: 0 rows "
+                    "(no encrypted values present; nothing to decrypt)"
+                )
+            else:
+                key, key_source = load_key(scratch)
+                if key is None:
+                    print(
+                        f"FAIL encrypted settings: {total_encrypted} row(s) present but "
+                        f"{key_source}"
+                    )
+                    problems.append("encrypted_settings")
+                else:
+                    settings = Settings.model_construct(
+                        data_dir=scratch, database_url=database_url, secret_key=key
+                    )
+                    bad_channels = bad_providers = bad_factors = 0
+                    for row in channels:
+                        try:
+                            readable = decrypt_url(settings, row.id, row.url_encrypted) is not None
+                        except Exception:
+                            readable = False
+                        if not readable:
+                            bad_channels += 1
+                    for row in providers:
+                        try:
+                            readable = provider_settings(settings, row) is not None
+                        except Exception:
+                            readable = False
+                        if not readable:
+                            bad_providers += 1
+                    for row in factors:
+                        try:
+                            readable = (
+                                totp.decrypt_secret(settings, row.user_id, row.encrypted_secret)
+                                is not None
+                            )
+                        except Exception:
+                            readable = False
+                        if not readable:
+                            bad_factors += 1
+                    bad = bad_channels + bad_providers + bad_factors
+                    if bad == 0:
+                        print(
+                            f"PASS encrypted settings: {total_encrypted} rows decrypted "
+                            f"(notification={len(channels)}, provider={len(providers)}, "
+                            f"totp={len(factors)}; key source: {key_source})"
+                        )
+                    else:
+                        print(
+                            f"FAIL encrypted settings: {bad} of {total_encrypted} rows "
+                            f"unreadable (notification={bad_channels}/{len(channels)}, "
+                            f"provider={bad_providers}/{len(providers)}, "
+                            f"totp={bad_factors}/{len(factors)}; key source: {key_source})"
+                        )
+                        problems.append("encrypted_settings")
+
+        print(f"Workspaces checked: {workspace_count}")
+        manual_items = manual_opened = linked_items = 0
+        schedule_loans = opening_ok = installment_plans = installment_ok = 0
+        portfolio_rows = 0
+        portfolio_failed = loans_failed = False
+        for ctx in contexts:
+            with factory() as session:
+                histories = load_item_histories(session, ctx)
+            for history in histories:
+                if history.valuation_mode == "manual":
+                    manual_items += 1
+                    if history.valuations:
+                        manual_opened += 1
+                else:
+                    linked_items += 1
+
+            try:
+                with factory() as session:
+                    loan_rows = LoanRepository(session, ctx).ordered()
+                for loan in loan_rows:
+                    if loan.kind == "installment_plan":
+                        installment_plans += 1
+                        with factory() as session:
+                            plan = InstallmentPlanRepository(session, ctx).for_loan(loan.id)
+                        if (
+                            plan is not None
+                            and plan.installment_minor >= 0
+                            and plan.remaining_count >= 0
+                        ):
+                            installment_ok += 1
+                        continue
+                    schedule_loans += 1
+                    data = loan_schedule.loan_schedule(factory, ctx, loan.id)
+                    if (
+                        data.error_code is None
+                        and data.schedule is not None
+                        and data.summary is not None
+                        and data.schedule.starting_balance.amount_minor >= 0
+                        and (
+                            not data.schedule.rows
+                            or data.schedule.rows[0].opening == data.schedule.starting_balance
+                        )
+                    ):
+                        opening_ok += 1
+            except Exception:
+                loans_failed = True
+
+            try:
+                page = portfolio_page(factory, ctx)
+                portfolio_rows += len(page.valuation.rows)
+            except Exception:
+                portfolio_failed = True
+
+        print(
+            "Opening-balance assumption: AssetBoard has no account-opening-balance table; "
+            "using earliest recorded net-worth valuations and loan opening balances."
+        )
+        if manual_items == manual_opened:
+            print(
+                f"PASS net-worth opening valuations: {manual_opened}/{manual_items} manual "
+                f"items have an earliest valuation ({linked_items} linked items follow their "
+                "target)"
+            )
+        else:
+            print(
+                f"FAIL net-worth opening valuations: {manual_opened}/{manual_items} manual "
+                f"items have an earliest valuation ({linked_items} linked items follow their "
+                "target)"
+            )
+            problems.append("net_worth_opening")
+        if (
+            not loans_failed
+            and opening_ok == schedule_loans
+            and installment_ok == installment_plans
+        ):
+            print(
+                f"PASS loan opening balances and schedules: {opening_ok}/{schedule_loans} "
+                f"schedule loans via loan_schedule; {installment_ok}/{installment_plans} "
+                "installment plans"
+            )
+        else:
+            print(
+                f"FAIL loan opening balances and schedules: {opening_ok}/{schedule_loans} "
+                f"schedule loans via loan_schedule; {installment_ok}/{installment_plans} "
+                "installment plans"
+            )
+            problems.append("loan_opening_schedules")
+        if portfolio_failed:
+            print("FAIL sample holdings: portfolio service raised an error")
+            problems.append("sample_holdings")
+        else:
+            print(
+                f"PASS sample holdings: portfolio service loaded {portfolio_rows} "
+                "holding row(s)"
+            )
+    finally:
+        engine.dispose()
+
+    if problems:
+        print(f"Recovery check FAILED: {len(problems)} check(s) failed")
+        return 1
+    print("Recovery check PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except SystemExit:
+        raise
+    except Exception as exc:
+        print(f"FAIL recovery check raised {type(exc).__name__}")
+        print("Recovery check FAILED: 1 check(s) failed")
+        raise SystemExit(1) from None
+PY
+```
+
+The command opens the scratch database read-only, prints only counts and pass/fail lines (never
+amounts, secrets, tokens or URLs), and exits non-zero on an integrity, schema, opening-balance,
+sample portfolio/loan-schedule or encrypted-settings failure. It reports
+`encrypted settings: 0 rows` explicitly when there is nothing encrypted to decrypt.
+
+**No account-opening-balance assumption.** AssetBoard has no account-opening-balance table: the
+drill verifies opening balances through the earliest recorded net-worth valuation of each manual
+item plus each loan's opening balance from its schedule or terms; linked net-worth items follow
+their target. Finally delete the scratch copy (`rm -rf "$SCRATCH"`).
 
 ## PostgreSQL
 

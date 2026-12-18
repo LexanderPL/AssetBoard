@@ -7,10 +7,11 @@ Screenshots: [desktop light](assets/screenshots/desktop/light/month.jpg) ·
 [phone light](assets/screenshots/phone/light/month.jpg) ·
 [phone dark](assets/screenshots/phone/dark/month.jpg). See the [gallery](screenshots.md#month).
 
-- **Home** (`/`): how the current month is going. The flow bar described below, a donut of
-  the month's expenses by category next to a donut of its income by category, and up to ten
-  upcoming recurring items (overdue ones, highlighted, and those due within the Upcoming
-  window, 30 days unless the owner changes it in Workspace settings; see
+- **Home** (`/`): how the current month is going. The earnings-only flow bar described below
+  (its **Left from earnings** excludes withdrawals from savings), a donut of the month's
+  expenses by category next to a donut of its income by category, and up to ten upcoming
+  recurring items (overdue ones, highlighted, and those due within the Upcoming window, 30 days
+  unless the owner changes it in Workspace settings; see
   [Recurring items](recurring.md)). Editors and owners can mark an item paid or received, or
   skip it, right there; **All upcoming items** opens the Upcoming payments page.
 - **Month** (`/m`, `/m/2026-10`): the summary of one month, with its planned values and the
@@ -51,19 +52,22 @@ The **Summary** block at the top of the month page shows how the month is going:
 
 - **In** and **Out**. In is the money that came in: what you **earned** (income) plus what you
   **withdrew from savings**. Out is the money that went out: what you **spent** (expenses) plus
-  what you **saved / invested**. What is **left** is In minus Out. The header shows In, with
-  "earned … + withdrawn …" when you withdrew something, and on the right "Left" or, in red,
-  "Short by" when more went out than came in.
+  what you **saved / invested**. What is **left including withdrawals** is In minus Out. The
+  header shows In, with "earned … + withdrawn …" when you withdrew something, and on the right
+  "Left including withdrawals" or, in red, "Short by including withdrawals" when more went out
+  than came in. A note under the legend says "Includes withdrawals from savings."
 - A thin **strip** shows where the money came from: earned (green) and withdrawn from savings
   (teal). Right below it, on the same scale, the **flow bar** shows how it was used: spent
-  (red), saved / invested (blue) and left (green). When In is at least Out, both end at the
+  (red), saved / invested (blue) and left including withdrawals (green). When In is at least
+  Out, both end at the
   right edge, so you can see that what came in equals what went out plus what is left. When
   more went out than came in, the bar is as long as Out, the strip ends early and the missing
   part is a dashed red outline. The legend lists each figure; screen readers get the same as a
   list. Below it, "Saved / invested 26.7% of income" is the savings rate: what you saved or
-  invested, as a share of what you earned (money merely left over is "Left", not savings); it
-  is not shown when nothing was earned. Money moved between your own accounts (transfer
-  categories) counts nowhere.
+  invested, as a share of what you earned (`saved / earned`; money merely left over is not
+  savings, whether it appears as Left from earnings on Home or Left including withdrawals on
+  the Month page); it is not shown when nothing was earned. Money moved between your own
+  accounts (transfer categories) counts nowhere.
 - Two bars compare Out and In with what you planned, for example "Out €4,873.00 of €5,900.00
   planned": Out's plan is the planned expenses plus the planned savings, In's plan the planned
   income plus the planned withdrawals. The dark line marks the plan.
@@ -93,10 +97,12 @@ The **Summary** block at the top of the month page shows how the month is going:
   goes past the plan.
 - The strip and the flow bar are titled **In vs out**. With something pending they draw each
   part confirmed (solid) and then pending (striped); the legend gives each figure with "+ …
-  pending", and Left (or Short by) as it would be if everything pending arrives. Nothing is
+  pending", and Left including withdrawals (or Short by including withdrawals) as it would be
+  if everything pending arrives; that forecast says "including withdrawals" too. Nothing is
   confirmed in a future month, so there they show what you expect to come in and go out, and
   the title reads **Expected in vs expected out**. (Home still shows the older flow bar of
-  earnings with its "Forecast spent … · forecast earned …" line and second bar.)
+  earnings with its "Forecast spent … · forecast earned …" line and second bar; its **Left
+  from earnings** excludes withdrawals from savings and says so in a note.)
 - **Hide pending** (above both tables; it reads **Show pending** while they are hidden) hides or
   shows every pending part: the "+ … pending" lines, the striped
   parts of the bars and the pending strip and flow bar (they then show confirmed amounts only).

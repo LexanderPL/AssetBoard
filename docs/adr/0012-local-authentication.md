@@ -283,3 +283,45 @@ this reveals that a sign-in succeeded, never whether an account exists. The buck
 not exposed to the browser, and the audit accepted this trade-off (SEC-02). A successful
 password followed by a wrong two-factor code still counts the code attempt as a failure; a
 completed two-factor sign-in releases the password and code attempts it made.
+
+## Amendment (2026-12-18): account protection defaults for public self-hosting
+
+Reviewed the ASVS Level 1 gaps for local-only and internet-facing deployments (issue #496).
+The decisions and priorities are in
+[Account protection decisions for public self-hosting](../security-checklist.md#account-protection-decisions-for-public-self-hosting),
+with the operator profiles in [Deployment profiles](../deployment.md#deployment-profiles).
+
+- **No default or schema change and no lockout.** The password minimum (8), maximum (1024),
+  bundled common-password list on set/change, optional local TOTP, optional SMTP and the
+  setup-token behaviour stay unchanged. Existing passwords (including shorter than 12 or
+  longer than 128 characters), existing sessions and existing administrators remain valid; no
+  forced password reset, MFA enrollment or timer expiry is added. Upgrades do not require a
+  new environment variable and no external service (SMTP, OIDC, proxy authentication, HIBP,
+  ClamAV, notifications or price providers) becomes required.
+- **Local-only profile.** The current defaults remain accepted for a single-household
+  instance on a trusted LAN or loopback. Recommend TOTP to administrators and never enable
+  demo mode on a volume holding real data.
+- **Internet-facing profile.** Operators are expected to terminate HTTPS at a reverse proxy
+  and set `ASSETBOARD_BASE_URL` to that `https://` URL, list only the proxy's own address in
+  `ASSETBOARD_TRUSTED_PROXIES`, apply proxy rate/body limits and keep the app port private.
+  Recommend TOTP for every instance administrator and use provider MFA where OIDC or proxy
+  sign-in delegates authentication; the instance does not force MFA on existing administrator
+  accounts. Keep recovery usable: saved recovery codes, another administrator resetting MFA
+  in **Users**, `assetboard reset-mfa <email>`, `assetboard reset-password <email>`, and
+  `assetboard create-admin`; under `ASSETBOARD_OIDC_ONLY`, local break-glass sign-in also
+  needs `ASSETBOARD_ALLOW_LOCAL_ADMIN_LOGIN` (or `ASSETBOARD_OIDC_ONLY` temporarily off and a
+  restart). Back up `secret_key` with the database.
+- **Public demo stays separate.** Demo mode is writable and anyone who can reach it can enter
+  without a password. Never enable `ASSETBOARD_DEMO_ENABLED` on a personal instance or share
+  its `DATA_DIR`, database, secret key or backups; use a separate instance and volume, and
+  delete demo data before reusing the volume.
+- **Follow-ups preserve the guardrails.** Password floor/cap, sign-in list re-check and
+  password-field usability (2.1.1, 2.1.2, 2.1.7, 2.1.8, 2.1.12), account-change notices
+  (2.2.3, 2.5.5), temporary-password expiry (2.3.1), an opt-in instance-wide administrator
+  MFA requirement with an enrollment grace period and break-glass recovery (4.3.1),
+  notification host/egress policy (5.2.6, 12.6.1), setup-token file-only delivery (7.1.1),
+  a short-lived link exchange (8.3.1), optional archive scanning (12.4.2) and an opt-in HSTS
+  `includeSubDomains` control defaulting off (14.4.5) are actionable items in the
+  [post-1.0 backlog](../specs/backlog-post-1.0.md#account-protection-follow-ups-for-issue-496).
+  They must not invalidate existing credentials or require third-party services beyond what
+  the operator configures.

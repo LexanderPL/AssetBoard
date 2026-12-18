@@ -531,7 +531,10 @@ WIDGETS: tuple[Widget, ...] = (
     Widget(
         "month-in-out",
         _("This month: in vs out"),
-        _("The current month's income, spending and what is left."),
+        _(
+            "The current month's earnings, spending, saved / invested and what is left from "
+            "earnings; withdrawals from savings are not included."
+        ),
         "dashboard/widgets/month_in_out.html",
         "full",
         _month_url,
