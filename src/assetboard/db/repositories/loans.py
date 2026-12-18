@@ -124,7 +124,12 @@ class LoanTransferRepository(ScopedRepository[LoanTransfer]):
         statement = (
             self._scoped_select()
             .where(LoanTransfer.loan_id.in_(ids))
-            .order_by(LoanTransfer.loan_id, LoanTransfer.date, LoanTransfer.id)
+            .order_by(
+                LoanTransfer.loan_id,
+                LoanTransfer.date,
+                LoanTransfer.created_at,
+                LoanTransfer.id,
+            )
         )
         return list(self._session.scalars(statement))
 

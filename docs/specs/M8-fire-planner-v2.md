@@ -725,14 +725,15 @@ UI. Remove the saved loan-payoff event action.
   `0064_f812_fire_loan_settings` creates the table and existing plans default to every loan
   included, with no `needs_review` change.
 - **Resolution.** `services.fire_loans` bulk-loads every schedule loan and its children once
-  (no per-loan SQL), builds the actual schedule and a recurring schedule that keeps one-off
-  overpayments dated on or before today but excludes future ones. The next recurring row's
-  interest + principal + costs + regular overpayment ×12 is the annual payment. The actual
-  schedule's summary gives the payoff date. The resolver returns included, ignored, archived,
-  paid-off, not-drawn, currency-mismatch, schedule-error, no-payment, amount-invalid and
-  installment-plan rows with totals and payoff years; it never writes. A tranche loan with no
-  drawn balance and undrawn principal is **not drawn**, even when it has a future transfer. The
-  first-payoff line and payoff badges use included loans only.
+  through the shared `load_loan_views_in_session` loader (the loan list uses the same loader
+  with strict rates; FIRE keeps tolerant rates; no per-loan SQL), builds the actual schedule and
+  a recurring schedule that keeps one-off overpayments dated on or before today but excludes
+  future ones. The next recurring row's interest + principal + costs + regular overpayment ×12
+  is the annual payment. The actual schedule's summary gives the payoff date. The resolver
+  returns included, ignored, archived, paid-off, not-drawn, currency-mismatch, schedule-error,
+  no-payment, amount-invalid and installment-plan rows with totals and payoff years; it never
+  writes. A tranche loan with no drawn balance and undrawn principal is **not drawn**, even when
+  it has a future transfer. The first-payoff line and payoff badges use included loans only.
 - **Projection.** `ProjectionInputs.loans` and `ProjectionRow.loan_payment` /
   `real_loan_payment` were added. `ProjectionRow.expenses` is the net line after included
   loans stop being paid; `loan_payment` is the part still attributable to included loans before
