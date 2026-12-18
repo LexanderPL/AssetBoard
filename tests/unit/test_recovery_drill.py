@@ -79,6 +79,9 @@ def _assert_no_secrets(result: subprocess.CompletedProcess[str], *secrets: str) 
     assert "ntfy://" not in combined
     assert "api_key" not in combined
     assert "JBSWY" not in combined
+    assert "EUR" not in combined
+    for amount in ("310000", "3100.00", "3,100.00", "26000000", "260000.00", "30000000"):
+        assert amount not in combined, amount
 
 
 @pytest.fixture(scope="module")
@@ -222,7 +225,6 @@ def test_sidecar_backup_restore_passes_read_only_without_leaking_secrets(
     ):
         assert expected in result.stdout, expected
     _assert_no_secrets(result, SIDECAR_KEY, NOTIFICATION_URL, PROVIDER_SECRET, TOTP_SECRET)
-    assert "EUR" not in result.stdout + result.stderr
     assert _digest(database) == before_digest
     assert sorted(path.name for path in scratch.iterdir()) == before_files
 
