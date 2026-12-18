@@ -476,6 +476,23 @@ def test_customise_page_renders_arrows_local_reordering_markup_and_settings(
     assert "data-customise-nojs-note" in content
 
 
+def test_the_in_out_widget_description_names_the_earned_only_left(owner: OwnerApp) -> None:
+    _fixed(owner)
+    page = html_module.unescape(owner.client.get("/dashboard/customise").text)
+    assert "This month: in vs out" in page
+    assert (
+        "The current month's earnings, spending, saved / invested and what is left from "
+        "earnings; withdrawals from savings are not included." in page
+    )
+    owner.client.headers["Accept-Language"] = "pl"
+    polish = html_module.unescape(owner.client.get("/dashboard/customise").text)
+    assert "Ten miesiąc: wpływy i wydatki" in polish
+    assert (
+        "Zarobki, wydatki, zaoszczędzone / zainwestowane oraz to, co zostało z zarobków w "
+        "bieżącym miesiącu; wypłaty z oszczędności nie są uwzględniane." in polish
+    )
+
+
 def test_move_previews_the_draft_without_saving(owner: OwnerApp) -> None:
     _fixed(owner)
     page = owner.client.get("/dashboard/customise").text

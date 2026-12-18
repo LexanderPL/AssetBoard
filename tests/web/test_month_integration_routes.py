@@ -202,11 +202,14 @@ def test_summary_shows_plan_and_actual_with_pending(rent) -> None:
     assert 'data-kpi-pending="earned"' not in summary  # nothing earned is pending
     assert 'data-kpi-pending="in"' not in summary
     assert re.search(
-        r'data-kpi-pending="net">short by €100.00 if everything pending arrives<', summary
+        r'data-pending data-kpi-pending="net">short by €100.00 including withdrawals '
+        r"if everything pending arrives<",
+        summary,
     )
     assert (
         "Pending: in €0.00 (earned €0.00, withdrawn €0.00), out €100.00 (spent €100.00, "
-        "saved or invested €0.00). If everything pending arrives, short by €100.00." in summary
+        "saved or invested €0.00). If everything pending arrives, short by €100.00 "
+        "including withdrawals." in summary
     )
     # The flow ("In vs out") draws the pending spending striped; the confirmed-only twin is
     # hidden until the toggle hides the pending parts.
