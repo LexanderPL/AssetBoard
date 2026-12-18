@@ -203,7 +203,8 @@ def test_loan_wizard_settings_and_overview_at_desktop_and_phone_widths(tmp_path:
             assert "text/csv" in csv.headers["content-type"]
             assert "attachment" in csv.headers["content-disposition"]
             assert csv.text().startswith(
-                "n,date,rate,opening,transfer,interest,principal,overpayment,costs,total,closing,currency\r\n"
+                "n,date,rate,opening,transfer,interest,principal,overpayment,"
+                "costs,total,closing,currency,recorded_overpayment\r\n"
             )
             assert "\r\n" in csv.text()
 
@@ -441,6 +442,36 @@ def test_loan_wizard_settings_and_overview_at_desktop_and_phone_widths(tmp_path:
                     "el => ({scrollWidth: el.scrollWidth, clientWidth: el.clientWidth})"
                 )
                 assert scroll["scrollWidth"] <= scroll["clientWidth"] + 1, (selector, scroll)
+
+            page.goto(f"{base}/loans/{loan_id}/settings", wait_until="networkidle")
+            page.get_by_role("link", name="Add one-off overpayment").click()
+            planned = page.locator("#overpayment-dialog")
+            planned.locator('input[name="date"]').fill("2026-07-15")
+            planned.locator('input[name="amount"]').fill("75")
+            planned.get_by_role("button", name="Save overpayment").click()
+            page.locator("[data-loan-overpayment] a").first.click()
+            expect(planned.get_by_role("heading")).to_have_text("Edit one-off overpayment")
+
+            page.goto(f"{base}/loans/{loan_id}/payments", wait_until="networkidle")
+            page.get_by_role("link", name="Record payment").click()
+            link = payment_dialog.locator("#planned-overpayment")
+            expect(link).to_be_hidden()
+            payment_dialog.locator("#payment-kind").select_option("overpayment")
+            expect(link).to_be_visible()
+            link.select_option(index=1)
+            plan_id = link.input_value()
+            payment_dialog.locator('input[name="date"]').fill("2026-07-15")
+            payment_dialog.locator('input[name="total"]').fill("50")
+            payment_dialog.get_by_role("button", name="Save payment").click()
+            expect(page.locator("[data-linked-plan]")).to_be_visible()
+            _no_page_overflow(page)
+            page.locator("[data-payment]:has([data-linked-plan]) a").first.click()
+            expect(payment_dialog.get_by_role("heading")).to_have_text("Edit payment")
+            expect(link).to_have_value(plan_id)
+            link.select_option("")
+            payment_dialog.get_by_role("button", name="Save payment").click()
+            expect(page.locator("[data-linked-plan]")).to_have_count(0)
+            expect(page.locator("[data-payment]")).to_have_count(2)
 
             page.goto(plan_url, wait_until="networkidle")
             expect(page.locator("[data-installment-plan-detail]")).to_be_visible()

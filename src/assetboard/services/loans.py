@@ -23,6 +23,7 @@ from assetboard.db.models.loans import (
     LoanBalanceCheckpoint,
     LoanCostComponent,
     LoanOverpayment,
+    LoanPayment,
     LoanRateChange,
     LoanTransfer,
     ReferenceRate,
@@ -34,6 +35,7 @@ from assetboard.db.repositories import (
     LoanBalanceCheckpointRepository,
     LoanCostComponentRepository,
     LoanOverpaymentRepository,
+    LoanPaymentRepository,
     LoanRateChangeRepository,
     LoanRepository,
     LoanTransferRepository,
@@ -133,6 +135,13 @@ class LoanOverpaymentView:
 
 
 @dataclass(frozen=True, slots=True)
+class ReconciledOverpayment:
+    plan_id: UUID
+    date: date
+    amount: Money
+
+
+@dataclass(frozen=True, slots=True)
 class LoanTransferView:
     id: UUID
     date: date
@@ -192,6 +201,17 @@ class LoanView:
     transfers: tuple[LoanTransferView, ...]
     checkpoints: tuple[LoanCheckpointView, ...]
     first_installment: Money | None
+    reconciled_overpayments: tuple[ReconciledOverpayment, ...] = ()
+
+    def can_reconcile_on(self, day: date) -> bool:
+        """A current-balance loan's opening balance can include older payments."""
+        if self.origination_date is None:
+            return True
+        opening = self.origination_date
+        if self.drawdown_mode is DrawdownMode.TRANCHES:
+            first_draw = min((transfer.date for transfer in self.transfers), default=None)
+            return first_draw is not None and day > first_draw
+        return day > opening
 
 
 @dataclass(frozen=True, slots=True)
@@ -661,6 +681,7 @@ def _view(
     today: date,
     *,
     tolerant_rates: bool = False,
+    reconciled_overpayments: Sequence[LoanPayment] = (),
 ) -> LoanView:
     """One loan view.
 
@@ -761,6 +782,13 @@ def _view(
             )
             for row in costs
         ),
+        reconciled_overpayments=tuple(
+            ReconciledOverpayment(
+                row.planned_overpayment_id, row.date, Money(row.total_minor, loan.currency)
+            )
+            for row in reconciled_overpayments
+            if row.planned_overpayment_id is not None
+        ),
         overpayments=tuple(
             LoanOverpaymentView(
                 id=row.id,
@@ -830,7 +858,20 @@ def _load_loan_view(session: Session, ctx: WorkspaceScope, loan: Loan, today: da
     checkpoints = LoanBalanceCheckpointRepository(session, ctx).for_loan(loan.id)
     transfers = LoanTransferRepository(session, ctx).for_loan(loan.id)
     reference_data = _load_reference_data(session, ctx, loan, changes)
-    return _view(loan, changes, costs, overpayments, checkpoints, transfers, reference_data, today)
+    reconciled = (
+        LoanPaymentRepository(session, ctx).reconciled_for_loans([loan.id]) if overpayments else []
+    )
+    return _view(
+        loan,
+        changes,
+        costs,
+        overpayments,
+        checkpoints,
+        transfers,
+        reference_data,
+        today,
+        reconciled_overpayments=reconciled,
+    )
 
 
 def status_from_summary(view: LoanView, summary: LoanScheduleSummary | None) -> LoanStatus:
@@ -981,6 +1022,11 @@ def load_loan_views_in_session(
     overpayments_by_loan: dict[UUID, list[LoanOverpayment]] = defaultdict(list)
     for overpayment in LoanOverpaymentRepository(session, ctx).for_loans(ids):
         overpayments_by_loan[overpayment.loan_id].append(overpayment)
+    reconciled_by_loan: dict[UUID, list[LoanPayment]] = defaultdict(list)
+    for payment in LoanPaymentRepository(session, ctx).reconciled_for_loans(
+        list(overpayments_by_loan)
+    ):
+        reconciled_by_loan[payment.loan_id].append(payment)
     checkpoints_by_loan: dict[UUID, list[LoanBalanceCheckpoint]] = defaultdict(list)
     for checkpoint in LoanBalanceCheckpointRepository(session, ctx).for_loans(ids):
         checkpoints_by_loan[checkpoint.loan_id].append(checkpoint)
@@ -1015,6 +1061,7 @@ def load_loan_views_in_session(
             reference_data,
             today,
             tolerant_rates=True,
+            reconciled_overpayments=reconciled_by_loan.get(row.id, ()),
         )
         for row in rows
     ]
@@ -2347,6 +2394,8 @@ def delete_overpayment(
         overpayment = repository.get_for_loan(loan.id, overpayment_id)
         if overpayment is None:
             raise NotFound
+        if LoanPaymentRepository(session, ctx).has_planned_overpayment(loan.id, overpayment_id):
+            raise LoanError("overpayment_id", "overpayment_in_use")
         repository.delete(overpayment)
         _audit(
             session,

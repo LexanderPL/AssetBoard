@@ -4773,6 +4773,19 @@ msgstr "Porównuj najwyżej trzy warianty jednocześnie."
 msgid "Choose installment or overpayment."
 msgstr "Wybierz ratę lub nadpłatę."
 
+msgid "Choose a planned overpayment for this loan."
+msgstr "Wybierz zaplanowaną nadpłatę dla tej pożyczki."
+
+msgid "A linked overpayment must be dated after the loan starts."
+msgstr "Data powiązanej nadpłaty musi przypadać po rozpoczęciu pożyczki."
+
+msgid ""
+"Unlink the actual payments in Payments & balance before deleting this "
+"planned overpayment."
+msgstr ""
+"Odłącz rzeczywiste płatności w sekcji Płatności i saldo, zanim usuniesz "
+"tę zaplanowaną nadpłatę."
+
 msgid "Enter a positive payment total."
 msgstr "Podaj dodatnią kwotę płatności."
 
@@ -10825,6 +10838,10 @@ msgstr "Prognozowane"
 msgid "Today"
 msgstr "Dzisiaj"
 
+#, python-format
+msgid "Paid separately %(amount)s"
+msgstr "Zapłacono osobno %(amount)s"
+
 msgid "No payments remain on this schedule."
 msgstr "W tym harmonogramie nie ma pozostałych płatności."
 
@@ -11406,6 +11423,9 @@ msgstr "Zgodne z prognozą"
 msgid "Principal %(amount)s"
 msgstr "Kapitał %(amount)s"
 
+msgid "Linked to planned overpayment"
+msgstr "Powiązano z zaplanowaną nadpłatą"
+
 msgid "Variance unavailable"
 msgstr "Odchylenie niedostępne"
 
@@ -11472,6 +11492,20 @@ msgstr ""
 "Przy jednej sumie rata jest dzielona na zaplanowany wiersz w tej dacie "
 "lub po niej: odsetki, koszty, kapitał, a następnie nadpłata. Nadpłata w "
 "całości trafia do składnika nadpłaty."
+
+msgid "Planned overpayment (optional)"
+msgstr "Zaplanowana nadpłata (opcjonalnie)"
+
+msgid "Separate payment"
+msgstr "Osobna płatność"
+
+msgid ""
+"For overpayments only. Link this payment to count it toward a planned "
+"amount. Any unpaid part stays in the plan."
+msgstr ""
+"Tylko dla nadpłat. Powiąż tę płatność z zaplanowaną nadpłatą, aby "
+"zaliczyć ją na poczet planowanej kwoty. Niespłacona część pozostanie w "
+"planie."
 
 msgid "Enter an explicit breakdown instead"
 msgstr "Wprowadź jawne rozbicie zamiast tego"

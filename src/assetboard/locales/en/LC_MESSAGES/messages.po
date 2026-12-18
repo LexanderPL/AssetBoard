@@ -4410,6 +4410,17 @@ msgstr ""
 msgid "Choose installment or overpayment."
 msgstr ""
 
+msgid "Choose a planned overpayment for this loan."
+msgstr ""
+
+msgid "A linked overpayment must be dated after the loan starts."
+msgstr ""
+
+msgid ""
+"Unlink the actual payments in Payments & balance before deleting this "
+"planned overpayment."
+msgstr ""
+
 msgid "Enter a positive payment total."
 msgstr ""
 
@@ -9847,6 +9858,10 @@ msgstr ""
 msgid "Today"
 msgstr ""
 
+#, python-format
+msgid "Paid separately %(amount)s"
+msgstr ""
+
 msgid "No payments remain on this schedule."
 msgstr ""
 
@@ -10362,6 +10377,9 @@ msgstr ""
 msgid "Principal %(amount)s"
 msgstr ""
 
+msgid "Linked to planned overpayment"
+msgstr ""
+
 msgid "Variance unavailable"
 msgstr ""
 
@@ -10421,6 +10439,17 @@ msgid ""
 "With one total, an installment is split against the projected row on or "
 "after the date: interest, costs, principal, then overpayment. An "
 "overpayment goes entirely to the overpayment component."
+msgstr ""
+
+msgid "Planned overpayment (optional)"
+msgstr ""
+
+msgid "Separate payment"
+msgstr ""
+
+msgid ""
+"For overpayments only. Link this payment to count it toward a planned "
+"amount. Any unpaid part stays in the plan."
 msgstr ""
 
 msgid "Enter an explicit breakdown instead"

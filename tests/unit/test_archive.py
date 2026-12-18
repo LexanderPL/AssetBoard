@@ -62,7 +62,8 @@ from assetboard.domain.archive import (
 )
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
-GOLDEN = FIXTURES / "workspace-archive-v2.5.zip"
+GOLDEN = FIXTURES / "workspace-archive-v2.6.zip"
+GOLDEN_V2_5 = FIXTURES / "workspace-archive-v2.5.zip"
 GOLDEN_V2_4 = FIXTURES / "workspace-archive-v2.4.zip"
 GOLDEN_V2_3 = FIXTURES / "workspace-archive-v2.3.zip"
 GOLDEN_V2_2 = FIXTURES / "workspace-archive-v2.2.zip"
@@ -673,6 +674,22 @@ def _rows() -> ArchiveRows:
                 "manual",
                 transaction_id,
             ),
+            LoanPaymentRow(
+                "fa864a12-9544-4d54-b932-bd9df67d93b1",
+                loan_id,
+                "Home mortgage",
+                "2026-05-30",
+                "overpayment",
+                "3000.00",
+                "0.00",
+                "0.00",
+                "0.00",
+                "3000.00",
+                "",
+                "manual",
+                None,
+                loan_overpayment_id,
+            ),
         ),
         loan_balance_checkpoints=(
             LoanBalanceCheckpointRow(
@@ -768,6 +785,41 @@ def _archive(rows: ArchiveRows | None = None) -> bytes:
 def test_archive_matches_golden_and_is_deterministic() -> None:
     assert _archive() == GOLDEN.read_bytes()
     assert _archive() == _archive()
+
+
+def test_golden_archive_keeps_the_explicit_overpayment_link() -> None:
+    parsed, errors = parse_archive(GOLDEN.read_bytes())
+    assert errors == ()
+    assert parsed is not None
+    assert parsed.rows.loan_payments[0].planned_overpayment_id is None
+    assert (
+        parsed.rows.loan_payments[1].planned_overpayment_id == parsed.rows.loan_overpayments[0].id
+    )
+
+
+def test_released_v2_5_archive_keeps_payments_unlinked() -> None:
+    parsed, errors = parse_archive(GOLDEN_V2_5.read_bytes())
+    assert errors == ()
+    assert parsed is not None
+    assert parsed.rows.loan_payments[0].planned_overpayment_id is None
+
+
+@pytest.mark.parametrize("case", ["missing", "other_loan", "installment", "mixed_components"])
+def test_invalid_planned_overpayment_links_are_refused(case: str) -> None:
+    rows = _rows()
+    payment = rows.loan_payments[1]
+    if case == "missing":
+        payment = replace(payment, planned_overpayment_id=str(uuid4()))
+    elif case == "other_loan":
+        other = rows.loans[1]
+        payment = replace(payment, loan_id=other.id, loan=other.name)
+    elif case == "installment":
+        payment = replace(payment, kind="installment")
+    else:
+        payment = replace(payment, principal="1000.00", overpayment="2000.00")
+    parsed, errors = parse_archive(_archive(replace(rows, loan_payments=(payment,))))
+    assert parsed is None
+    assert ArchiveError("loan_payments.csv", "invalid planned overpayment link") in errors
 
 
 def test_the_golden_archive_keeps_the_click_default() -> None:
@@ -1188,12 +1240,12 @@ def test_reader_accepts_reordered_columns_bom_defaults_and_future_minor() -> Non
     files["categories.csv"] = (
         "\ufeffname,id,kind,future\nFood,2b0e8c1e-5f7a-4c6e-9a51-3f1d2c7b9e01,expense,x\n"
     ).encode()
-    parsed, errors = parse_archive(_rewrite(files, format_version="2.6", future=True))
+    parsed, errors = parse_archive(_rewrite(files, format_version="2.7", future=True))
     assert not errors and parsed is not None
     assert parsed.rows.categories[0].treatment == "regular"
     assert parsed.rows.categories[0].sort_order == 0
     assert sorted(w.message for w in parsed.warnings) == [
-        "newer minor version: 2.6",
+        "newer minor version: 2.7",
         "unknown column: future",
         "unknown key: future",
     ]
@@ -1990,9 +2042,9 @@ def test_reader_caps_errors(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_reader_caps_data_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     import assetboard.domain.archive as archive
 
-    monkeypatch.setattr(archive, "MAX_DATA_ROWS", 49)
+    monkeypatch.setattr(archive, "MAX_DATA_ROWS", 50)
     assert parse_archive(_archive())[1] == ()
-    monkeypatch.setattr(archive, "MAX_DATA_ROWS", 47)
+    monkeypatch.setattr(archive, "MAX_DATA_ROWS", 49)
     assert parse_archive(_archive())[1] == (ArchiveError("archive", "too many data rows"),)
 
 

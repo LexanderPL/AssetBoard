@@ -195,11 +195,13 @@ def test_csv_download_is_machine_readable(owner):
     assert response.headers["cache-control"] == "no-store"
     text = response.text
     assert text.startswith(
-        "n,date,rate,opening,transfer,interest,principal,overpayment,costs,total,closing,currency\r\n"
+        "n,date,rate,opening,transfer,interest,principal,overpayment,"
+        "costs,total,closing,currency,recorded_overpayment\r\n"
     )
     assert "\r\n" in text
     lines = text.split("\r\n")
     assert len(lines) == 362  # header + 360 rows + trailing empty split
+    assert lines[1].endswith(",0.00")
     assert lines[1].startswith("1,2026-02-01,5.50,300000.00,")
 
 

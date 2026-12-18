@@ -2298,7 +2298,7 @@ def _restore_loans(
     restored["loan_cost_components"] = cost_ids
 
     overpayments = LoanOverpaymentRepository(session, ctx)
-    overpayment_ids: list[str] = []
+    overpayment_ids: dict[UUID, UUID] = {}
     for index, row in enumerate(archive.rows.loan_overpayments):
         loan_id = _mapped_id(loan_ids, row.loan_id, label="loan")
         currency = loans.get_or_raise(loan_id).currency
@@ -2313,8 +2313,8 @@ def _restore_loans(
             created_at=restore_now + timedelta(microseconds=index),
             updated_at=restore_now,
         )
-        overpayment_ids.append(str(overpayment_id))
-    restored["loan_overpayments"] = overpayment_ids
+        overpayment_ids[UUID(row.id)] = overpayment_id
+    restored["loan_overpayments"] = [str(value) for value in overpayment_ids.values()]
 
     payments = LoanPaymentRepository(session, ctx)
     payment_ids: list[str] = []
@@ -2341,6 +2341,11 @@ def _restore_loans(
             note=row.note,
             source=row.source,
             transaction_id=transaction_id,
+            planned_overpayment_id=(
+                _mapped_id(overpayment_ids, row.planned_overpayment_id, label="planned overpayment")
+                if row.planned_overpayment_id
+                else None
+            ),
             created_at=restore_now + timedelta(microseconds=index),
             updated_at=restore_now,
         )

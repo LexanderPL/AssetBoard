@@ -114,6 +114,7 @@ def schedule_csv(schedule: Schedule) -> str:
             "total",
             "closing",
             "currency",
+            "recorded_overpayment",
         ]
     )
     for row in schedule.rows:
@@ -131,6 +132,7 @@ def schedule_csv(schedule: Schedule) -> str:
                 plain_amount(row.installment_total.amount_minor, schedule.currency),
                 plain_amount(row.closing.amount_minor, schedule.currency),
                 schedule.currency,
+                plain_amount(row.recorded_overpayment_minor, schedule.currency),
             ]
         )
     return buffer.getvalue()

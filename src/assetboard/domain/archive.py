@@ -82,7 +82,7 @@ from assetboard.domain.taxes import PaymentTiming, TaxBase, TaxKind
 from assetboard.domain.transactions import MAX_AMOUNT_MINOR
 
 FORMAT = "workspace-archive"
-FORMAT_VERSION = "2.5"
+FORMAT_VERSION = "2.6"
 # Bounds of the optional ``upcoming_days`` key (1.1); mirror ``config.MIN/MAX_UPCOMING_DAYS``.
 MIN_UPCOMING_DAYS = 1
 MAX_UPCOMING_DAYS = 365
@@ -421,6 +421,7 @@ CSV_COLUMNS = {
         "note",
         "source",
         "transaction_id",
+        "planned_overpayment_id",
     ),
     "loan_balance_checkpoints.csv": (
         "id",
@@ -921,6 +922,7 @@ class LoanPaymentRow:
     note: str
     source: str
     transaction_id: str | None
+    planned_overpayment_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1812,6 +1814,7 @@ def _validate_cell(file: str, column: str, value: str, currency: str) -> str:
         "loan_id",
         "property_item_id",
         "transaction_id",
+        "planned_overpayment_id",
         "source_loan_id",
         "scheduled_item_id",
         "income_source_id",
@@ -4023,12 +4026,12 @@ def _read_rows(
             )
 
     overpayments = tables["loan_overpayments.csv"]
-    overpayment_ids: set[str] = set()
+    overpayment_loans: dict[str, str] = {}
     for row in overpayments:
         _loan_reference("loan_overpayments.csv", row)
-        if row["id"] in overpayment_ids:
+        if row["id"] in overpayment_loans:
             errors.append(ArchiveError("loan_overpayments.csv", "duplicate loan overpayment id"))
-        overpayment_ids.add(row["id"])
+        overpayment_loans[row["id"]] = row["loan_id"]
 
     payments = tables["loan_payments.csv"]
     payment_ids: set[str] = set()
@@ -4046,6 +4049,13 @@ def _read_rows(
             errors.append(ArchiveError("loan_payments.csv", "loan payment components differ"))
         if row["transaction_id"] and row["transaction_id"] not in ledger_transaction_ids:
             errors.append(ArchiveError("loan_payments.csv", "loan payment transaction missing"))
+        planned_id = row["planned_overpayment_id"]
+        if planned_id and (
+            row["kind"] != LoanPaymentKind.OVERPAYMENT.value
+            or overpayment_loans.get(planned_id) != row["loan_id"]
+            or _money_minor(row["overpayment"], currency, allow_zero=True) != total
+        ):
+            errors.append(ArchiveError("loan_payments.csv", "invalid planned overpayment link"))
 
     checkpoints = tables["loan_balance_checkpoints.csv"]
     checkpoint_ids: set[str] = set()
@@ -4580,6 +4590,7 @@ def _read_rows(
                 row["note"],
                 row["source"],
                 row["transaction_id"] or None,
+                row["planned_overpayment_id"] or None,
             )
             for row in payments
         ),

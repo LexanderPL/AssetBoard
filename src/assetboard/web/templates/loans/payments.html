@@ -4,6 +4,9 @@
 {% from "loans/_loan_tabs.html" import loan_tabs with context %}
 {% block title %}{{ loan.name }} · {{ _("Payments & balance") }} · {{ app_name }}{% endblock %}
 {% block heading %}{{ _("Payments & balance") }}{% endblock %}
+{% macro plan_label(plan) -%}
+  {{ format_day(plan.date, locale) }} · {{ format_money(plan.amount, locale) }}{% if plan.note %} · {{ plan.note }}{% endif %}
+{%- endmacro %}
 {% block content %}
 {% set input_class = "form-control px-3 py-2" %}
 {{ tabs("loans") }}
@@ -17,7 +20,7 @@
       <h2 id="payments-heading" class="text-base font-semibold">{{ _("Actual payments") }}</h2>
       <p class="mt-1 text-sm text-muted">{{ _("Record what you actually paid. A single total is split against the projected installment row; an explicit breakdown overrides the split.") }}</p>
     </div>
-    {% if can_edit and not loan.archived %}<a href="?form=payment#payment-dialog" class="btn-primary" data-dialog-open="payment-dialog" aria-haspopup="dialog">{{ _("Record payment") }}</a>{% endif %}
+    {% if can_edit and not loan.archived %}<a href="?form=payment#payment-dialog" class="btn-primary" {% if not payment_edit %}data-dialog-open="payment-dialog" {% endif %}aria-haspopup="dialog">{{ _("Record payment") }}</a>{% endif %}
   </div>
   {% if payments %}
   <p class="mt-3 text-xs text-muted">{{ _("Variance is the actual amount minus the projected row on the same date, or the first later row. A positive value means you paid more than projected.") }}</p>
@@ -42,6 +45,7 @@
       <tbody>
         {% for payment in payments %}
         {% set variance = payment.variance %}
+        {% set plan = planned_overpayments.get(payment.planned_overpayment_id) %}
         <tr class="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-line px-3 py-3 align-top sm:table-row sm:p-0" data-payment="{{ payment.id }}">
           <th scope="row" class="whitespace-nowrap px-0 py-0 text-left font-normal sm:px-3 sm:py-2">
             <time datetime="{{ payment.date.isoformat() }}">{{ format_day(payment.date, locale) }}</time>
@@ -51,7 +55,7 @@
           <td class="whitespace-nowrap px-0 py-0 text-right font-semibold tabular-nums sm:px-3 sm:py-2" data-payment-total>
             <span class="block text-xs font-normal text-muted sm:hidden">{{ _("Total") }}</span>{{ format_money(payment.total, locale) }}
           </td>
-          <td class="col-span-2 px-0 py-0 sm:col-auto sm:px-3 sm:py-2" data-payment-variance="{% if variance %}{{ variance.label }}{% elif payment.variance_error %}unavailable{% else %}unmatched{% endif %}">
+          <td class="col-span-2 px-0 py-0 sm:col-auto sm:px-3 sm:py-2" data-payment-variance="{% if variance %}{{ variance.label }}{% elif plan %}linked{% elif payment.variance_error %}unavailable{% else %}unmatched{% endif %}">
             <span class="block text-xs text-muted sm:hidden">{{ _("Variance vs plan") }}</span>
             {% if variance %}
             <span class="block text-sm font-medium" data-payment-variance-label="{% if variance.label == 'more' %}more{% elif variance.label == 'less' %}less{% else %}equal{% endif %}">
@@ -59,6 +63,9 @@
             </span>
             <span class="block whitespace-nowrap text-xs tabular-nums" data-payment-total-variance="{{ variance.total_variance.amount_minor }}">{% if variance.total_variance.amount_minor > 0 %}+{% endif %}{{ format_money(variance.total_variance, locale) }}</span>
             <span class="block whitespace-nowrap text-xs text-muted tabular-nums" data-payment-principal-variance="{{ variance.principal_variance.amount_minor }}">{{ _("Principal %(amount)s", amount=(("+" if variance.principal_variance.amount_minor > 0 else "") ~ format_money(variance.principal_variance, locale))) }}</span>
+            {% elif plan %}
+            <span class="block text-sm font-medium" data-linked-plan="{{ plan.id }}">{{ _("Linked to planned overpayment") }}</span>
+            <span class="block break-words text-xs text-muted">{{ plan_label(plan) }}</span>
             {% elif payment.variance_error %}
             <span class="block text-sm text-muted" data-payment-variance-unavailable>{{ _("Variance unavailable") }}</span>
             <span class="sr-only">{{ row_error(payment.variance_error) }}</span>
@@ -86,7 +93,7 @@
             <span class="block text-xs text-muted sm:hidden">{{ _("Note") }}</span>{{ payment.note or "—" }}
           </td>
           {% if can_edit and not loan.archived %}
-          <td class="col-span-2 whitespace-nowrap px-0 pb-1 pt-2 sm:col-auto sm:px-3 sm:py-2"><div class="flex justify-end gap-2"><a class="btn-sm" href="?form=payment&edit={{ payment.id }}#payment-dialog" data-dialog-open="payment-dialog">{{ _("Edit") }}<span class="sr-only"> {{ _("payment on %(date)s", date=format_day(payment.date, locale)) }}</span></a><form method="post" action="{{ scoped_url(request, 'loan_payment_delete', loan_id=loan.id, payment_id=payment.id) }}" data-confirm="{{ _('Delete the payment on %(date)s?', date=format_day(payment.date, locale)) }}" data-confirm-tone="danger">{{ csrf_input() }}<button type="submit" class="btn-sm btn-danger">{{ _("Delete") }}<span class="sr-only"> {{ _("payment on %(date)s", date=format_day(payment.date, locale)) }}</span></button></form></div></td>
+          <td class="col-span-2 whitespace-nowrap px-0 pb-1 pt-2 sm:col-auto sm:px-3 sm:py-2"><div class="flex justify-end gap-2"><a class="btn-sm" href="?form=payment&edit={{ payment.id }}#payment-dialog" aria-haspopup="dialog">{{ _("Edit") }}<span class="sr-only"> {{ _("payment on %(date)s", date=format_day(payment.date, locale)) }}</span></a><form method="post" action="{{ scoped_url(request, 'loan_payment_delete', loan_id=loan.id, payment_id=payment.id) }}" data-confirm="{{ _('Delete the payment on %(date)s?', date=format_day(payment.date, locale)) }}" data-confirm-tone="danger">{{ csrf_input() }}<button type="submit" class="btn-sm btn-danger">{{ _("Delete") }}<span class="sr-only"> {{ _("payment on %(date)s", date=format_day(payment.date, locale)) }}</span></button></form></div></td>
           {% endif %}
         </tr>
         {% endfor %}
@@ -162,12 +169,25 @@
       {{ csrf_input() }}
       <div class="grid gap-4 sm:grid-cols-3">
         <label class="grid gap-1 text-sm font-medium">{{ _("Date") }}<input name="date" type="date" value="{{ payment_form.get('date', '') }}" required class="{{ input_class }} font-normal"{% if error_field == "date" %} aria-invalid="true"{% endif %}>{% if error_field == "date" %}<span class="text-xs text-danger-strong" data-field-error>{{ error }}</span>{% endif %}</label>
-        <label class="grid gap-1 text-sm font-medium">{{ _("Kind") }}<select name="kind" class="form-select py-2 font-normal"><option value="installment"{% if payment_form.get('kind') != "overpayment" %} selected{% endif %}>{{ _("Installment") }}</option><option value="overpayment"{% if payment_form.get('kind') == "overpayment" %} selected{% endif %}>{{ _("Overpayment") }}</option></select></label>
+        <label class="grid gap-1 text-sm font-medium">{{ _("Kind") }}<select id="payment-kind" name="kind" class="form-select py-2 font-normal"><option value="installment"{% if payment_form.get('kind') != "overpayment" %} selected{% endif %}>{{ _("Installment") }}</option><option value="overpayment"{% if payment_form.get('kind') == "overpayment" %} selected{% endif %}>{{ _("Overpayment") }}</option></select></label>
         <label class="grid gap-1 text-sm font-medium">{{ _("Total (%(currency)s)", currency=loan.currency) }}<input name="total" value="{{ payment_form.get('total', '') }}" inputmode="decimal" required class="{{ input_class }} font-normal"{% if error_field == "total" %} aria-invalid="true"{% endif %}>{% if error_field == "total" %}<span class="text-xs text-danger-strong" data-field-error>{{ error }}</span>{% endif %}</label>
       </div>
       <p class="text-xs text-muted">{{ _("With one total, an installment is split against the projected row on or after the date: interest, costs, principal, then overpayment. An overpayment goes entirely to the overpayment component.") }}</p>
+      {% if planned_overpayments or error_field == "planned_overpayment_id" %}
+      <div class="min-w-0" data-hidden-when="payment-kind!=overpayment">
+        <label for="planned-overpayment" class="block text-sm font-medium">{{ _("Planned overpayment (optional)") }}</label>
+        <select id="planned-overpayment" name="planned_overpayment_id" class="form-select mt-1 w-full py-2 text-sm" aria-describedby="planned-overpayment-help{% if error_field == 'planned_overpayment_id' %} planned-overpayment-error{% endif %}"{% if error_field == "planned_overpayment_id" %} aria-invalid="true"{% endif %}>
+          <option value="">{{ _("Separate payment") }}</option>
+          {% for plan in planned_overpayments.values() %}
+          <option value="{{ plan.id }}"{% if payment_form.get("planned_overpayment_id") == plan.id|string %} selected{% endif %}>{{ plan_label(plan) }}</option>
+          {% endfor %}
+        </select>
+        <p id="planned-overpayment-help" class="mt-1 text-xs text-muted">{{ _("For overpayments only. Link this payment to count it toward a planned amount. Any unpaid part stays in the plan.") }}</p>
+        {% if error_field == "planned_overpayment_id" %}<p id="planned-overpayment-error" class="text-xs text-danger-strong" data-field-error>{{ error }}</p>{% endif %}
+      </div>
+      {% endif %}
       {% set breakdown_fields = ("principal", "interest", "costs", "overpayment") %}
-<details class="border border-line p-3"{% if payment_form.get('use_breakdown') == '1' or error_field in breakdown_fields %} open{% endif %}>
+      <details data-hidden-when="payment-kind=overpayment" class="border border-line p-3"{% if payment_form.get('use_breakdown') == '1' or error_field in breakdown_fields %} open{% endif %}>
         <summary class="cursor-pointer text-sm font-medium">{{ _("Enter an explicit breakdown instead") }}</summary>
         <label class="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" name="use_breakdown" value="1"{% if payment_form.get('use_breakdown') == '1' %} checked{% endif %} data-use-breakdown> {{ _("Use these amounts") }}</label>
         <div class="mt-3 grid gap-3 sm:grid-cols-2">

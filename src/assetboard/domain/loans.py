@@ -336,6 +336,7 @@ class Drawdown:
 class OneOffOverpayment:
     date: date
     amount: Money
+    recorded: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -379,6 +380,7 @@ class ScheduleRow:
     costs: Money
     installment_total: Money
     closing: Money
+    recorded_overpayment_minor: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -391,6 +393,7 @@ class Schedule:
     original_principal: Money | None
     currency: str
     drawdowns: tuple[Drawdown, ...] = ()
+    recorded_overpayments: tuple[OneOffOverpayment, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1152,11 +1155,15 @@ def build_schedule(
             if candidate.date > anchor.date:
                 applying.append(candidate)
             one_off_index += 1
-        one_off_minor = sum(item.amount.amount_minor for item in applying)
+        one_off_minor = sum(item.amount.amount_minor for item in applying if not item.recorded)
+        recorded_minor = min(
+            payment_balance, sum(item.amount.amount_minor for item in applying if item.recorded)
+        )
+        unpaid_balance = payment_balance - recorded_minor
 
         last_contractual = index == terms.term_months
         if last_contractual:
-            principal = payment_balance
+            principal = unpaid_balance
             overpayment = 0
         elif interest_only:
             principal = 0
@@ -1167,14 +1174,14 @@ def build_schedule(
                 interest_minor=interest,
                 costs_minor=costs_minor,
             )
-            overpayment = min(regular + one_off_minor, payment_balance)
+            overpayment = min(regular + one_off_minor, unpaid_balance)
         else:
             remaining = max(1, terms.term_months - (index - 1))
             payment_decimal = Decimal(payment_balance).scaleb(-minor_unit)
             if kind is LoanKind.EQUAL_PRINCIPAL:
                 if base_equal_principal is None or transfer_minor > 0:
                     base_equal_principal = _half_up(payment_balance, 1, remaining)
-                principal = min(base_equal_principal, payment_balance)
+                principal = min(base_equal_principal, unpaid_balance)
             else:
                 if terms.installment_override is not None:
                     principal = terms.installment_override.amount_minor - interest
@@ -1229,7 +1236,7 @@ def build_schedule(
                         principal = 0
                     else:
                         raise ScheduleError("negative_amortization")
-                principal = min(principal, payment_balance)
+                principal = min(principal, unpaid_balance)
             regular = _regular_overpayment(
                 terms,
                 overpayment_mode,
@@ -1237,12 +1244,12 @@ def build_schedule(
                 interest_minor=interest,
                 costs_minor=costs_minor,
             )
-            overpayment = min(regular + one_off_minor, payment_balance - principal)
+            overpayment = min(regular + one_off_minor, unpaid_balance - principal)
 
-        closing = payment_balance - principal - overpayment
+        closing = unpaid_balance - principal - overpayment
         if closing < 0:
             raise ScheduleError("negative_closing")
-        if not last_contractual and overpayment > 0 and kind is LoanKind.ANNUITY:
+        if not last_contractual and overpayment + recorded_minor > 0 and kind is LoanKind.ANNUITY:
             if wanted_strategy is OverpaymentStrategy.REDUCE_INSTALLMENT:
                 recompute_next = True
                 hold_payment = False
@@ -1263,6 +1270,7 @@ def build_schedule(
                     interest + principal + overpayment + costs_minor, currency
                 ),
                 closing=_money(closing, currency),
+                recorded_overpayment_minor=recorded_minor,
             )
         )
         balance = closing
@@ -1285,11 +1293,12 @@ def build_schedule(
         original_principal=terms.principal_original,
         currency=currency,
         drawdowns=tuple(draws),
+        recorded_overpayments=tuple(item for item in one_off if item.recorded),
     )
 
 
 def balance_on(schedule: Schedule, as_of: date) -> Money:
-    """The projected balance at ``as_of`` including transfers after the last payment row."""
+    """Principal at ``as_of`` including transfers and recorded extras between due dates."""
     valid_date(as_of, "as_of")
     if as_of < schedule.anchor_date:
         raise LoanValidationError("as_of", "invalid_date")
@@ -1301,7 +1310,12 @@ def balance_on(schedule: Schedule, as_of: date) -> Money:
         for drawdown in schedule.drawdowns
         if last_date < drawdown.date <= as_of
     )
-    return _money(value, schedule.currency)
+    value -= sum(
+        item.amount.amount_minor
+        for item in schedule.recorded_overpayments
+        if last_date < item.date <= as_of
+    )
+    return _money(max(0, value), schedule.currency)
 
 
 def summarize_schedule(schedule: Schedule, as_of: date) -> LoanScheduleSummary:
@@ -1338,8 +1352,9 @@ def summarize_schedule(schedule: Schedule, as_of: date) -> LoanScheduleSummary:
         undrawn_percent = 0
     total_interest = sum(row.interest.amount_minor for row in schedule.rows)
     total_costs = sum(row.costs.amount_minor for row in schedule.rows)
-    total_overpayments = sum(row.overpayment.amount_minor for row in schedule.rows)
-    total_paid = sum(row.installment_total.amount_minor for row in schedule.rows)
+    recorded_total = sum(row.recorded_overpayment_minor for row in schedule.rows)
+    total_overpayments = recorded_total + sum(row.overpayment.amount_minor for row in schedule.rows)
+    total_paid = recorded_total + sum(row.installment_total.amount_minor for row in schedule.rows)
     next_row = future[0] if future else None
     return LoanScheduleSummary(
         as_of=as_of,

@@ -114,7 +114,9 @@ def loan_balance_at(
         if payment.date <= anchor.date or payment.date > as_of:
             continue
         if payment.kind == LoanPaymentKind.OVERPAYMENT.value:
-            overpayment_only += payment.total_minor
+            # Reconciled extras already change the schedule and its between-due-date balance.
+            if payment.planned_overpayment_id is None:
+                overpayment_only += payment.total_minor
             continue
         matched = next(
             (row for row in schedule.rows if row.date >= payment.date and row.date <= as_of),

@@ -2678,15 +2678,16 @@ def test_loan_queries_stay_in_their_workspace(
     payment_a = payments_a.create(
         loan_id=loan_a.id,
         date=date(2025, 4, 1),
-        kind="installment",
+        kind="overpayment",
         total_minor=10_000,
-        principal_minor=8_000,
-        interest_minor=2_000,
+        principal_minor=0,
+        interest_minor=0,
         costs_minor=0,
-        overpayment_minor=0,
+        overpayment_minor=10_000,
         note="",
         source="manual",
         transaction_id=None,
+        planned_overpayment_id=overpayment_a.id,
     )
     payments_b.create(
         loan_id=loan_b.id,
@@ -2823,6 +2824,12 @@ def test_loan_queries_stay_in_their_workspace(
         payment_a.id
     ]
     assert payments_b.for_loan_on_date(loan_a.id, date(2025, 4, 1)) == []
+    assert payments_a.reconciled_for_loans([loan_a.id, loan_b.id]) == [payment_a]
+    assert payments_b.reconciled_for_loans([loan_a.id, loan_b.id]) == []
+    assert payments_a.reconciled_for_loans([]) == []
+    assert payments_a.has_planned_overpayment(loan_a.id, overpayment_a.id)
+    assert not payments_b.has_planned_overpayment(loan_a.id, overpayment_a.id)
+    assert not payments_a.has_planned_overpayment(loan_b.id, overpayment_a.id)
     assert [row.id for row in scenarios_a.for_loan(loan_a.id)] == [scenario_a.id]
     assert scenarios_b.for_loan(loan_a.id) == []
     assert scenarios_b.get_for_loan(loan_a.id, scenario_a.id) is None
