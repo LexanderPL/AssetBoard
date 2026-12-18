@@ -449,7 +449,10 @@ It is kept in browser storage under `pending`; the older `forecast` key is read 
 **In and Out (owner, 2026-10-31):** the Month summary's figures are In (earned + withdrawn) and
 Out (spent + saved / invested), with a strip of where the money came from above the flow bar;
 see F2.4 in M2. The pending wording is "Out A (+ C pending) of B planned", so the pending part
-never reads as part of the plan.
+never reads as part of the plan. The Month page's left is labelled "Left including
+withdrawals" / "Short by including withdrawals" with the note "Includes withdrawals from
+savings." and its pending forecast uses the same wording; the savings rate stays `saved /
+earned`.
 
 **Tax payment labels (owner, 2026-10-31):** a planned tax payment of an income source is
 labelled "<tax rule>: <income source>" (`services.income.TAX_PAYMENT_LABEL`,

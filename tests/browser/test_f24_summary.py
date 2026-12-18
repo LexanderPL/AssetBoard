@@ -160,7 +160,11 @@ def test_f24_summary_in_a_browser(tmp_path: Path) -> None:
             expect(food_row.locator("[data-actual]")).to_have_text("€50.00")
             expect(food_row.locator("[data-difference]")).to_contain_text("+€500.00")
             expect(spent).to_have_text("€50.00")
-            # Nothing came in yet: the header says "Short by" and the strip is a dashed outline.
+            # Nothing came in yet: the header says "Short by including withdrawals" and the
+            # strip is a dashed outline.
+            expect(page.locator("[data-flow-result] dt")).to_have_text(
+                "Short by including withdrawals"
+            )
             expect(page.locator("[data-kpi='short']")).to_have_text("€50.00")
             expect(page.locator("[data-strip-segment='short']")).to_have_count(1)
             add("income", "1", "1000", "Golden Salary")

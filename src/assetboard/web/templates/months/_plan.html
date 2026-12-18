@@ -97,7 +97,8 @@
    beside them says the same, and an sr-only text sums the flow up.
 
    Home (``kpis``): one flow bar (domain.summary.flow_bar) of what was earned, split into
-   spent (danger), saved / invested (primary) and left (success); when spending and saving
+   spent (danger), saved / invested (primary) and left from earnings (success); home's net is
+   earned - spent - saved and excludes withdrawals from savings. When spending and saving
    exceed earnings the bar scales to their sum, the part beyond earnings is hatched red and a
    line marks earnings. A forecast line and a thinner forecast bar follow.
 
@@ -105,7 +106,8 @@
    (earned, success; withdrawn from savings, withdrawn) above the bar of how it was used (spent,
    saved / invested, left), on one scale (domain.summary.in_out_flow): when In >= Out both end
    at the right edge; when Out > In the strip ends early, a dashed red outline marks the
-   shortfall and the header says "Short by". Pending parts are striped. Pending parts carry
+   shortfall and the header says "Short by including withdrawals". Its left includes withdrawals
+   from savings. Pending parts are striped. Pending parts carry
    data-pending and the confirmed-only flow data-pending-off: the pending toggle
    (app.js) shows one or the other.
 
@@ -165,7 +167,7 @@
 {% set n = k.flow_scale %}
 <div id="summary-kpis" class="mt-4 space-y-5" data-summary-kpis>
   <div data-flow>
-    <p class="sr-only" data-flow-summary>{{ _("Earned %(earned)s: spent %(spent)s, saved or invested %(saved)s, left %(net)s.", earned=k.earned, spent=k.spent, saved=k.saved, net=k.net) }}{% if k.overspend %} {{ _("Spending and saving exceed earnings by %(amount)s.", amount=k.overspend) }}{% endif %}</p>
+    <p class="sr-only" data-flow-summary>{{ _("Earned %(earned)s: spent %(spent)s, saved or invested %(saved)s, left from earnings %(net)s.", earned=k.earned, spent=k.spent, saved=k.saved, net=k.net) }}{% if k.overspend %} {{ _("Spending and saving exceed earnings by %(amount)s.", amount=k.overspend) }}{% endif %}</p>
     <dl class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" aria-hidden="true">
       <div class="flex flex-wrap items-baseline gap-x-2">
         <dt class="text-sm text-muted">{{ _("Earned") }}</dt>
@@ -177,11 +179,12 @@
       {{ legend_item(_("Spent"), k.spent, "spent", "bg-danger") }}
       {{ legend_item(_("Saved / invested"), k.saved, "saved", "bg-primary") }}
       {% if k.net_tone == "unfavourable" %}
-      {{ legend_item(_("Left"), k.net, "net", "border-2 border-danger bg-danger-tint", "text-danger") }}
+      {{ legend_item(_("Left from earnings"), k.net, "net", "border-2 border-danger bg-danger-tint", "text-danger") }}
       {% else %}
-      {{ legend_item(_("Left"), k.net, "net", "bg-success", "text-success-strong" if k.net_tone == "favourable" else "") }}
+      {{ legend_item(_("Left from earnings"), k.net, "net", "bg-success", "text-success-strong" if k.net_tone == "favourable" else "") }}
       {% endif %}
     </dl>
+    <p class="mt-2 text-xs text-muted" data-net-note>{{ _("Does not include withdrawals from savings.") }}</p>
   </div>
 </div>
 {%- endmacro %}
@@ -277,8 +280,8 @@
     <ul class="sr-only" data-flow-summary>
       <li>{{ _("In %(total)s: earned %(earned)s, withdrawn from savings %(withdrawn)s.", total=io.total_in, earned=io.earned, withdrawn=io.withdrawn) }}</li>
       <li>{{ _("Out %(total)s: spent %(spent)s, saved or invested %(saved)s.", total=io.total_out, spent=io.spent, saved=io.saved) }}</li>
-      <li>{% if io.short %}{{ _("Short by %(amount)s: more went out than came in.", amount=io.left) }}{% else %}{{ _("Left %(amount)s.", amount=io.left) }}{% endif %}</li>
-      {% if split %}<li data-pending>{{ _("Pending: in %(total_in)s (earned %(earned)s, withdrawn %(withdrawn)s), out %(total_out)s (spent %(spent)s, saved or invested %(saved)s).", total_in=io.in_pending or io.zero, earned=io.earned_pending or io.zero, withdrawn=io.withdrawn_pending or io.zero, total_out=io.out_pending or io.zero, spent=io.spent_pending or io.zero, saved=io.saved_pending or io.zero) }} {% if io.forecast_short %}{{ _("If everything pending arrives, short by %(amount)s.", amount=io.forecast_left) }}{% else %}{{ _("If everything pending arrives, left %(amount)s.", amount=io.forecast_left) }}{% endif %}</li>{% endif %}
+      <li>{% if io.short %}{{ _("Short by %(amount)s including withdrawals: more went out than came in.", amount=io.left) }}{% else %}{{ _("Left %(amount)s including withdrawals.", amount=io.left) }}{% endif %}</li>
+      {% if split %}<li data-pending>{{ _("Pending: in %(total_in)s (earned %(earned)s, withdrawn %(withdrawn)s), out %(total_out)s (spent %(spent)s, saved or invested %(saved)s).", total_in=io.in_pending or io.zero, earned=io.earned_pending or io.zero, withdrawn=io.withdrawn_pending or io.zero, total_out=io.out_pending or io.zero, spent=io.spent_pending or io.zero, saved=io.saved_pending or io.zero) }} {% if io.forecast_short %}{{ _("If everything pending arrives, short by %(amount)s including withdrawals.", amount=io.forecast_left) }}{% else %}{{ _("If everything pending arrives, left %(amount)s including withdrawals.", amount=io.forecast_left) }}{% endif %}</li>{% endif %}
     </ul>
     <dl class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" aria-hidden="true">
       <div class="flex flex-wrap items-baseline gap-x-2">
@@ -289,10 +292,10 @@
       </div>
       <div class="flex flex-wrap items-baseline gap-x-2" data-flow-result>
         {% if io.short %}
-        <dt class="text-sm font-medium text-danger">{{ _("Short by") }}</dt>
+        <dt class="text-sm font-medium text-danger">{{ _("Short by including withdrawals") }}</dt>
         <dd class="font-semibold tabular-nums text-danger" data-kpi="short">{{ io.left }}</dd>
         {% else %}
-        <dt class="text-sm text-muted">{{ _("Left") }}</dt>
+        <dt class="text-sm text-muted">{{ _("Left including withdrawals") }}</dt>
         <dd class="font-semibold tabular-nums text-success-strong" data-kpi="left">{{ io.left }}</dd>
         {% endif %}
       </div>
@@ -309,13 +312,14 @@
       {{ legend_item(_("Spent"), io.spent, "spent", "bg-danger", pending=io.spent_pending) }}
       {{ legend_item(_("Saved / invested"), io.saved, "saved", "bg-primary", pending=io.saved_pending) }}
       {% set forecast = "" %}
-      {% if split %}{% set forecast = _("short by %(amount)s if everything pending arrives", amount=io.forecast_left) if io.forecast_short else _("%(amount)s if everything pending arrives", amount=io.forecast_left) %}{% endif %}
+      {% if split %}{% set forecast = _("short by %(amount)s including withdrawals if everything pending arrives", amount=io.forecast_left) if io.forecast_short else _("%(amount)s including withdrawals if everything pending arrives", amount=io.forecast_left) %}{% endif %}
       {% if io.short %}
-      {{ legend_item(_("Short by"), io.left, "net", "border-2 border-dashed border-danger", "text-danger", pending_text=forecast) }}
+      {{ legend_item(_("Short by including withdrawals"), io.left, "net", "border-2 border-dashed border-danger", "text-danger", pending_text=forecast) }}
       {% else %}
-      {{ legend_item(_("Left"), io.left, "net", "bg-success", "text-success-strong", pending_text=forecast) }}
+      {{ legend_item(_("Left including withdrawals"), io.left, "net", "bg-success", "text-success-strong", pending_text=forecast) }}
       {% endif %}
     </dl>
+    <p class="mt-2 text-xs text-muted" data-left-note>{{ _("Includes withdrawals from savings.") }}</p>
     {% if split %}
     <p class="mt-2 flex items-center gap-2 text-xs text-muted" aria-hidden="true" data-pending data-pending-key>
       <svg class="h-3 w-5 shrink-0" viewBox="0 0 20 24" preserveAspectRatio="none" focusable="false">
