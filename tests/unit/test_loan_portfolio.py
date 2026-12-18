@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import delete, event
 
 from assetboard.db.models.loans import LoanRateChange
+from assetboard.db.repositories import LoanRepository
 from assetboard.domain.money import Money
 from assetboard.services import loan_payments, loan_schedule, loans
 from tests.tenant.workspace_db import WorkspaceDb, workspace_db
@@ -287,6 +288,18 @@ def test_a_broken_schedule_is_skipped_with_a_count(team: WorkspaceDb) -> None:
     assert page.summary.total_monthly == good.figures.monthly_installment
 
 
+def test_the_list_keeps_strict_missing_start_errors(team: WorkspaceDb) -> None:
+    loan_id = _loan(team, name="No anchor")
+    with team.factory.begin() as session:
+        loan = LoanRepository(session, team.ctx("owner", "owner")).get_or_raise(loan_id)
+        loan.origination_date = None
+        loan.principal_original_minor = None
+
+    with pytest.raises(loans.LoanError) as raised:
+        _page(team)
+    assert raised.value.code == "invalid_date"
+
+
 def test_list_query_count_does_not_grow_with_loans(team: WorkspaceDb) -> None:
     viewer = team.ctx("viewer", "viewer")
     _loan(team, name="Loan 01")
@@ -317,7 +330,10 @@ def test_mixed_loan_list_query_count_does_not_grow_with_loans(team: WorkspaceDb)
     for index in range(2, 4):
         _add_mixed_loan(team, owner, rate_id, f"Mixed {index:02d}")
     three = _selects(team, lambda: loans.list_loans(team.factory, viewer))
-    assert 0 < one == three <= 9
+    for index in range(4, 11):
+        _add_mixed_loan(team, owner, rate_id, f"Mixed {index:02d}")
+    ten = _selects(team, lambda: loans.list_loans(team.factory, viewer))
+    assert 0 < one == three == ten <= 9
 
 
 def test_list_views_figures_and_order_match_per_loan_loading(team: WorkspaceDb) -> None:
