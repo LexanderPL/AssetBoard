@@ -12,7 +12,7 @@ from assetboard.domain.loans import (
     OverpaymentStrategy,
 )
 from assetboard.domain.money import Money
-from assetboard.services import loan_scenarios, loans
+from assetboard.services import loan_payments, loan_scenarios, loan_schedule, loans
 from assetboard.services.archive import _has_loan_scenarios, workspace_is_empty
 from assetboard.services.context import PermissionDenied
 from tests.tenant.workspace_db import WorkspaceDb, workspace_db
@@ -416,3 +416,254 @@ def test_parameters_from_a_saved_model_keep_the_loan_currency(team: WorkspaceDb)
     saved = loan_scenarios.list_loan_scenarios(team.factory, team.ctx("owner", "owner"), loan_id)[0]
     assert saved.parameters.overpayment_amount == _money(120_000)
     assert saved.parameters.overpayment_mode is OverpaymentMode.TARGET_TOTAL
+
+
+def test_scenarios_share_recorded_history_and_apply_variations_forward(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        name="Regression mortgage",
+        principal_original=_money(12_000_000),
+        fixed_rate_bp=600,
+        term_months=24,
+    )
+    owner = team.ctx("owner", "owner")
+    before = loan_schedule.loan_schedule(team.factory, owner, loan_id)
+    assert before.schedule is not None
+    balance = next(row.closing for row in before.schedule.rows if row.date == date(2026, 3, 1))
+    loan_payments.create_loan_checkpoint(
+        team.factory, owner, loan_id, as_of=date(2026, 3, 1), remaining_principal=balance
+    )
+    loan_payments.create_loan_payment(
+        team.factory,
+        owner,
+        loan_id,
+        date_value=date(2026, 2, 1),
+        kind="installment",
+        total=_money(531_000),
+        principal=_money(470_000),
+        interest=_money(60_000),
+        costs=_money(1_000),
+        overpayment=_money(0),
+    )
+    loan_scenarios.create_or_update_loan_scenario(
+        team.factory,
+        owner,
+        loan_id,
+        _params(
+            name="Extra",
+            overpayment_mode=OverpaymentMode.FIXED_EXTRA,
+            overpayment_amount=_money(50_000),
+        ),
+    )
+    comparison = loan_scenarios.compare_loan_scenarios(
+        team.factory,
+        owner,
+        loan_id,
+        [_params(rate_shift_bp=200, rate_shift_from=date(2026, 1, 15))],
+    )
+    assert comparison.error_code is None
+    assert comparison.coverage_start == date(2026, 1, 1)
+    assert comparison.prior_unknown is False
+    assert comparison.recorded_count == 1
+    assert comparison.recorded_start == date(2026, 2, 1)
+    assert comparison.recorded_end == date(2026, 2, 1)
+    assert comparison.baseline is not None and comparison.current is not None
+    assert comparison.baseline.total_interest is not None
+    assert comparison.current.total_interest is not None
+    assert len(comparison.saved) == 1 and len(comparison.ephemeral) == 1
+    saved = comparison.saved[0]
+    what_if = comparison.ephemeral[0]
+    rows = [comparison.baseline, comparison.current, saved, what_if]
+    for row in rows:
+        assert row.error_code is None and row.schedule is not None and row.lifetime is not None
+        lifetime = row.lifetime
+        assert lifetime.coverage_start == date(2026, 1, 1)
+        assert lifetime.recorded_count == 1
+        assert lifetime.recorded_interest == _money(60_000)
+        assert lifetime.recorded_costs == _money(1_000)
+        assert lifetime.recorded_total == _money(531_000)
+        assert lifetime.recorded_principal == _money(470_000)
+        # The fixed history row Mar 1 remains estimated at its original projected interest (576.41)
+        # in every row, even when a what-if shifts the rate from a date before the checkpoint.
+        forward_interest = sum(item.interest.amount_minor for item in row.schedule.rows)
+        assert lifetime.estimated_interest.amount_minor - forward_interest == 57_641
+        assert row.total_interest == lifetime.lifetime_interest
+        assert row.total_paid == lifetime.lifetime_paid
+        assert lifetime.lifetime_paid == _money(
+            lifetime.recorded_total.amount_minor + lifetime.estimated_total.amount_minor
+        )
+    assert comparison.current.total_interest == _money(60_000 + 57_641 + 646_695)
+    assert comparison.baseline.total_interest == comparison.current.total_interest
+    assert comparison.baseline.total_paid == comparison.current.total_paid
+    assert saved.total_interest is not None and comparison.baseline.total_interest is not None
+    assert saved.total_interest.amount_minor < comparison.current.total_interest.amount_minor
+    assert saved.interest_saved == Money(
+        comparison.baseline.total_interest.amount_minor - saved.total_interest.amount_minor,
+        "EUR",
+    )
+    assert saved.interest_saved_vs_current == Money(
+        comparison.current.total_interest.amount_minor - saved.total_interest.amount_minor,
+        "EUR",
+    )
+    assert saved.interest_saved_vs_current is not None
+    assert saved.interest_saved_vs_current.amount_minor > 0
+    assert what_if.total_interest is not None
+    assert what_if.interest_saved == Money(
+        comparison.baseline.total_interest.amount_minor - what_if.total_interest.amount_minor,
+        "EUR",
+    )
+    # A +2pp shift increases lifetime interest while history stays fixed.
+    assert what_if.total_interest.amount_minor > comparison.current.total_interest.amount_minor
+
+
+def test_scenarios_share_linked_recorded_overpayments_including_the_baseline(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        name="Recorded overpayment mortgage",
+        principal_original=_money(12_000_000),
+        fixed_rate_bp=600,
+        term_months=24,
+    )
+    owner = team.ctx("owner", "owner")
+    loans.add_overpayment(
+        team.factory,
+        owner,
+        loan_id,
+        date_value=date(2026, 2, 1),
+        amount=_money(1_200_000),
+        note="Bonus",
+    )
+    plan = loans.get_loan(team.factory, owner, loan_id).overpayments[0]
+    loan_payments.create_loan_payment(
+        team.factory,
+        owner,
+        loan_id,
+        date_value=date(2026, 2, 1),
+        kind="overpayment",
+        total=_money(1_200_000),
+        planned_overpayment_id=plan.id,
+    )
+    loan_scenarios.create_or_update_loan_scenario(
+        team.factory,
+        owner,
+        loan_id,
+        _params(
+            name="Extra",
+            overpayment_mode=OverpaymentMode.FIXED_EXTRA,
+            overpayment_amount=_money(25_000),
+        ),
+    )
+    comparison = loan_scenarios.compare_loan_scenarios(
+        team.factory,
+        owner,
+        loan_id,
+        [_params(rate_shift_bp=100, rate_shift_from=date(2026, 4, 1))],
+    )
+    assert comparison.error_code is None
+    assert comparison.baseline is not None and comparison.current is not None
+    saved = comparison.saved[0]
+    what_if = comparison.ephemeral[0]
+    rows = [comparison.baseline, comparison.current, saved, what_if]
+    for row in rows:
+        assert row.error_code is None and row.lifetime is not None and row.total_paid is not None
+        lifetime = row.lifetime
+        assert lifetime.recorded_count == 1
+        assert lifetime.recorded_overpayment == _money(1_200_000)
+        assert lifetime.recorded_total == _money(1_200_000)
+        assert lifetime.recorded_principal == _money(0)
+        assert lifetime.recorded_interest == _money(0)
+        assert lifetime.recorded_costs == _money(0)
+        assert row.total_paid == lifetime.lifetime_paid
+        assert row.total_interest is not None
+        # The recorded overpayment is shared history, not double-counted or ignored by baseline.
+        assert row.total_paid.amount_minor == 12_000_000 + row.total_interest.amount_minor
+    baseline = comparison.baseline
+    current = comparison.current
+    assert baseline.lifetime is not None
+    assert baseline.total_interest is not None and baseline.total_paid is not None
+    assert current.total_paid is not None
+    assert baseline.schedule == current.schedule
+    assert baseline.payoff_date == current.payoff_date
+    assert baseline.total_interest == current.total_interest
+    assert baseline.total_paid == current.total_paid
+    assert baseline.total_paid.amount_minor == (
+        baseline.lifetime.recorded_total.amount_minor
+        + baseline.lifetime.estimated_total.amount_minor
+    )
+    assert baseline.total_paid.amount_minor < 13_200_000
+
+
+def test_scenarios_share_history_when_the_current_plan_has_regular_overpayments(
+    team: WorkspaceDb,
+) -> None:
+    loan_id = _create(
+        team,
+        name="Overpaying mortgage",
+        principal_original=_money(12_000_000),
+        fixed_rate_bp=600,
+        term_months=24,
+        overpayment_mode="fixed_extra",
+        overpayment_amount=_money(50_000),
+    )
+    owner = team.ctx("owner", "owner")
+    before = loan_schedule.loan_schedule(team.factory, owner, loan_id)
+    assert before.schedule is not None
+    balance = next(row.closing for row in before.schedule.rows if row.date == date(2026, 3, 1))
+    loan_payments.create_loan_checkpoint(
+        team.factory, owner, loan_id, as_of=date(2026, 3, 1), remaining_principal=balance
+    )
+    loan_scenarios.create_or_update_loan_scenario(
+        team.factory,
+        owner,
+        loan_id,
+        _params(
+            name="More",
+            overpayment_mode=OverpaymentMode.FIXED_EXTRA,
+            overpayment_amount=_money(100_000),
+        ),
+    )
+    comparison = loan_scenarios.compare_loan_scenarios(
+        team.factory,
+        owner,
+        loan_id,
+        [_params(rate_shift_bp=-100, rate_shift_from=date(2026, 4, 1))],
+    )
+    assert comparison.error_code is None
+    assert comparison.baseline is not None and comparison.current is not None
+    saved = comparison.saved[0]
+    what_if = comparison.ephemeral[0]
+    assert comparison.baseline.total_interest is not None
+    assert comparison.current.total_interest is not None
+    assert saved.total_interest is not None and what_if.total_interest is not None
+    assert (
+        comparison.baseline.total_interest.amount_minor
+        > comparison.current.total_interest.amount_minor
+    )
+    assert comparison.current.total_interest.amount_minor > saved.total_interest.amount_minor
+    assert what_if.total_interest.amount_minor < comparison.current.total_interest.amount_minor
+    history_estimates = set()
+    for row, label in (
+        (comparison.baseline, "baseline"),
+        (comparison.current, "current"),
+        (saved, "saved"),
+        (what_if, "what-if"),
+    ):
+        assert row.error_code is None and row.schedule is not None and row.lifetime is not None
+        lifetime = row.lifetime
+        assert lifetime.coverage_start == date(2026, 1, 1)
+        assert lifetime.prior_unknown is False
+        assert lifetime.recorded_count == 0
+        forward_interest = sum(item.interest.amount_minor for item in row.schedule.rows)
+        history_estimates.add(lifetime.estimated_interest.amount_minor - forward_interest)
+        assert row.total_interest == lifetime.lifetime_interest
+        assert row.total_paid == lifetime.lifetime_paid
+        expected_saved = (
+            comparison.baseline.total_interest.amount_minor
+            - lifetime.lifetime_interest.amount_minor
+        )
+        assert row.interest_saved == (None if label == "baseline" else Money(expected_saved, "EUR"))
+    assert len(history_estimates) == 1 and next(iter(history_estimates)) > 0

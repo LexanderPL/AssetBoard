@@ -10780,6 +10780,48 @@ msgstr "Odsetki łącznie"
 msgid "Costs lifetime"
 msgstr "Koszty łącznie"
 
+msgid "Coverage and breakdown"
+msgstr "Zakres i podział"
+
+#, python-format
+msgid "Interest and costs can be estimated from %(start)s to %(end)s."
+msgstr "Odsetki i koszty można oszacować od %(start)s do %(end)s."
+
+msgid "No interest or costs can be estimated yet."
+msgstr "Nie można jeszcze oszacować odsetek ani kosztów."
+
+#, python-format
+msgid "%(num)d recorded payment on %(date)s."
+msgid_plural "%(num)d recorded payments on %(date)s."
+msgstr[0] "Zarejestrowano %(num)d płatność dnia %(date)s."
+msgstr[1] "Zarejestrowano %(num)d płatności dnia %(date)s."
+msgstr[2] "Zarejestrowano %(num)d płatności dnia %(date)s."
+
+#, python-format
+msgid "%(num)d recorded payment from %(start)s to %(end)s."
+msgid_plural "%(num)d recorded payments from %(start)s to %(end)s."
+msgstr[0] "Zarejestrowano %(num)d płatność od %(start)s do %(end)s."
+msgstr[1] "Zarejestrowano %(num)d płatności od %(start)s do %(end)s."
+msgstr[2] "Zarejestrowano %(num)d płatności od %(start)s do %(end)s."
+
+msgid "No recorded payments to date."
+msgstr "Brak zarejestrowanych dotąd płatności."
+
+#, python-format
+msgid "Interest and costs before %(date)s are included only where recorded."
+msgstr ""
+"Odsetki i koszty sprzed %(date)s uwzględniono tylko wtedy, gdy zostały "
+"zarejestrowane."
+
+msgid "Recorded"
+msgstr "Zarejestrowane"
+
+msgid "Estimated"
+msgstr "Szacowane"
+
+msgid "Lifetime"
+msgstr "Łącznie"
+
 msgid "Property and loan-to-value (LTV)"
 msgstr "Nieruchomość i wskaźnik LTV (loan-to-value)"
 
@@ -11708,6 +11750,23 @@ msgstr ""
 "Zaoszczędzone odsetki to odsetki w całym okresie bazowym minus odsetki w "
 "danym wariancie. Zaoszczędzone miesiące porównują liczbę płatności ze "
 "scenariuszem bazowym."
+
+#, python-format
+msgid ""
+"Interest and costs can be estimated from %(start)s to each row's payoff "
+"date."
+msgstr ""
+"Odsetki i koszty można oszacować od %(start)s do dnia spłaty w każdym "
+"wierszu."
+
+msgid ""
+"Every row uses the same recorded payments and earlier projections. Each "
+"scenario estimates payments from the latest balance checkpoint or the "
+"loan start."
+msgstr ""
+"Każdy wiersz korzysta z tych samych zarejestrowanych płatności i "
+"wcześniejszych prognoz. Każdy scenariusz szacuje płatności od ostatniego "
+"potwierdzonego salda lub od początku pożyczki."
 
 msgid "Balance over time by scenario"
 msgstr "Saldo w czasie według scenariuszy"

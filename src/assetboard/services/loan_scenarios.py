@@ -24,15 +24,18 @@ from assetboard.db.repositories import (
 )
 from assetboard.domain.loans import (
     MAX_LOAN_RATE_BP,
+    LoanLifetimeSummary,
     LoanTerms,
     LoanValidationError,
     OneOffOverpayment,
     OverpaymentMode,
     OverpaymentStrategy,
+    RecordedLoanPayment,
     Schedule,
     ScheduleError,
     clean_loan_name,
     shift_rate_timeline,
+    summarize_lifetime,
     summarize_schedule,
     valid_date,
 )
@@ -83,6 +86,7 @@ class ScenarioComparisonRow:
     error_code: str | None
     interest_saved_vs_current: Money | None = None
     months_saved_vs_current: int | None = None
+    lifetime: LoanLifetimeSummary | None = None
 
     @property
     def interest_saved_vs_current_abs(self) -> Money | None:
@@ -109,6 +113,11 @@ class LoanScenarioComparison:
     ephemeral: tuple[ScenarioComparisonRow, ...]
     error_code: str | None
     as_of: date
+    coverage_start: date | None = None
+    prior_unknown: bool = False
+    recorded_count: int = 0
+    recorded_start: date | None = None
+    recorded_end: date | None = None
 
     @property
     def rows(self) -> tuple[ScenarioComparisonRow, ...]:
@@ -220,17 +229,36 @@ def _parameters_from_model(row: LoanScenario, currency: str) -> ScenarioParamete
     return scenario_parameters_from_model(row, currency)
 
 
+def _lifetime_for_schedule(
+    inputs: loan_schedule.LoanScheduleInputs,
+    replay: loan_schedule.LoanScheduleReplay,
+    recorded_payments: tuple[RecordedLoanPayment, ...],
+    schedule: Schedule,
+) -> LoanLifetimeSummary:
+    return summarize_lifetime(
+        schedule,
+        replay.history_rows,
+        recorded_payments,
+        coverage_start=replay.coverage_start,
+        prior_unknown=replay.prior_unknown,
+        checkpoint_dates=tuple(row.as_of for row in inputs.view.checkpoints),
+    )
+
+
 def _row(
     inputs: loan_schedule.LoanScheduleInputs,
+    replay: loan_schedule.LoanScheduleReplay,
+    recorded_payments: tuple[RecordedLoanPayment, ...],
     parameters: ScenarioParameters | None,
     label: str,
     *,
     is_baseline: bool = False,
     is_current: bool = False,
     scenario_id: UUID | None = None,
-    baseline: Schedule | None = None,
-    current: Schedule | None = None,
+    baseline_total: tuple[int, Money] | None = None,
+    current_total: tuple[int, Money] | None = None,
     schedule_override: Schedule | None = None,
+    lifetime_override: LoanLifetimeSummary | None = None,
 ) -> ScenarioComparisonRow:
     name = parameters.name if parameters is not None else None
     terms: LoanTerms = inputs.terms
@@ -273,8 +301,14 @@ def _row(
                 rates=rate_timeline,
                 overpayments=overpayments,
                 strategy=strategy,
+                replay=replay,
             )
         summary = summarize_schedule(schedule, inputs.as_of)
+        lifetime = (
+            lifetime_override
+            if lifetime_override is not None
+            else _lifetime_for_schedule(inputs, replay, recorded_payments, schedule)
+        )
     except (ScheduleError, LoanValidationError) as exc:
         return ScenarioComparisonRow(
             label=label,
@@ -293,20 +327,18 @@ def _row(
         )
     months_saved = None
     interest_saved = None
-    if baseline is not None:
-        months_saved = len(baseline.rows) - len(schedule.rows)
+    if baseline_total is not None:
+        months_saved = baseline_total[0] - len(schedule.rows)
         interest_saved = Money(
-            sum(row.interest.amount_minor for row in baseline.rows)
-            - summary.total_interest.amount_minor,
+            baseline_total[1].amount_minor - lifetime.lifetime_interest.amount_minor,
             schedule.currency,
         )
     interest_saved_vs_current = None
     months_saved_vs_current = None
-    if current is not None:
-        months_saved_vs_current = len(current.rows) - len(schedule.rows)
+    if current_total is not None:
+        months_saved_vs_current = current_total[0] - len(schedule.rows)
         interest_saved_vs_current = Money(
-            sum(row.interest.amount_minor for row in current.rows)
-            - summary.total_interest.amount_minor,
+            current_total[1].amount_minor - lifetime.lifetime_interest.amount_minor,
             schedule.currency,
         )
     return ScenarioComparisonRow(
@@ -316,15 +348,16 @@ def _row(
         is_current=is_current,
         payoff_date=summary.payoff_date,
         months_saved=months_saved,
-        total_interest=summary.total_interest,
+        total_interest=lifetime.lifetime_interest,
         interest_saved=interest_saved,
-        total_paid=summary.total_paid,
+        total_paid=lifetime.lifetime_paid,
         schedule=schedule,
         parameters=parameters,
         scenario_id=scenario_id,
         error_code=None,
         interest_saved_vs_current=interest_saved_vs_current,
         months_saved_vs_current=months_saved_vs_current,
+        lifetime=lifetime,
     )
 
 
@@ -383,28 +416,16 @@ def compare_loan_scenarios(
         )
     currency = inputs.view.currency
     try:
+        replay = loan_schedule.replay_loan_schedule(inputs)
         baseline_terms = replace(
             inputs.terms,
             overpayment_mode=OverpaymentMode.NONE,
             overpayment_amount=None,
         )
+        # No future overpayments, but recorded linked overpayments are shared known history.
+        baseline_overpayments = [item for item in inputs.overpayments if item.recorded]
         baseline_schedule = loan_schedule.build_inputs_schedule(
-            inputs, terms=baseline_terms, overpayments=[]
-        )
-        baseline = _row(
-            inputs,
-            None,
-            gettext("Baseline", label_locale),
-            is_baseline=True,
-            baseline=baseline_schedule,
-            schedule_override=baseline_schedule,
-        )
-        current = _row(
-            inputs,
-            None,
-            gettext("Current plan", label_locale),
-            is_current=True,
-            baseline=baseline_schedule,
+            inputs, terms=baseline_terms, overpayments=baseline_overpayments, replay=replay
         )
     except (ScheduleError, LoanValidationError) as exc:
         return LoanScenarioComparison(
@@ -416,6 +437,34 @@ def compare_loan_scenarios(
             error_code=exc.code,
             as_of=inputs.as_of,
         )
+    recorded_payments = loan_schedule.load_recorded_payments(factory, ctx, inputs.view.id, currency)
+    visible_recorded = [payment for payment in recorded_payments if payment.date <= inputs.as_of]
+    baseline_lifetime = _lifetime_for_schedule(inputs, replay, recorded_payments, baseline_schedule)
+    baseline_total = (len(baseline_schedule.rows), baseline_lifetime.lifetime_interest)
+    baseline = _row(
+        inputs,
+        replay,
+        recorded_payments,
+        None,
+        gettext("Baseline", label_locale),
+        is_baseline=True,
+        schedule_override=baseline_schedule,
+        lifetime_override=baseline_lifetime,
+    )
+    current = _row(
+        inputs,
+        replay,
+        recorded_payments,
+        None,
+        gettext("Current plan", label_locale),
+        is_current=True,
+        baseline_total=baseline_total,
+    )
+    current_total = (
+        (len(current.schedule.rows), current.lifetime.lifetime_interest)
+        if current.schedule is not None and current.lifetime is not None
+        else None
+    )
     with factory() as session:
         saved_views = _saved_views(session, ctx, inputs.view.id, currency)
     saved_rows: list[ScenarioComparisonRow] = []
@@ -423,19 +472,23 @@ def compare_loan_scenarios(
         saved_rows.append(
             _row(
                 inputs,
+                replay,
+                recorded_payments,
                 view.parameters,
                 view.name,
                 scenario_id=view.id,
-                baseline=baseline_schedule,
-                current=current.schedule,
+                baseline_total=baseline_total,
+                current_total=current_total,
             )
         )
     ephemeral_rows = [
         _row(
             inputs,
+            replay,
+            recorded_payments,
             parameters,
             gettext("What-if %(number)d", label_locale) % {"number": index},
-            baseline=baseline_schedule,
+            baseline_total=baseline_total,
         )
         for index, parameters in enumerate(ephemeral, start=1)
     ]
@@ -447,6 +500,11 @@ def compare_loan_scenarios(
         ephemeral=tuple(ephemeral_rows),
         error_code=None,
         as_of=inputs.as_of,
+        coverage_start=replay.coverage_start,
+        prior_unknown=replay.prior_unknown,
+        recorded_count=len(visible_recorded),
+        recorded_start=min((payment.date for payment in visible_recorded), default=None),
+        recorded_end=max((payment.date for payment in visible_recorded), default=None),
     )
 
 
