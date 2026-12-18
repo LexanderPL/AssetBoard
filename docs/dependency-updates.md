@@ -2,7 +2,7 @@
 
 This runbook covers Dependabot pull requests and manual dependency changes, including the
 release-hold period tracked in [#83](https://github.com/LexanderPL/AssetBoard/issues/83)
-(draft release PRs [#397](https://github.com/LexanderPL/AssetBoard/pull/397) and
+(open release PRs [#397](https://github.com/LexanderPL/AssetBoard/pull/397) and
 [#508](https://github.com/LexanderPL/AssetBoard/pull/508) stay untouched). Keep package changes
 in their own dependency PR; this runbook does not change versions or weaken any gate.
 
@@ -31,7 +31,7 @@ Prerequisites: Python 3.13+, `uv`, and `make setup` once on the checkout.
    Confirm the lockfile change matches the intended update(s), the notices cover every changed
    runtime distribution, and any license metadata or expression change is compatible with
    AGPL-3.0-or-later (including the allow-list in `tests/unit/test_third_party_licenses.py`).
-   Commit `uv.lock` and `THIRD_PARTY_LICENSES` together with `pyproject.toml`.
+   Commit `uv.lock` and `THIRD_PARTY_LICENSES` together with any `pyproject.toml` change.
 4. Run the local gate:
 
    ```bash
@@ -54,10 +54,13 @@ Prerequisites: Python 3.13+, `uv`, and `make setup` once on the checkout.
   them unchanged).
 - **Runtime versus dev/test-only notices.** `THIRD_PARTY_LICENSES` covers only the locked
   runtime closure (`uv export --frozen --no-default-groups --no-emit-project`). Updates to
-  dev/test-only tools (for example `ruff`, `pytest`, `types-pyyaml` in #470) still change
-  `uv.lock` and must pass `lock-check`, but normally leave the notices unchanged. Any runtime
-  or transitive dependency change needs notice regeneration and license review. New runtime
-  dependencies still need justification in the PR description.
+  dev/test-only tools (for example `types-pyyaml` in #470, or `ruff` and `pytest`) still
+  change `uv.lock` and must pass `lock-check`, but normally leave the notices unchanged. A
+  package declared in a dev/test group still appears in the runtime notices when a runtime
+  dependency pulls it in transitively (for example `python-dateutil` via `holidays` and
+  `PyYAML` via `apprise`, as seen in #472 and #480). Any runtime or transitive dependency
+  change needs notice regeneration and license review. New runtime dependencies still need
+  justification in the PR description.
 - **Never hand-edit or skip gates.** Do not bypass `make check`, `make lock-check`,
   `make licenses-check`, `pip-audit`, Trivy or the Docker smoke tests; do not add
   `continue-on-error`, weaken severity thresholds or remove `ignore-unfixed` protections.
@@ -99,7 +102,7 @@ Python vulnerability.
 - PR: [#470](https://github.com/LexanderPL/AssetBoard/pull/470) (`types-pyyaml` dev dependency
   only, changing `uv.lock`). Failing head:
   [`49c839d7dd`](https://github.com/LexanderPL/AssetBoard/commit/49c839d7dd0ba14cd0fa337ac0fd2957305d1bd3).
-- Failing checks: `check` and `dependencies` passed. In
+- Check outcomes: `check` and `dependencies` passed. In
   [run 46107597988](https://github.com/LexanderPL/AssetBoard/actions/runs/46107597988),
   [smoke job 140863724087](https://github.com/LexanderPL/AssetBoard/actions/runs/46107597988/job/140863724087)
   and
@@ -133,11 +136,11 @@ Python vulnerability.
   [job 150491046427](https://github.com/LexanderPL/AssetBoard/actions/runs/48930417419/job/150491046427),
   failed `Verify Compose deployment with the built image` with `curl: Failed writing body`
   (exit 23) from `curl ... | grep -Fq 'name="setup_token"'`.
-- Cause: two independent issues. (1) Runtime bumps (including `cryptography` 51.0.1,
-  `holidays` 0.110 and `python-dateutil` 4.0.0, whose license metadata changed and dropped
-  `six`) made `THIRD_PARTY_LICENSES` stale; this was generated-artifact drift. (2) The smoke
-  assertion's `grep -q` closed the pipe early under `pipefail`, making `curl` exit 23 even
-  though `/setup` returned 200.
+- Cause: two independent issues. (1) Runtime-closure bumps (including `cryptography` 51.0.1,
+  `holidays` 0.110 and `python-dateutil` 4.0.0; the last changed its license metadata from
+  `Dual License` to `BSD-3-Clause` and dropped `six`) made `THIRD_PARTY_LICENSES` stale; this
+  was generated-artifact drift. (2) The smoke assertion's `grep -q` closed the pipe early
+  under `pipefail`, making `curl` exit 23 even though `/setup` returned 200.
 - Resolution:
   [`a22dd86c`](https://github.com/LexanderPL/AssetBoard/commit/a22dd86c6d72c41d6d47e0232e0ed7ead7fbef93)
   regenerated the notices and changed the assertion to `grep -F ... >/dev/null` (the same fix
@@ -157,10 +160,12 @@ Python vulnerability.
   [dependencies run 48930493276](https://github.com/LexanderPL/AssetBoard/actions/runs/48930493276)
   and CI [check run 48930493324](https://github.com/LexanderPL/AssetBoard/actions/runs/48930493324)
   both failed the freshness check (`THIRD_PARTY_LICENSES is stale`); smoke passed.
-- Cause: runtime bumps in the group (`apprise`, `authlib`, `fastapi`, `pydantic-settings`,
-  `pyotp`, `PyYAML`, `sqlalchemy`, `typer`, `uvicorn`) changed the generated runtime notices;
-  the Dependabot commit updated `uv.lock` without regenerating `THIRD_PARTY_LICENSES`. The
-  dev-only bumps in the same group do not appear in the runtime notices.
+- Cause: runtime-closure bumps in the group (`apprise`, `authlib`, `fastapi`,
+  `pydantic-settings`, `pyotp`, `PyYAML`, `sqlalchemy`, `typer`, `uvicorn`) changed the
+  generated runtime notices; the Dependabot commit updated `uv.lock` without regenerating
+  `THIRD_PARTY_LICENSES`. `PyYAML` is listed in the test group but is also a runtime
+  transitive dependency of `apprise`. The strictly dev/test-only bumps in the same group
+  (`ruff`, `hypothesis`, `httpx`, `playwright`) do not appear in the runtime notices.
 - Resolution:
   [`352299ff8c`](https://github.com/LexanderPL/AssetBoard/commit/352299ff8c43177315e8134880d3cd8aab9faf52)
   regenerated the notices. All checks passed ([dependencies 50155768995](https://github.com/LexanderPL/AssetBoard/actions/runs/50155768995),
@@ -176,8 +181,9 @@ intermediate smoke failure at
 ([run 50159495113, job 154678236728](https://github.com/LexanderPL/AssetBoard/actions/runs/50159495113/job/154678236728))
 was the same `curl` exit 23 pipe failure; commit
 [`0b2d2ef94b`](https://github.com/LexanderPL/AssetBoard/commit/0b2d2ef94b6dbdfac96baa8faf532d4a6fbf541b)
-fixed it before the final squash
-[`f05fa3ab`](https://github.com/LexanderPL/AssetBoard/commit/f05fa3aba04a7f96b712389346e3b8dd210112a9)
-passed ([smoke/arm64 50164170311](https://github.com/LexanderPL/AssetBoard/actions/runs/50164170311),
+fixed it. That head passed
+([smoke/arm64 50164170311](https://github.com/LexanderPL/AssetBoard/actions/runs/50164170311),
 [dependencies 50164170257](https://github.com/LexanderPL/AssetBoard/actions/runs/50164170257),
-[check 50164170628](https://github.com/LexanderPL/AssetBoard/actions/runs/50164170628)).
+[check 50164170628](https://github.com/LexanderPL/AssetBoard/actions/runs/50164170628)) and was
+squashed as
+[`f05fa3ab`](https://github.com/LexanderPL/AssetBoard/commit/f05fa3aba04a7f96b712389346e3b8dd210112a9).

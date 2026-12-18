@@ -77,6 +77,7 @@ def test_runbook_documents_reproducible_refresh_and_review_commands() -> None:
         "make licenses",
         "make licenses-check",
         "uv lock --check",
+        "git diff -- pyproject.toml uv.lock THIRD_PARTY_LICENSES",
         "make check",
     ):
         assert command in text, command
@@ -112,6 +113,10 @@ def test_runbook_records_evidence_for_470_472_and_480() -> None:
         "https://github.com/LexanderPL/AssetBoard/actions/runs/48930493276",
         "https://github.com/LexanderPL/AssetBoard/actions/runs/48930493324",
         "https://github.com/LexanderPL/AssetBoard/actions/runs/50159495113",
+        "https://github.com/LexanderPL/AssetBoard/actions/runs/50164170311",
+        "https://github.com/LexanderPL/AssetBoard/actions/runs/50175426840",
+        "https://github.com/LexanderPL/AssetBoard/actions/runs/50170107860",
+        "https://github.com/LexanderPL/AssetBoard/actions/runs/50155768978",
         "https://github.com/LexanderPL/AssetBoard/commit/352299ff8c43177315e8134880d3cd8aab9faf52",
         "https://github.com/LexanderPL/AssetBoard/commit/a22dd86c6d72c41d6d47e0232e0ed7ead7fbef93",
         "https://github.com/LexanderPL/AssetBoard/commit/f05fa3aba04a7f96b712389346e3b8dd210112a9",
