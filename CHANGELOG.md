@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.1](https://github.com/LexanderPL/AssetBoard/compare/v0.9.0...v0.9.1) (2026-12-19)
+
+
+### Documentation
+
+* **fire:** explain first-year horizon timing ([#536](https://github.com/LexanderPL/AssetBoard/issues/536)) ([2303146](https://github.com/LexanderPL/AssetBoard/commit/2303146e533158b8576f39a2e392c2806dbee789))
+* **loans:** explain Actual/365 annuity allocation ([#537](https://github.com/LexanderPL/AssetBoard/issues/537)) ([34caa29](https://github.com/LexanderPL/AssetBoard/commit/34caa294a4a943a9dc5239be44bc61b3d98ac3ba))
+
 ## [0.9.0](https://github.com/LexanderPL/AssetBoard/compare/v0.8.11...v0.9.0) (2026-12-19)
 
 
