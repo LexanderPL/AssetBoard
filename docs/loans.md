@@ -91,6 +91,12 @@ Each row has an opening balance, interest, principal, costs, overpayments and a 
   component is rounded half up to the currency's minor unit.
 - **Rate changes** apply from their effective date. An annuity payment is recalculated when the
   rate changes. Equal-principal loans keep the same regular principal each month.
+- **Actual/365 annuities** use different principal calculations depending on how the loan was
+  paid out. For a loan paid out in full at origination, the automatic principal portion uses
+  monthly interest and the payment adds the actual daily interest. For a tranched loan, the
+  principal portion is the automatic installment minus actual daily interest. An explicit
+  installment uses the second calculation for either drawdown mode, before costs and
+  overpayments. The final row adjusts to clear the remaining balance.
 - **Costs** are charged while their dates are active, including both the first and last date.
   Several active costs are added together. A percentage cost is a monthly percentage of the
   opening balance.
@@ -121,6 +127,11 @@ replayed, the prefix before the next usable checkpoint stays unknown the same wa
 shows the covered period, a recorded / estimated / lifetime breakdown for interest and costs,
 the number and date range of recorded payments, and a note whenever earlier interest and costs
 are unknown.
+
+For example, €120,000 at 6% over 24 months has a monthly annuity of €5,318.47. After 31 days,
+Actual/365 interest is €611.51. The ordinary automatic schedule uses the monthly principal
+portion of €4,718.47 and charges €5,329.98 before costs. A fully drawn tranched schedule, or an
+explicit €5,318.47 installment, allocates €4,706.96 to principal for the same period.
 
 ## Partial transfers (tranches)
 
