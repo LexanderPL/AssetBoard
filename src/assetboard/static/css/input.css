@@ -249,12 +249,25 @@
     [data-ledger-row-form] .cell-button,
     [data-ledger-row-form] [data-edit-save],
     [data-ledger-row-form] [data-edit-cancel],
+    [data-ledger] tr[data-transaction] [data-edit],
+    [data-ledger] tr[data-transaction] [data-delete],
+    [data-ledger] [data-pending-actions] summary,
+    [data-ledger] [data-pending-actions] button,
+    [data-ledger] [data-skipped-actions] button,
     [data-plan-form] .cell-input,
     [data-post-undo] button,
     [data-upcoming-notice] button,
     [data-toast-undo],
     [data-undo] {
       min-height: 2.75rem;
+    }
+
+    [data-ledger] tr[data-transaction] [data-edit],
+    [data-ledger] tr[data-transaction] [data-delete],
+    [data-ledger] [data-pending-actions] summary,
+    [data-ledger] [data-pending-actions] button,
+    [data-ledger] [data-skipped-actions] button {
+      min-width: 2.75rem;
     }
   }
 
@@ -413,6 +426,214 @@
      sits inside it. */
   .cell-button {
     @apply block w-full rounded-none bg-primary px-2 py-1.5 text-center text-sm font-semibold text-on-primary hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-on-primary;
+  }
+
+  /* Issue #500: below sm the Transactions ledger rows stack as square spreadsheet rows. The
+     table, row and cell elements stay real table markup; from sm up the desktop table is
+     unchanged. Each row shows the full localized date and amount first, then the wrapping
+     description and category, then the row actions; entry and edit rows are square cell grids.
+     Only the Transactions tables opt in (table_scroll phone_stack + .ledger-table). */
+  @media (max-width: 639.98px) {
+    .sheet.ledger-table {
+      width: 100%;
+      min-width: 0;
+      border-collapse: separate;
+      border-spacing: 0;
+      border: 1px solid rgb(var(--color-line));
+      background-color: rgb(var(--color-surface));
+    }
+
+    .ledger-table thead {
+      display: none;
+    }
+
+    .sheet.ledger-table tbody > tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      column-gap: 0.75rem;
+      row-gap: 0.375rem;
+      padding: 0.75rem;
+      border: 0;
+      border-bottom: 1px solid rgb(var(--color-line));
+    }
+
+    .sheet.ledger-table tbody > tr:last-child {
+      border-bottom: 0;
+    }
+
+    .sheet.ledger-table tbody > tr[data-no-categories],
+    .sheet.ledger-table tbody > tr[data-ledger-empty] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sheet.ledger-table td {
+      display: block;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      vertical-align: top;
+      white-space: normal;
+    }
+
+    .sheet.ledger-table tr[data-no-categories] > td,
+    .sheet.ledger-table tr[data-ledger-empty] > td {
+      grid-column: 1 / -1;
+      overflow-wrap: anywhere;
+    }
+
+    .sheet.ledger-table [data-ledger-cell="date"] {
+      grid-column: 1;
+      grid-row: 1;
+      align-self: center;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      color: rgb(var(--color-muted));
+    }
+
+    .sheet.ledger-table [data-ledger-cell="date"] time > span[aria-hidden="true"]:first-child {
+      display: none;
+    }
+
+    .sheet.ledger-table [data-ledger-cell="amount"] {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: center;
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .sheet.ledger-table [data-ledger-cell="description"] {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .sheet.ledger-table [data-ledger-cell="category"] {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .sheet.ledger-table [data-ledger-cell="category"] > span {
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .sheet.ledger-table [data-ledger-cell="category"] [data-category-name] {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .sheet.ledger-table [data-ledger-cell="actions"] {
+      grid-column: 1 / -1;
+      grid-row: 4;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+
+    .sheet.ledger-table [data-ledger-cell="actions"] > form {
+      display: inline-flex;
+    }
+
+    .sheet.ledger-table [data-ledger-cell="actions"] > div[data-pending-actions],
+    .sheet.ledger-table [data-ledger-cell="actions"] > div[data-skipped-actions] {
+      width: 100%;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .sheet.ledger-table [data-pending-actions] details[data-popover][open] {
+      width: 100%;
+    }
+
+    .sheet.ledger-table [data-pending-actions] details[data-popover] > form.popup {
+      position: static;
+      width: 100%;
+      max-width: 100%;
+      margin-top: 0.25rem;
+    }
+
+    .sheet.ledger-table tr[data-ledger-row-form] {
+      grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr);
+      column-gap: 0;
+      row-gap: 0;
+      padding: 0;
+    }
+
+    .sheet.ledger-table tr[data-ledger-row-form] > td {
+      padding: 0;
+      border-bottom: 1px solid rgb(var(--color-line));
+      border-right: 1px solid rgb(var(--color-line));
+    }
+
+    .sheet.ledger-table tr[data-ledger-row-form] > td[data-ledger-cell="amount"],
+    .sheet.ledger-table tr[data-ledger-row-form] > td[data-ledger-cell="description"],
+    .sheet.ledger-table tr[data-ledger-row-form] > td[data-ledger-cell="category"],
+    .sheet.ledger-table tr[data-ledger-row-form] > td[data-ledger-cell="actions"] {
+      border-right: 0;
+    }
+
+    .sheet.ledger-table tr[data-ledger-row-form] > td:last-child {
+      border-bottom: 0;
+    }
+
+    .sheet.ledger-table tr[data-ledger-row-form] [data-ledger-cell="date"] {
+      grid-column: 1;
+      grid-row: 1;
+      align-self: stretch;
+      font-size: inherit;
+      line-height: inherit;
+      color: inherit;
+    }
+
+    .sheet.ledger-table tr[data-ledger-row-form] [data-ledger-cell="amount"] {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: stretch;
+    }
+
+    .sheet.ledger-table tr[data-ledger-row-form] [data-ledger-cell="description"] {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    .sheet.ledger-table tr[data-ledger-row-form] [data-ledger-cell="category"] {
+      grid-column: 1 / -1;
+      grid-row: 3;
+    }
+
+    .sheet.ledger-table tr[data-ledger-row-form] [data-ledger-cell="actions"] {
+      grid-column: 1 / -1;
+      grid-row: 4;
+      padding: 0.5rem;
+    }
+
+    .sheet.ledger-table tr[data-entry-row] > td[data-ledger-cell="actions"] {
+      padding: 0;
+    }
+
+    .sheet.ledger-table tr[data-entry-row] [data-ledger-cell="actions"] > form {
+      width: 100%;
+    }
+
+    .sheet.ledger-table tr[data-ledger-row-form] select {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .sheet.ledger-table [data-field-error] {
+      margin-top: 0;
+      padding: 0 0.5rem 0.25rem;
+    }
   }
 
 }

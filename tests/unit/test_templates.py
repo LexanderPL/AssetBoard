@@ -154,6 +154,24 @@ def test_trans_block_escapes_interpolated_values() -> None:
     assert "<script>" not in rendered
 
 
+def test_table_scroll_phone_stack_is_opt_in() -> None:
+    templates = templates_for("en")
+    macro = (
+        '{% from "macros/components.html" import table_scroll %}'
+        "{% call table_scroll('Plain') %}<table><tr><td>x</td></tr></table>{% endcall %}"
+        "{% call table_scroll('Stacked', phone_stack=true) %}"
+        "<table><tr><td>y</td></tr></table>{% endcall %}"
+    )
+    rendered = templates.env.from_string(macro).render()
+    plain, stacked = re.findall(
+        r'<div class="relative[^>]*data-table-frame>.*?</div>', rendered, re.DOTALL
+    )
+    assert "data-phone-stack" not in plain
+    assert 'class="mb-1 text-xs text-muted md:hidden"' in plain
+    assert "data-phone-stack" in stacked
+    assert 'class="mb-1 text-xs text-muted hidden sm:block md:hidden"' in stacked
+
+
 def test_money_macro_formats_money_for_active_locale() -> None:
     templates = templates_for("pl")
     rendered = templates.env.from_string(

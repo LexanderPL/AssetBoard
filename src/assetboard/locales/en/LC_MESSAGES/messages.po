@@ -4306,6 +4306,12 @@ msgstr ""
 msgid "Enter a cost name, a percentage or a positive fixed amount."
 msgstr ""
 
+msgid "You can add up to three cost components."
+msgstr ""
+
+msgid "That cost component is no longer available."
+msgstr ""
+
 msgid "The end date must be on or after the start date."
 msgstr ""
 
@@ -4650,7 +4656,7 @@ msgstr ""
 msgid "Terms"
 msgstr ""
 
-msgid "Payments"
+msgid "Review"
 msgstr ""
 
 msgid ""
@@ -5050,6 +5056,15 @@ msgid "Year to date"
 msgstr ""
 
 msgid "Whole portfolio"
+msgstr ""
+
+msgid "Return is undefined: there are no net cash flows in this period."
+msgstr ""
+
+msgid "Return is undefined: the cash flows all have the same sign."
+msgstr ""
+
+msgid "Return is undefined: the cash flows do not have a single unique rate."
 msgstr ""
 
 msgid "Annualised XIRR"
@@ -8811,6 +8826,9 @@ msgstr ""
 msgid "Withholding"
 msgstr ""
 
+msgid "Payments"
+msgstr ""
+
 msgid "No dividends or interest recorded yet."
 msgstr ""
 
@@ -10281,6 +10299,9 @@ msgstr ""
 msgid "Back to Loans"
 msgstr ""
 
+msgid "Save loan"
+msgstr ""
+
 msgid "How much do you know about the loan?"
 msgstr ""
 
@@ -10362,6 +10383,35 @@ msgstr ""
 msgid "Added to the reference rate. For example 1.5 for 1.5%%."
 msgstr ""
 
+msgid "Entry"
+msgstr ""
+
+msgid "Original terms"
+msgstr ""
+
+msgid "Interest-only"
+msgstr ""
+
+msgid "Cost components"
+msgstr ""
+
+#, python-format
+msgid "from %(from)s"
+msgstr ""
+
+#, python-format
+msgid "to %(to)s"
+msgstr ""
+
+msgid "Calculated first installment"
+msgstr ""
+
+msgid "Advanced options"
+msgstr ""
+
+msgid "Installment override and regular overpayment settings."
+msgstr ""
+
 msgid ""
 "Leave empty to use the calculated installment. Enter the bank's amount if"
 " it differs."
@@ -10391,6 +10441,18 @@ msgid ""
 "page later."
 msgstr ""
 
+#, python-format
+msgid "Cost components: %(count)s of %(limit)s"
+msgstr ""
+
+#, python-format
+msgid "Cost component %(number)s"
+msgstr ""
+
+#, python-format
+msgid "Remove cost component %(number)s"
+msgstr ""
+
 msgid "Cost type"
 msgstr ""
 
@@ -10413,38 +10475,12 @@ msgstr ""
 msgid "Applies until (optional)"
 msgstr ""
 
+msgid "Add cost component"
+msgstr ""
+
 msgid ""
 "After saving you can add more cost components, rate changes and one-off "
 "overpayments on the loan page."
-msgstr ""
-
-msgid "Review"
-msgstr ""
-
-msgid "Entry"
-msgstr ""
-
-msgid "Original terms"
-msgstr ""
-
-msgid "Interest-only"
-msgstr ""
-
-msgid "Cost components"
-msgstr ""
-
-#, python-format
-msgid "from %(from)s"
-msgstr ""
-
-#, python-format
-msgid "to %(to)s"
-msgstr ""
-
-msgid "Calculated first installment"
-msgstr ""
-
-msgid "Save loan"
 msgstr ""
 
 msgid "Save and add another"

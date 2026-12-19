@@ -105,21 +105,163 @@ def test_xirr_handles_multiple_flows_and_a_negative_rate() -> None:
     assert losing.rate < 0
 
 
-def test_xirr_is_undefined_for_same_date_flows() -> None:
+def test_xirr_nets_same_date_flows_before_checking_dates_and_signs() -> None:
     result = xirr(
         (
             CashFlow(date(2020, 1, 1), Money(-100_000, "EUR")),
             CashFlow(date(2020, 1, 1), Money(100_000, "EUR")),
         )
     )
-    assert result.reason is XirrFailure.NO_SOLUTION
+    assert result.rate is None
+    assert result.reason is XirrFailure.NO_CASHFLOWS
     unequal = xirr(
         (
             CashFlow(date(2020, 1, 1), Money(-100_000, "EUR")),
             CashFlow(date(2020, 1, 1), Money(150_000, "EUR")),
         )
     )
-    assert unequal.reason is XirrFailure.NO_SOLUTION
+    assert unequal.rate is None
+    assert unequal.reason is XirrFailure.NO_SIGN_CHANGE
+
+
+def test_xirr_rejects_cashflows_whose_daily_nets_are_all_zero() -> None:
+    result = xirr(
+        (
+            CashFlow(date(2021, 1, 1), Money(-100_000, "EUR")),
+            CashFlow(date(2021, 1, 1), Money(100_000, "EUR")),
+            CashFlow(date(2022, 1, 1), Money(-100_000, "EUR")),
+            CashFlow(date(2022, 1, 1), Money(100_000, "EUR")),
+        )
+    )
+    assert result.rate is None
+    assert result.reason is XirrFailure.NO_CASHFLOWS
+
+
+def test_xirr_rejects_a_cancelling_first_day_followed_by_only_a_positive_flow() -> None:
+    result = xirr(
+        (
+            CashFlow(date(2021, 1, 1), Money(-100_000, "EUR")),
+            CashFlow(date(2021, 1, 1), Money(100_000, "EUR")),
+            CashFlow(date(2022, 1, 1), Money(100_000, "EUR")),
+        )
+    )
+    assert result.rate is None
+    assert result.reason is XirrFailure.NO_SIGN_CHANGE
+
+
+def test_xirr_keeps_valid_zero_and_negative_returns() -> None:
+    zero = xirr(
+        (
+            CashFlow(date(2021, 1, 1), Money(-100_000, "EUR")),
+            CashFlow(date(2022, 1, 1), Money(100_000, "EUR")),
+        )
+    )
+    assert zero.rate == Decimal(0)
+    assert zero.reason is None
+    negative = xirr(
+        (
+            CashFlow(date(2021, 1, 1), Money(-100_000, "EUR")),
+            CashFlow(date(2022, 1, 1), Money(90_000, "EUR")),
+        )
+    )
+    assert negative.defined and negative.rate is not None
+    assert abs(negative.rate - Decimal("-0.1")) < Decimal("1e-12")
+
+
+def test_xirr_rejects_ambiguous_tangent_and_rootless_non_conventional_flows() -> None:
+    dates = (date(2021, 1, 1), date(2022, 1, 1), date(2023, 1, 1))
+    two_roots = xirr(
+        tuple(
+            CashFlow(day, Money(amount, "EUR"))
+            for day, amount in zip(dates, (-100_000, 230_000, -132_000), strict=True)
+        )
+    )
+    assert two_roots.rate is None
+    assert two_roots.reason is XirrFailure.NO_SOLUTION
+    tangent = xirr(
+        tuple(
+            CashFlow(day, Money(amount, "EUR"))
+            for day, amount in zip(dates, (-100_000, 200_000, -100_000), strict=True)
+        )
+    )
+    assert tangent.rate is None
+    assert tangent.reason is XirrFailure.NO_SOLUTION
+    rootless = xirr(
+        tuple(
+            CashFlow(day, Money(amount, "EUR"))
+            for day, amount in zip(dates, (-100_000, 100_000, -100_000), strict=True)
+        )
+    )
+    assert rootless.rate is None
+    assert rootless.reason is XirrFailure.NO_SOLUTION
+
+
+def test_xirr_accepts_a_unique_root_for_non_conventional_flows() -> None:
+    result = xirr(
+        tuple(
+            CashFlow(day, Money(amount, "EUR"))
+            for day, amount in zip(
+                (
+                    date(2021, 1, 1),
+                    date(2022, 1, 1),
+                    date(2023, 1, 1),
+                    date(2024, 1, 1),
+                ),
+                (200_000, -300_000, 300_000, -100_000),
+                strict=True,
+            )
+        )
+    )
+    assert result.defined and result.rate is not None
+    assert abs(result.rate - Decimal("-0.5")) < Decimal("1e-12")
+
+
+def test_xirr_nets_same_day_flows_to_their_total() -> None:
+    base = xirr(
+        (
+            CashFlow(date(2021, 1, 1), Money(-100_000, "EUR")),
+            CashFlow(date(2022, 1, 1), Money(110_000, "EUR")),
+        )
+    )
+    netted = xirr(
+        (
+            CashFlow(date(2021, 1, 1), Money(-100_000, "EUR")),
+            CashFlow(date(2021, 1, 1), Money(25_000, "EUR")),
+            CashFlow(date(2021, 1, 1), Money(-25_000, "EUR")),
+            CashFlow(date(2022, 1, 1), Money(60_000, "EUR")),
+            CashFlow(date(2022, 1, 1), Money(50_000, "EUR")),
+            CashFlow(date(2024, 1, 1), Money(5_000, "EUR")),
+            CashFlow(date(2024, 1, 1), Money(-5_000, "EUR")),
+        )
+    )
+    assert base.defined and base.rate is not None
+    assert netted.rate == base.rate
+
+
+def test_xirr_bounds_work_for_a_large_alternating_history() -> None:
+    flows = [
+        CashFlow(DAY + timedelta(days=index), Money(-1_000 if index % 2 == 0 else 1_000, BASE))
+        for index in range(1_100)
+    ]
+
+    result = xirr(flows)
+
+    assert result.rate is None
+    assert result.reason is XirrFailure.NO_SOLUTION
+
+
+def test_xirr_still_solves_a_large_history_with_one_sign_change() -> None:
+    flows = [CashFlow(DAY + timedelta(days=index), Money(-1_000, BASE)) for index in range(1_100)]
+    flows.append(CashFlow(DAY + timedelta(days=1_100), Money(1_200_000, BASE)))
+
+    result = xirr(flows)
+
+    assert result.rate is not None and result.rate > 0
+    residual = sum(
+        flow.amount.amount_minor / (1 + result.rate) ** (Decimal((flow.date - DAY).days) / 365)
+        for flow in flows
+    )
+    assert abs(residual) < Decimal("0.0000001")
 
 
 def test_xirr_undefined_reasons() -> None:
@@ -421,6 +563,43 @@ def test_xirr_counts_a_dividend_as_an_inflow() -> None:
     assert abs(float(result.rate) - oracle) < 1e-9
 
 
+def test_xirr_nets_a_dividend_with_the_closing_value_on_the_end_date() -> None:
+    instrument_id = uuid4()
+    transactions = (
+        _tx(instrument_id=instrument_id, day=DAY, quantity="10", unit_price="100"),
+        _tx(
+            instrument_id=instrument_id,
+            day=date(2021, 1, 1),
+            type="dividend",
+            quantity="1",
+            unit_price="50",
+            quote_currency="EUR",
+        ),
+    )
+    flows = cashflows_for_period(
+        transactions,
+        DAY,
+        date(2021, 1, 1),
+        start_value=Money(100_000, "EUR"),
+        end_value=Money(100_000, "EUR"),
+        base_currency="EUR",
+    )
+    end_flows = [flow for flow in flows if flow.date == date(2021, 1, 1)]
+    assert end_flows == [
+        CashFlow(date(2021, 1, 1), Money(5_000, "EUR")),
+        CashFlow(date(2021, 1, 1), Money(100_000, "EUR")),
+    ]
+    result = xirr(flows)
+    direct = xirr(
+        (
+            CashFlow(DAY, Money(-100_000, "EUR")),
+            CashFlow(date(2021, 1, 1), Money(105_000, "EUR")),
+        )
+    )
+    assert result.defined and result.rate is not None
+    assert result.rate == direct.rate
+
+
 def test_series_excludes_undated_and_marks_missing_data() -> None:
     instrument_id = uuid4()
     undated = _tx(instrument_id=instrument_id, day=None)
@@ -693,6 +872,67 @@ def test_period_return_is_the_short_period_conversion() -> None:
     annual = Decimal("0.25")
     expected = Decimal("1.25") ** (Decimal(90) / 365) - 1
     assert abs(period_return(annual, 90) - expected) < Decimal("1e-25")
+
+
+@given(
+    principal=st.integers(min_value=100, max_value=1_000_000),
+    gain=st.integers(min_value=1, max_value=1_000_000),
+    day_offset=st.integers(min_value=365, max_value=3650),
+    cancelled=st.integers(min_value=1, max_value=1_000_000),
+)
+def test_xirr_rate_is_preserved_by_same_day_cancelling_flows(
+    principal: int, gain: int, day_offset: int, cancelled: int
+) -> None:
+    first = date(2021, 1, 1)
+    last = first + timedelta(days=day_offset)
+    base = xirr(
+        (
+            CashFlow(first, Money(-principal, "EUR")),
+            CashFlow(last, Money(principal + gain, "EUR")),
+        )
+    )
+    with_cancellations = xirr(
+        (
+            CashFlow(first, Money(-principal, "EUR")),
+            CashFlow(first, Money(cancelled, "EUR")),
+            CashFlow(first, Money(-cancelled, "EUR")),
+            CashFlow(last, Money(principal + gain, "EUR")),
+            CashFlow(last, Money(cancelled, "EUR")),
+            CashFlow(last, Money(-cancelled, "EUR")),
+            CashFlow(last + timedelta(days=10), Money(cancelled, "EUR")),
+            CashFlow(last + timedelta(days=10), Money(-cancelled, "EUR")),
+        )
+    )
+    assert base.defined and base.rate is not None
+    assert with_cancellations.rate == base.rate
+
+
+@given(
+    principal=st.integers(min_value=100, max_value=1_000_000),
+    gain=st.integers(min_value=1, max_value=1_000_000),
+    day_offset=st.integers(min_value=365, max_value=3650),
+    scale=st.integers(min_value=2, max_value=1000),
+)
+def test_xirr_rate_is_preserved_when_every_flow_is_scaled(
+    principal: int, gain: int, day_offset: int, scale: int
+) -> None:
+    first = date(2021, 1, 1)
+    last = first + timedelta(days=day_offset)
+    base = xirr(
+        (
+            CashFlow(first, Money(-principal, "EUR")),
+            CashFlow(last, Money(principal + gain, "EUR")),
+        )
+    )
+    scaled = xirr(
+        (
+            CashFlow(first, Money(-principal * scale, "EUR")),
+            CashFlow(last, Money((principal + gain) * scale, "EUR")),
+        )
+    )
+    assert base.defined and base.rate is not None
+    assert scaled.defined and scaled.rate is not None
+    assert abs(scaled.rate - base.rate) < Decimal("1e-12")
 
 
 @given(

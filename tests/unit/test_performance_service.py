@@ -281,7 +281,9 @@ def test_ytd_counts_a_january_first_sale_as_a_flow_against_the_dec_31_close(
     assert ytd.end_value == Money(0, "EUR")
     assert ytd.net_flows == Money(-130_000, "EUR")
     assert ytd.change_excluding_flows == Money(30_000, "EUR")
-    assert ytd.xirr.rate is not None
+    # A 30% one-day gain annualises far beyond the bounded XIRR domain.
+    assert ytd.xirr.reason is XirrFailure.NO_SOLUTION
+    assert ytd.display_rate is None
 
 
 def test_ytd_counts_a_january_first_dividend_as_a_flow_against_the_dec_31_close(
@@ -340,7 +342,7 @@ def test_ytd_on_january_first_uses_the_dec_31_close(db: WorkspaceDb, team: Works
     instrument = _instrument(db, ctx, quote_currency="EUR")
     _tx(db, ctx, instrument.id, day="2025-12-15", quantity="10", unit_price="100", fx="1")
     _price(db, ctx, instrument.id, "2025-12-31", "105")
-    _price(db, ctx, instrument.id, "2026-01-01", "110")
+    _price(db, ctx, instrument.id, "2026-01-01", "108")
 
     page = performance_page(db.factory, ctx, range_code="ytd")
     ytd = next(period for period in page.periods if period.code == "ytd")
@@ -349,10 +351,10 @@ def test_ytd_on_january_first_uses_the_dec_31_close(db: WorkspaceDb, team: Works
     assert page.range_start == ytd.start == date(2025, 12, 31)
     assert [point.date for point in page.chart] == [date(2025, 12, 31), date(2026, 1, 1)]
     assert ytd.start_value == Money(105_000, "EUR")
-    assert ytd.end_value == Money(110_000, "EUR")
-    assert ytd.change == Money(5_000, "EUR")
+    assert ytd.end_value == Money(108_000, "EUR")
+    assert ytd.change == Money(3_000, "EUR")
     assert ytd.net_flows == Money(0, "EUR")
-    assert ytd.change_excluding_flows == Money(5_000, "EUR")
+    assert ytd.change_excluding_flows == Money(3_000, "EUR")
     assert not ytd.annualized
     assert ytd.xirr.rate is not None and ytd.display_rate is not None
     assert ytd.display_rate == period_return(ytd.xirr.rate, 1)
@@ -375,7 +377,7 @@ def test_ytd_on_january_first_with_a_same_day_purchase_has_no_xirr_solution(
     assert ytd.net_flows == Money(100_000, "EUR")
     assert ytd.change_excluding_flows == Money(0, "EUR")
     assert ytd.change_tenths is None
-    assert ytd.xirr.reason is XirrFailure.NO_SOLUTION
+    assert ytd.xirr.reason is XirrFailure.NO_CASHFLOWS
     assert ytd.display_rate is None
 
 
@@ -702,3 +704,32 @@ def test_empty_workspace_and_viewer_access(db: WorkspaceDb, team: WorkspaceDb) -
     assert page.chart == ()
     assert page.periods
     assert page.class_options == ()
+
+
+def test_period_rows_report_undefined_xirr_when_daily_nets_cancel(
+    db: WorkspaceDb, team: WorkspaceDb
+) -> None:
+    ctx = _owner(db)
+    instrument = _instrument(db, ctx, quote_currency="EUR")
+    _tx(db, ctx, instrument.id, day="2026-01-10", fx="1")
+    _tx(
+        db,
+        ctx,
+        instrument.id,
+        day="2026-01-10",
+        type_value="sell",
+        quantity="10",
+        unit_price="100",
+        fx="1",
+    )
+    _tx(db, ctx, instrument.id, day="2026-03-10", fx="1")
+    _price(db, ctx, instrument.id, "2026-01-10", "100")
+    _price(db, ctx, instrument.id, "2026-03-10", "100")
+
+    page = performance_page(db.factory, ctx)
+
+    assert page.periods
+    for period in page.periods:
+        assert period.xirr.rate is None
+        assert period.xirr.reason is XirrFailure.NO_CASHFLOWS
+        assert period.display_rate is None

@@ -4672,6 +4672,12 @@ msgstr "Inna zmiana stawki zaczyna się już tego dnia."
 msgid "Enter a cost name, a percentage or a positive fixed amount."
 msgstr "Podaj nazwę kosztu, procent lub dodatnią kwotę stałą."
 
+msgid "You can add up to three cost components."
+msgstr "Możesz dodać maksymalnie trzy składniki kosztów."
+
+msgid "That cost component is no longer available."
+msgstr "Ten składnik kosztu nie jest już dostępny."
+
 msgid "The end date must be on or after the start date."
 msgstr "Data końcowa musi być równa lub późniejsza niż początkowa."
 
@@ -5027,8 +5033,8 @@ msgstr "Kredyt"
 msgid "Terms"
 msgstr "Warunki"
 
-msgid "Payments"
-msgstr "Płatności"
+msgid "Review"
+msgstr "Podsumowanie"
 
 msgid ""
 "This month is closed. Its entries and planned values cannot change until "
@@ -5466,6 +5472,21 @@ msgstr "Od początku roku"
 
 msgid "Whole portfolio"
 msgstr "Cały portfel"
+
+msgid "Return is undefined: there are no net cash flows in this period."
+msgstr ""
+"Stopa zwrotu jest nieokreślona: w tym okresie nie ma przepływów "
+"pieniężnych netto."
+
+msgid "Return is undefined: the cash flows all have the same sign."
+msgstr ""
+"Stopa zwrotu jest nieokreślona: wszystkie przepływy pieniężne mają ten "
+"sam znak."
+
+msgid "Return is undefined: the cash flows do not have a single unique rate."
+msgstr ""
+"Stopa zwrotu jest nieokreślona: przepływy pieniężne nie dają jednego "
+"jednoznacznego rozwiązania."
 
 msgid "Annualised XIRR"
 msgstr "Roczna stopa XIRR"
@@ -9711,6 +9732,9 @@ msgstr "Brutto"
 msgid "Withholding"
 msgstr "Podatek potrącony"
 
+msgid "Payments"
+msgstr "Płatności"
+
 msgid "No dividends or interest recorded yet."
 msgstr "Nie zapisano jeszcze dywidend ani odsetek."
 
@@ -11331,6 +11355,9 @@ msgstr "Zarchiwizowane kredyty"
 msgid "Back to Loans"
 msgstr "Wróć do kredytów"
 
+msgid "Save loan"
+msgstr "Zapisz kredyt"
+
 msgid "How much do you know about the loan?"
 msgstr "Ile wiesz o kredycie?"
 
@@ -11424,6 +11451,35 @@ msgstr ""
 msgid "Added to the reference rate. For example 1.5 for 1.5%%."
 msgstr "Dodawana do stopy referencyjnej. Na przykład 1,5 dla 1,5%%."
 
+msgid "Entry"
+msgstr "Wprowadzenie"
+
+msgid "Original terms"
+msgstr "Pierwotne warunki"
+
+msgid "Interest-only"
+msgstr "Tylko odsetki"
+
+msgid "Cost components"
+msgstr "Składniki kosztów"
+
+#, python-format
+msgid "from %(from)s"
+msgstr "od %(from)s"
+
+#, python-format
+msgid "to %(to)s"
+msgstr "do %(to)s"
+
+msgid "Calculated first installment"
+msgstr "Obliczona pierwsza rata"
+
+msgid "Advanced options"
+msgstr "Opcje zaawansowane"
+
+msgid "Installment override and regular overpayment settings."
+msgstr "Nadpisanie raty i ustawienia regularnych nadpłat."
+
 msgid ""
 "Leave empty to use the calculated installment. Enter the bank's amount if"
 " it differs."
@@ -11458,6 +11514,18 @@ msgstr ""
 "pobierane razem z ratą. Pozostaw wiersz pusty, aby go pominąć; więcej "
 "dodasz później na stronie kredytu."
 
+#, python-format
+msgid "Cost components: %(count)s of %(limit)s"
+msgstr "Składniki kosztów: %(count)s z %(limit)s"
+
+#, python-format
+msgid "Cost component %(number)s"
+msgstr "Składnik kosztów %(number)s"
+
+#, python-format
+msgid "Remove cost component %(number)s"
+msgstr "Usuń składnik kosztów %(number)s"
+
 msgid "Cost type"
 msgstr "Rodzaj kosztu"
 
@@ -11480,41 +11548,15 @@ msgstr "Pozostaw puste, aby rozpocząć wraz z kredytem."
 msgid "Applies until (optional)"
 msgstr "Obowiązuje do (opcjonalnie)"
 
+msgid "Add cost component"
+msgstr "Dodaj składnik kosztów"
+
 msgid ""
 "After saving you can add more cost components, rate changes and one-off "
 "overpayments on the loan page."
 msgstr ""
 "Po zapisaniu możesz dodać więcej składników kosztów, zmian stopy i "
 "jednorazowych nadpłat na stronie kredytu."
-
-msgid "Review"
-msgstr "Podsumowanie"
-
-msgid "Entry"
-msgstr "Wprowadzenie"
-
-msgid "Original terms"
-msgstr "Pierwotne warunki"
-
-msgid "Interest-only"
-msgstr "Tylko odsetki"
-
-msgid "Cost components"
-msgstr "Składniki kosztów"
-
-#, python-format
-msgid "from %(from)s"
-msgstr "od %(from)s"
-
-#, python-format
-msgid "to %(to)s"
-msgstr "do %(to)s"
-
-msgid "Calculated first installment"
-msgstr "Obliczona pierwsza rata"
-
-msgid "Save loan"
-msgstr "Zapisz kredyt"
 
 msgid "Save and add another"
 msgstr "Zapisz i dodaj kolejny"
