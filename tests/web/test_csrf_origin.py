@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from fastapi.params import Depends
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
@@ -86,7 +87,10 @@ def test_every_state_changing_route_declares_the_csrf_dependency(signed_in: Test
         f"{method} {route.path}"
         for route in _api_routes(signed_in.app.routes)  # type: ignore[attr-defined]
         for method in sorted((route.methods or set()) & UNSAFE)
-        if not any(dependency.dependency is require_csrf for dependency in route.dependencies)
+        if not any(
+            isinstance(dependency, Depends) and dependency.dependency is require_csrf
+            for dependency in route.dependencies
+        )
     ]
     assert missing == []
 
