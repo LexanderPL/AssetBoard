@@ -251,6 +251,53 @@ def test_actual_365_counts_leap_year_days() -> None:
     assert schedule.rows[0].interest.amount_minor == 953  # 29 days
 
 
+@pytest.mark.parametrize(
+    ("origin", "first_payment", "interest_minor"),
+    [
+        (date(2026, 2, 1), date(2026, 3, 1), 55_233),
+        (date(2024, 2, 1), date(2024, 3, 1), 57_205),
+        (date(2026, 4, 1), date(2026, 5, 1), 59_178),
+        (date(2026, 1, 1), date(2026, 2, 1), 61_151),
+    ],
+)
+@pytest.mark.parametrize("drawdown_mode", list(DrawdownMode))
+def test_actual_365_annuity_override_by_period_length(
+    origin: date, first_payment: date, interest_minor: int, drawdown_mode: DrawdownMode
+) -> None:
+    principal = _money(12_000_000)
+    installment = _money(6_100_000)
+    terms = _terms(
+        origination_date=origin,
+        first_payment_date=first_payment,
+        principal_original=principal,
+        term_months=2,
+        installment_override=installment,
+        drawdown_mode=drawdown_mode,
+    )
+    schedule = _build(
+        terms,
+        rates=[RatePeriod(origin, 600)],
+        anchor=ScheduleAnchor(origin, principal),
+        as_of=origin,
+        day_count=DayCount.ACTUAL_365,
+        drawdowns=[Drawdown(origin, principal)] if drawdown_mode is DrawdownMode.TRANCHES else [],
+    )
+
+    first, final = schedule.rows
+    # €120,000 × 6% × (28, 29, 30 or 31) / 365, rounded to cents.
+    assert first.interest == _money(interest_minor)
+    assert first.principal == _money(installment.amount_minor - interest_minor)
+    assert first.installment_total == installment
+
+    # The last installment clears only the remaining principal and accrued interest.
+    assert final.principal == _money(5_900_000 + interest_minor)
+    assert final.closing == _money(0)
+    assert final.installment_total == _money(
+        final.principal.amount_minor + final.interest.amount_minor
+    )
+    assert final.installment_total.amount_minor < installment.amount_minor
+
+
 # 6. Rate changes
 
 
