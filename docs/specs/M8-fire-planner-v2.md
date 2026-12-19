@@ -814,7 +814,7 @@ UI. Remove the saved loan-payoff event action.
   entered expenses include the loan payments, so subtracting an included payment larger than
   them makes the signed living baseline negative and blocks the negative expense line under the
   convention in §5.2; the warning stays visible in saved results and preview error paths and is
-  never clamped. Sensitivity scales entered expenses, every expense change and every loan
+  never clamped. Sensitivity scales the living baseline, every expense change and every loan
   payment with one rounding each while payoff years and include flags stay fixed, and keeps the
   projection/sensitivity error behavior.
 - **Archive 2.1.** `FORMAT_VERSION` is 2.1. `required_files`/`required_columns` keep 2.0 archives
@@ -1554,9 +1554,11 @@ tests. Keep loan math, money/rounding rules, the other rules and dependencies un
   2034 still includes the fixed payment and 2035 is €32,253.99.
 - **Warnings, sensitivity and UI.** The understated-expenses warning stays visible in saved
   results (including a blocked projection) and in preview error paths using the posted
-  expenses, without capping the line. Sensitivity scales entered expenses, every expense change
-  and every loan payment with one rounding each while payoff years and include/ignore flags stay
-  fixed; the base cell reuses the direct projection and scaled negative cells keep the visible
+  expenses, without capping the line. Sensitivity scales the signed living baseline, each
+  expense change and each loan payment with one rounding each. It reconstructs starting
+  expenses from the scaled baseline and scaled included payments, preserving a zero living
+  baseline despite separate loan rounding. Payoff years and include/ignore flags stay fixed.
+  The base cell reuses the direct projection and scaled negative cells keep the visible
   `SensitivityError`. Only the live-loan explanatory help copy and its EN/PL catalogs changed;
   routes and templates contain no finance math.
 - **Tests and docs.** The independent Fraction oracle, golden metrics and property tests cover

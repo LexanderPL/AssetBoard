@@ -423,24 +423,42 @@ def test_the_base_cell_equals_the_direct_projection_with_expense_events() -> Non
     )
 
 
-def test_a_scaled_cell_with_negative_expenses_fails_the_grid() -> None:
-    # Two included loans of 1 each both end in the current year, so the base living baseline is
-    # 2 - 2 = 0 and the current-year expense line is zero. At half the expense level half-up
-    # scales the entered expenses to 1 and each loan to 1, giving a signed baseline of -1 and a
-    # negative line; the grid must fail instead of producing a false FIRE cell.
+def test_scaling_multiple_loans_preserves_zero_living_expenses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Each €12,000.12 payment scales to €10,800.11 at 90%. Scaling the entered
+    # €36,000.36 instead would yield €32,400.32, one cent below the loan total.
     inputs = replace(
-        _inputs(
-            start_expenses=Money(2, "EUR"),
-            start_portfolio=Money(0, "EUR"),
-            rule=Rule.SWR,
-            swr_bp=400,
-        ),
-        loans=(
-            ProjectionLoan(Money(1, "EUR"), 2026, True),
-            ProjectionLoan(Money(1, "EUR"), 2026, True),
+        _inputs(start_expenses=Money(3_600_036, "EUR")),
+        loans=(ProjectionLoan(Money(1_200_012, "EUR"), 2030, True),) * 3,
+    )
+    captured: list[fire.Projection] = []
+    real_project = fire.project
+
+    def recording(value: ProjectionInputs) -> fire.Projection:
+        projection = real_project(value)
+        captured.append(projection)
+        return projection
+
+    monkeypatch.setattr(fire, "project", recording)
+    sensitivity(inputs, (0,), (9_000, 10_000))
+    scaled = captured[-1]
+    assert scaled.inputs.start_expenses == Money(3_240_033, "EUR")
+    assert scaled.rows[0].expenses == scaled.rows[0].loan_payment == Money(3_240_033, "EUR")
+    payoff = next(row for row in scaled.rows if row.year == 2030)
+    assert payoff.expenses == payoff.loan_payment == Money(0, "EUR")
+
+
+def test_a_scaled_cell_with_negative_expense_changes_fails_the_grid() -> None:
+    # The living baseline and individual changes are rounded separately. At 50%
+    # €0.02 becomes €0.01, while each of the two −€0.01 changes stays −€0.01.
+    inputs = _inputs(
+        start_expenses=Money(2, "EUR"),
+        events=(
+            fire.ProjectionEvent(2026, fire.EventKind.EXPENSE_CHANGE, Money(-1, "EUR")),
+            fire.ProjectionEvent(2026, fire.EventKind.EXPENSE_CHANGE, Money(-1, "EUR")),
         ),
     )
-    # The direct base plan is valid (expenses are exactly zero).
     assert project(inputs).rows[0].expenses == Money(0, "EUR")
     with pytest.raises(SensitivityError) as error:
         sensitivity(inputs, (0,), (5_000, 10_000))

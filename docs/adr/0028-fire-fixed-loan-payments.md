@@ -44,11 +44,11 @@ schema, migration or archive changes.
 - The understated-expenses warning remains visible when active scheduled payments exceed the
   entered expenses, in saved results (including blocked saved projections) and in preview error
   paths using the posted expenses.
-- Sensitivity scales the entered expenses, every expense-change event and every loan's recurring
-  annual payment with one rounding per component, so the living baseline and fixed included
-  payments scale consistently. Payoff years and include/ignore flags stay fixed; the base cell
-  reuses the direct projection; a scaled negative cell raises the visible structured
-  `SensitivityError`; an invalid saved plan keeps its projection error.
+- Sensitivity scales the signed living baseline, each expense-change event and each recurring
+  annual loan payment with one rounding per component. It reconstructs the entered expenses
+  from the scaled living baseline and scaled included payments. Payoff years and include/ignore
+  flags stay fixed. The base cell reuses the direct projection. A scaled negative cell raises
+  the visible structured `SensitivityError`. An invalid saved plan keeps its projection error.
 - Only the live-loan explanatory help copy and its EN/PL catalogs change on the UI side. There
   is no schema, migration, archive-format, dependency or route/template finance-math change.
 
@@ -67,7 +67,6 @@ schema, migration or archive changes.
 - The fixed-nominal assumption remains an approximation when a loan's rate, payment or
   overpayment schedule changes in the future; the live annual payment and payoff year are read
   from the loan schedule on every calculation and documented as such in `docs/fire.md`.
-- Rounding stays deterministic and integer-only, with one half-up rounding per computed
-  component; sensitivity scaling can differ by a minor unit from scaling a derived baseline
-  directly because each input component is rounded separately, matching the existing
-  sensitivity contract.
+- Rounding stays deterministic and integer-only. Scaling the living baseline directly keeps
+  an exact zero baseline at zero, even when rounded loan payments sum to a different amount
+  than rounding their unscaled total.

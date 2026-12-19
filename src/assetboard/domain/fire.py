@@ -896,10 +896,10 @@ def sensitivity(
 ) -> SensitivityGrid:
     """Project the plan across return deltas and expense multipliers (F8.5).
 
-    Each cell changes only the real return (``base + delta``) and scales every expense component
-    by the factor: starting expenses, every ``expense_change`` event and every loan's recurring
-    annual payment are multiplied by ``factor / 10000`` and rounded half away from zero once per
-    component, so the signed living baseline and fixed active loan payments scale consistently.
+    Each cell changes only the real return (``base + delta``) and scales the signed living
+    baseline, every ``expense_change`` event and each loan's recurring annual payment by
+    ``factor / 10000``. Each component is rounded half away from zero once. The starting
+    expenses are reconstructed from the scaled baseline and the scaled included payments.
     Cash, income and saving overrides keep their saved values. A loan's payoff year and included
     flag stay as projected. The axes must include the base cell (delta 0 and factor
     10000), are otherwise free, and are validated before any projection: exact integers, unique,
@@ -925,7 +925,9 @@ def sensitivity(
         raise SensitivityError("return_deltas_bp", "missing_base")
 
     base_return = inputs.real_return_bp
-    base_expenses = inputs.start_expenses.amount_minor
+    living_baseline = inputs.start_expenses.amount_minor - sum(
+        loan.annual_payment.amount_minor for loan in inputs.loans if loan.included
+    )
     currency = inputs.start_expenses.currency
     scaled_expenses: dict[int, int] = {}
     scaled_events: dict[int, tuple[ProjectionEvent, ...]] = {}
@@ -933,14 +935,6 @@ def sensitivity(
     for factor in factors:
         if not 0 <= factor <= 100_000:
             raise SensitivityError("expense_factors_bp", "expense_factor_out_of_range")
-        # The entered expenses include included and ignored loan payments. Scaling them together
-        # with every loan payment scales the signed living baseline, the fixed active included
-        # payments and the ignored payments kept in the baseline, while payoff years and include
-        # flags stay fixed.
-        scaled = round_ratio(base_expenses * factor, 10_000)
-        if scaled > MAX_AMOUNT_MINOR:
-            raise SensitivityError("expense_factors_bp", "expense_too_large")
-        scaled_expenses[factor] = scaled
         events: list[ProjectionEvent] = []
         for event in inputs.events:
             if event.kind == EventKind.EXPENSE_CHANGE:
@@ -969,8 +963,12 @@ def sensitivity(
                     annual_payment=Money(annual, loan.annual_payment.currency),
                 )
             )
-        if included_total > MAX_AMOUNT_MINOR:
+        # Recombine rounded components so a zero living baseline stays zero even when
+        # individual fixed loan amounts round differently from their sum.
+        expenses = round_ratio(living_baseline * factor, 10_000) + included_total
+        if max(expenses, included_total) > MAX_AMOUNT_MINOR:
             raise SensitivityError("expense_factors_bp", "expense_too_large")
+        scaled_expenses[factor] = expenses
         scaled_loans[factor] = tuple(loans)
     for delta in deltas:
         if not RATE_HARD_MIN_BP <= base_return + delta <= RATE_HARD_MAX_BP:

@@ -211,9 +211,9 @@ term or overpayment plan changes the next FIRE calculation.
   baseline (entered expenses minus the included loan payments) inflates with the plan's inflation
   rate, and expense changes inflate with it from the start year. Ignored loan payments stay in the
   inflating entered expenses. This is an approximation, especially for a loan whose rate or
-  payment changes in the future. Sensitivity scaling multiplies the entered expenses, every
-  annual expense change and every loan's recurring payment with one rounding per component;
-  payoff years and include/ignore choices stay as projected.
+  payment changes in the future. Sensitivity scales the living baseline, each annual expense
+  change and each recurring loan payment with one rounding per component. Payoff years and
+  include/ignore choices stay as projected.
 - A final contractual row that contains a balloon payment is annualised as the next scheduled
   payment times twelve, as specified; the page can therefore overstate the recurring payment in
   that final period.
@@ -405,10 +405,10 @@ the reason and the year instead of a misleading FIRE cell. The editor additional
 **Refresh grid**, which re-fetches the grid from the saved plan; it is hidden without JavaScript
 because the grid is already rendered.
 
-Each expense level scales every expense component: the entered starting expenses, every annual
-expense change and every loan's recurring payment, with one rounding for each component. The
-signed living baseline and the fixed included loan payments therefore scale together while each
-loan's payoff year and include/ignore flag stay fixed. Income, cash flows and saving overrides
+Each expense level scales the signed living baseline, each annual expense change and each loan's
+recurring payment, with one rounding per component. The scaled living baseline and scaled
+included payments determine the new starting expenses. Each loan's payoff year and include/ignore
+flag stay fixed. Income, cash flows and saving overrides
 keep their saved values. The saved plan's own expense level therefore matches the direct
 projection exactly.
 
