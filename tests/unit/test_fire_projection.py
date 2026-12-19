@@ -467,6 +467,30 @@ def test_horizon_rule_counts_zero_at_the_horizon_as_lasting() -> None:
     assert result.rows[-1].net_worth == _eur(0)
 
 
+@pytest.mark.parametrize(("cash_minor", "fire_age"), [(200, 41), (199, None)])
+def test_horizon_rule_counts_a_one_time_cash_event_and_includes_the_last_year(
+    cash_minor: int, fire_age: int | None
+) -> None:
+    result = project(
+        _edge(
+            rule=Rule.LASTS_TO_HORIZON,
+            horizon_age=43,
+            stop_working_age=41,
+            events=(
+                ProjectionEvent(2026, EventKind.CASH, _eur(cash_minor)),
+                ProjectionEvent(2027, EventKind.EXPENSE_CHANGE, _eur(100)),
+            ),
+        )
+    )
+    # The 2026 receipt funds €1 in 2027 and €1 in 2028. It must not be replayed.
+    assert [row.net_worth for row in result.rows] == [
+        _eur(cash_minor),
+        _eur(cash_minor - 100),
+        _eur(cash_minor - 200),
+    ]
+    assert result.fire_age == fire_age
+
+
 def test_horizon_rule_tests_income_stopping_at_the_candidate_not_the_plan_path() -> None:
     # The full plan (income to 68) survives to the horizon, but retiring at 41 does not; a rule
     # that checked the full plan's path would wrongly fire at the current age.
