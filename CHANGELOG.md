@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.9.0](https://github.com/LexanderPL/AssetBoard/compare/v0.8.11...v0.9.0) (2026-12-19)
+
+
+### Features
+
+* **investments:** simplify instrument allocation and pricing form ([#527](https://github.com/LexanderPL/AssetBoard/issues/527)) ([431578c](https://github.com/LexanderPL/AssetBoard/commit/431578c26870595ddd9b461f4c008b980ff30780))
+* **transactions:** keep row actions and context visible on phones ([#530](https://github.com/LexanderPL/AssetBoard/issues/530)) ([6e6e60f](https://github.com/LexanderPL/AssetBoard/commit/6e6e60f4d46f196922dd7e5821d95d225a6e36b7))
+
+
+### Bug Fixes
+
+* **demo:** seed renovation loan starting rate ([#510](https://github.com/LexanderPL/AssetBoard/issues/510)) ([8bd2a8a](https://github.com/LexanderPL/AssetBoard/commit/8bd2a8ad08780c62723356634a7ef61fdb8289df))
+* **fire:** define plan progress against the FIRE threshold ([#511](https://github.com/LexanderPL/AssetBoard/issues/511)) ([a670c94](https://github.com/LexanderPL/AssetBoard/commit/a670c946bcc38fd50b781af893465ac48d77ffd6))
+* **fire:** distinguish partial suggestion histories ([#526](https://github.com/LexanderPL/AssetBoard/issues/526)) ([4e44645](https://github.com/LexanderPL/AssetBoard/commit/4e44645d666d1fb537b4ee09f8ad89b4e9f9dafd))
+* **fire:** exclude one-off loan amounts from recurring estimates ([#514](https://github.com/LexanderPL/AssetBoard/issues/514)) ([55e4276](https://github.com/LexanderPL/AssetBoard/commit/55e42761b84fd30887f937deaa2eb0a13daa5d8b))
+* **fire:** separate fixed loan payments from inflation ([#528](https://github.com/LexanderPL/AssetBoard/issues/528)) ([948ca68](https://github.com/LexanderPL/AssetBoard/commit/948ca685ac636339ad4e6778e6940b999bd34e2f))
+* **investments:** flag unavailable dated holding history ([#515](https://github.com/LexanderPL/AssetBoard/issues/515)) ([e978e8f](https://github.com/LexanderPL/AssetBoard/commit/e978e8fed8645f58d09929fbf4bc08b981850d6b))
+* **investments:** handle cancelling cash flows and undefined XIRR ([#523](https://github.com/LexanderPL/AssetBoard/issues/523)) ([d01787b](https://github.com/LexanderPL/AssetBoard/commit/d01787b5c9887af69c5c89ad6a7eef23aa1ae2a7))
+* **investments:** include January 1 activity in YTD performance ([#521](https://github.com/LexanderPL/AssetBoard/issues/521)) ([f9c2e5c](https://github.com/LexanderPL/AssetBoard/commit/f9c2e5c52d3686cef89ae9db0a0a397b4d30643a))
+* **loans:** distinguish lifetime totals from checkpoint-forward estimates ([#522](https://github.com/LexanderPL/AssetBoard/issues/522)) ([a6800b0](https://github.com/LexanderPL/AssetBoard/commit/a6800b0791ca7cd25e528fcb2b692e34a89efb64))
+* **loans:** make optional loan costs opt-in in the wizard ([#529](https://github.com/LexanderPL/AssetBoard/issues/529)) ([67e69d6](https://github.com/LexanderPL/AssetBoard/commit/67e69d685c565d2c83ec3d88f5c892ee09c8ce3f))
+* **loans:** preserve repayment state at matching checkpoints ([#516](https://github.com/LexanderPL/AssetBoard/issues/516)) ([28db623](https://github.com/LexanderPL/AssetBoard/commit/28db62333e5a087b3df335526392094a89e0d387))
+* **loans:** reconcile planned and recorded overpayments ([#507](https://github.com/LexanderPL/AssetBoard/issues/507)) ([7f6150b](https://github.com/LexanderPL/AssetBoard/commit/7f6150bb7d13cf4776e00ffd1db1b59e29c95993))
+* **screenshots:** restore documented capture generator ([#518](https://github.com/LexanderPL/AssetBoard/issues/518)) ([902fb49](https://github.com/LexanderPL/AssetBoard/commit/902fb49011b69a37f0c8e2c551570caff64fdd00))
+* **summary:** clarify savings withdrawals in cash-flow summaries ([#520](https://github.com/LexanderPL/AssetBoard/issues/520)) ([da75836](https://github.com/LexanderPL/AssetBoard/commit/da758367e29205befcb78821e1cee6099a06996c))
+
+
+### Documentation
+
+* add repeatable recovery drill ([#519](https://github.com/LexanderPL/AssetBoard/issues/519)) ([2958126](https://github.com/LexanderPL/AssetBoard/commit/295812624d1a1f41434808c1d955d20498ca3a3a))
+* add verification and release maintenance guide ([#517](https://github.com/LexanderPL/AssetBoard/issues/517)) ([36ff646](https://github.com/LexanderPL/AssetBoard/commit/36ff646ca378a02ecd41e5aa93302cc330d0bf52))
+* refresh pre-alpha intro and release instructions ([#512](https://github.com/LexanderPL/AssetBoard/issues/512)) ([fc26212](https://github.com/LexanderPL/AssetBoard/commit/fc2621207952d603f7d9bc8f215b28e9bd352c3b))
+* **security:** review account protection defaults for public self-hosting ([#524](https://github.com/LexanderPL/AssetBoard/issues/524)) ([df90da7](https://github.com/LexanderPL/AssetBoard/commit/df90da7bb05c3811be33c44dd5c9c5414ae3c4c1))
+
 ## [0.8.11](https://github.com/LexanderPL/AssetBoard/compare/v0.8.10...v0.8.11) (2026-12-06)
 
 
