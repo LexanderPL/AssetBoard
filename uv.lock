@@ -141,7 +141,7 @@ wheels = [
 
 [[package]]
 name = "assetboard"
-version = "0.8.11"
+version = "0.9.0"
 source = { editable = "." }
 default-groups = ["dev", "test"]
 dependencies = [
