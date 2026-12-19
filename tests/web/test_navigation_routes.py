@@ -80,7 +80,8 @@ def _recurring(app: OwnerApp, category: UUID, name: str = "Rent") -> None:
 def test_home_without_data_renders_empty_states(nav: OwnerApp) -> None:
     html = nav.client.get("/").text
     assert ">Home</h1>" in html
-    assert '<p class="text-sm font-medium text-primary-ink" data-home-month>March 2026</p>' in html
+    header = html.split("<header", 1)[1].split("</header>", 1)[0]
+    assert "data-home-month>March 2026</p>" in header
     assert "data-customise-link" in html
     assert html.count('data-widget="') == len(WIDGET_KEYS)
     assert "data-open-month" not in html and "Open month" not in html
@@ -144,7 +145,7 @@ def test_home_charts_match_the_summary_and_have_tables(nav: OwnerApp) -> None:
     assert expense["currency"] == "EUR" and expense["total"] == "€100.00"
     assert [(s["name"], s["value"], s["amount"], s["share"], s["color"])
             for s in expense["slices"]] == [
-        ("Rent", 7500, "€75.00", "75.0%", "#16a34a"),
+        ("Rent", 7500, "€75.00", "75.0%", "#398463"),
         ("Food", 2500, "€25.00", "25.0%", "#ff0000"),
     ]  # fmt: skip
     assert [s["name"] for s in _chart(income_html, "income")["slices"]] == ["Salary"]
