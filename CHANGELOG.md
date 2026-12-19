@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/LexanderPL/AssetBoard/compare/v0.9.0...v0.9.1) (2026-12-19)
+
+
+### Documentation
+
+* **loans:** explain Actual/365 annuity allocation ([#537](https://github.com/LexanderPL/AssetBoard/issues/537)) ([34caa29](https://github.com/LexanderPL/AssetBoard/commit/34caa294a4a943a9dc5239be44bc61b3d98ac3ba))
+
 ## [0.9.0](https://github.com/LexanderPL/AssetBoard/compare/v0.8.11...v0.9.0) (2026-12-19)
 
 
