@@ -209,6 +209,8 @@ def test_live_loans_in_view_and_editor(tmp_path: Path) -> None:
             expect(page.locator("[data-fire-loan-annual]")).to_contain_text("€")
             expect(page.locator("[data-fire-loan-effect]")).to_contain_text("Removed")
             expect(page.locator("[data-fire-loan-payoff-badge]")).to_be_visible()
+            expect(page.locator("[data-fire-loans-help]")).to_contain_text("fixed nominal payment")
+            expect(page.locator("[data-fire-loans-help]")).to_contain_text("inflates")
             _no_page_overflow(page)
 
             page.goto(f"{base}/fire/edit", wait_until="networkidle")

@@ -237,8 +237,8 @@ def test_an_included_loan_never_increases_expenses_and_drops_at_payoff(
 ) -> None:
     annual = 1_000_000
     payoff_year = inputs.start_year + 2
-    # Keep the expense line non-negative after the loan drop: hold inflation at zero so the
-    # base expenses cannot shrink below the fixed annual payment over a long horizon.
+    # Zero inflation keeps the living baseline flat, so an active included loan adds exactly its
+    # fixed payment before payoff and leaves only the reduced baseline after it.
     loaned = replace(
         inputs,
         inflation_bp=0,
@@ -254,3 +254,54 @@ def test_an_included_loan_never_increases_expenses_and_drops_at_payoff(
         else:
             assert with_loan.expenses.amount_minor == plain.expenses.amount_minor - annual
             assert with_loan.loan_payment == Money(0, "EUR")
+
+
+@settings(max_examples=50, deadline=None)
+@given(inputs=_projection_inputs(with_overrides=False, with_events=False))
+def test_a_fixed_loan_payment_is_a_constant_nominal_component_until_payoff(
+    inputs: ProjectionInputs,
+) -> None:
+    annual = 1_000_000
+    payoff_year = inputs.start_year + 2
+    entered = inputs.start_expenses.amount_minor + annual
+    loaned = replace(
+        inputs,
+        start_expenses=Money(entered, "EUR"),
+        loans=(ProjectionLoan(Money(annual, "EUR"), payoff_year, True),),
+    )
+    # The comparison is the same projection without the loan and with the living baseline the
+    # loan leaves behind; its inflation is arbitrary, including negative rates.
+    living_only = replace(
+        inputs,
+        start_expenses=Money(entered - annual, "EUR"),
+        loans=(),
+    )
+    with_loan_result = project(loaned)
+    living_result = project(living_only)
+    for row, living in zip(with_loan_result.rows, living_result.rows, strict=True):
+        if row.year < payoff_year:
+            assert row.expenses == living.expenses + Money(annual, "EUR")
+            assert row.loan_payment == Money(annual, "EUR")
+        else:
+            assert row.expenses == living.expenses
+            assert row.loan_payment == Money(0, "EUR")
+
+
+@settings(max_examples=50, deadline=None)
+@given(inputs=_projection_inputs())
+def test_an_ignored_loan_only_changes_loan_payment_reporting(
+    inputs: ProjectionInputs,
+) -> None:
+    annual = 1_000_000
+    payoff_year = inputs.start_year + 2
+    ignored = replace(
+        inputs,
+        loans=(ProjectionLoan(Money(annual, "EUR"), payoff_year, False),),
+    )
+    plain = project(inputs)
+    result = project(ignored)
+    for base_row, row in zip(plain.rows, result.rows, strict=True):
+        assert row.expenses == base_row.expenses
+        assert row.net == base_row.net
+        assert row.net_worth == base_row.net_worth
+        assert row.loan_payment == Money(annual, "EUR")

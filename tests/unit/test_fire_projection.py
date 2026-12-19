@@ -70,10 +70,11 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
     loans = tuple(
         (loan.annual_payment.amount_minor, loan.payoff_year, loan.included) for loan in inputs.loans
     )
+    included_total = sum(amount for amount, _payoff_year, included in loans if included)
 
     def build_rows(stop_working_age: int) -> list[ProjectionRow]:
         income_exact = Fraction(inputs.start_income.amount_minor)
-        expenses_exact = Fraction(inputs.start_expenses.amount_minor)
+        living_exact = Fraction(inputs.start_expenses.amount_minor - included_total)
         rows: list[ProjectionRow] = []
         previous_net_worth = 0
         for offset, year in enumerate(range(inputs.start_year, last_year + 1)):
@@ -83,7 +84,7 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
                     income_exact *= growth
                 else:
                     income_exact = Fraction(0)
-                expenses_exact *= inflation
+                living_exact *= inflation
             elif age >= stop_working_age:
                 # The first row also has no base income when income stops at the current age.
                 income_exact = Fraction(0)
@@ -92,23 +93,23 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
             for event_year, amount in income_changes.items():
                 if event_year <= year:
                     income += _half_up(Fraction(amount) * growth**offset)
-            gross_expenses = _half_up(expenses_exact)
-            for event_year, amount in expense_changes.items():
-                if event_year <= year:
-                    gross_expenses += _half_up(Fraction(amount) * inflation**offset)
-            loan_drop = sum(
-                amount
-                for amount, payoff_year, included in loans
-                if included and payoff_year <= year
+            base_expenses = _half_up(living_exact)
+            active_loan_payments = sum(
+                amount for amount, payoff_year, included in loans if included and year < payoff_year
             )
             loan_payment = sum(
                 amount
                 for amount, payoff_year, included in loans
-                if not included or payoff_year > year
+                if not included or year < payoff_year
             )
-            expenses = gross_expenses - loan_drop
+            base_gross_expenses = base_expenses + active_loan_payments
+            expenses = base_gross_expenses
+            for event_year, amount in expense_changes.items():
+                if event_year <= year:
+                    expenses += _half_up(Fraction(amount) * inflation**offset)
             if expenses < 0:
-                raise FireProjectionError("expenses", "expenses_negative", year=year)
+                field = "loans" if base_gross_expenses < 0 else "events"
+                raise FireProjectionError(field, "expenses_negative", year=year)
 
             if offset == 0:
                 net = inputs.start_portfolio.amount_minor
@@ -1053,8 +1054,8 @@ def test_live_loan_payoff_changes_the_nominal_metrics() -> None:
     included = project(replace(_RETURNS_FIRE, loans=(ProjectionLoan(_eur(1_000_000), 2030, True),)))
     ignored = project(replace(_RETURNS_FIRE, loans=(ProjectionLoan(_eur(1_000_000), 2030, False),)))
     assert (included.fire_index, included.fire_year) == (8, 2034)
-    assert included.fire_number == _eur(77_472_240)
-    assert included.plan_progress_bp == 3872
+    assert included.fire_number == _eur(73_104_180)
+    assert included.plan_progress_bp == 4104
     included_index = included.fire_index
     assert included_index is not None
     assert included.rows[included_index].loan_payment == _eur(0)
@@ -1065,6 +1066,188 @@ def test_live_loan_payoff_changes_the_nominal_metrics() -> None:
     ignored_index = ignored.fire_index
     assert ignored_index is not None
     assert ignored.rows[ignored_index].loan_payment == _eur(1_000_000)
+
+
+def test_issue_489_fixed_loan_payments_do_not_inflate() -> None:
+    # Start in 2025 with €36,000 annual expenses including a €12,000 fixed loan ending in 2035
+    # and 3% inflation. Only the €24,000 living baseline inflates: 2034 still includes the
+    # fixed €12,000, and 2035 is €24,000 * 1.03^10 = €32,253.99 (not the old inflated-payment
+    # result of €36,380.99).
+    inputs = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=51,
+        inflation_bp=300,
+        start_expenses=_eur(3_600_000),
+        loans=(ProjectionLoan(_eur(1_200_000), 2035, True),),
+    )
+    result = _assert_matches_oracle(inputs)
+    rows = {row.year: row for row in result.rows}
+    assert rows[2034].expenses == _eur(4_331_456)
+    assert rows[2034].loan_payment == _eur(1_200_000)
+    assert rows[2035].expenses == _eur(3_225_399)
+    assert rows[2035].expenses != _eur(3_638_099)
+    assert rows[2035].loan_payment == _eur(0)
+
+
+def test_multiple_loans_are_fixed_until_their_own_payoff_years() -> None:
+    inputs = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=60,
+        inflation_bp=300,
+        start_expenses=_eur(3_600_000),
+        loans=(
+            ProjectionLoan(_eur(1_200_000), 2035, True),
+            ProjectionLoan(_eur(600_000), 2030, True),
+        ),
+    )
+    result = _assert_matches_oracle(inputs)
+    rows = {row.year: row for row in result.rows}
+    # Living baseline €18,000 inflates; both fixed payments (€12,000 + €6,000) are active to 2029.
+    assert rows[2029].expenses == _eur(3_825_916)
+    assert rows[2029].loan_payment == _eur(1_800_000)
+    # The €600 loan ends in 2030, leaving the €1,200 fixed payment until its 2035 payoff.
+    assert rows[2030].expenses == _eur(3_286_693)
+    assert rows[2030].loan_payment == _eur(1_200_000)
+    assert rows[2034].expenses == _eur(3_548_592)
+    assert rows[2034].loan_payment == _eur(1_200_000)
+    assert rows[2035].expenses == _eur(2_419_049)
+    assert rows[2035].loan_payment == _eur(0)
+
+
+def test_ignored_loans_stay_entirely_in_the_inflating_baseline() -> None:
+    base = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=60,
+        inflation_bp=300,
+        start_expenses=_eur(3_600_000),
+    )
+    ignored = replace(base, loans=(ProjectionLoan(_eur(1_200_000), 2035, False),))
+    plain_result = project(base)
+    result = _assert_matches_oracle(ignored)
+    assert all(
+        row.expenses == plain.expenses and row.net == plain.net and row.net_worth == plain.net_worth
+        for row, plain in zip(result.rows, plain_result.rows, strict=True)
+    )
+    # The ignored loan is reported in loan_payment but never subtracted, fixed or dropped.
+    assert all(row.loan_payment == _eur(1_200_000) for row in result.rows)
+    assert result.rows[10].expenses == _eur(4_838_099)
+
+    # Mixing an ignored loan with an included one only changes loan_payment reporting: it does
+    # not enter the subtracted included total or add a fixed component.
+    included_only = replace(
+        base,
+        loans=(ProjectionLoan(_eur(1_200_000), 2035, True),),
+    )
+    mixed = replace(
+        base,
+        loans=(
+            ProjectionLoan(_eur(1_200_000), 2035, True),
+            ProjectionLoan(_eur(600_000), 2030, False),
+        ),
+    )
+    mixed_result = _assert_matches_oracle(mixed)
+    included_result = project(included_only)
+    assert all(
+        row.expenses == included.expenses and row.net_worth == included.net_worth
+        for row, included in zip(mixed_result.rows, included_result.rows, strict=True)
+    )
+    assert all(
+        row.loan_payment.amount_minor == included.loan_payment.amount_minor + 600_000
+        for row, included in zip(mixed_result.rows, included_result.rows, strict=True)
+    )
+
+
+def test_a_current_year_loan_payoff_disappears_from_the_first_row_and_never_inflates() -> None:
+    inputs = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=60,
+        inflation_bp=300,
+        start_expenses=_eur(3_600_000),
+        loans=(ProjectionLoan(_eur(1_200_000), 2025, True),),
+    )
+    result = _assert_matches_oracle(inputs)
+    without_loan = _assert_matches_oracle(replace(inputs, start_expenses=_eur(2_400_000), loans=()))
+    assert result.rows == without_loan.rows
+    assert result.rows[0].expenses == _eur(2_400_000)
+    assert result.rows[1].expenses == _eur(2_472_000)
+    assert all(row.loan_payment == _eur(0) for row in result.rows)
+
+
+def test_expense_changes_are_added_to_the_fixed_loan_convention() -> None:
+    inputs = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=60,
+        inflation_bp=300,
+        start_expenses=_eur(3_600_000),
+        events=(
+            ProjectionEvent(2027, EventKind.EXPENSE_CHANGE, _eur(600_000)),
+            ProjectionEvent(2028, EventKind.EXPENSE_CHANGE, _eur(-100_000)),
+        ),
+        loans=(ProjectionLoan(_eur(1_200_000), 2030, True),),
+    )
+    result = _assert_matches_oracle(inputs)
+    rows = {row.year: row for row in result.rows}
+    assert rows[2026].expenses == _eur(3_672_000)
+    assert rows[2027].expenses == _eur(4_382_700)
+    assert rows[2028].expenses == _eur(4_368_908)
+    assert rows[2029].expenses == _eur(4_463_975)
+    assert rows[2030].expenses == _eur(3_361_895)
+    assert rows[2029].loan_payment == _eur(1_200_000)
+    assert rows[2030].loan_payment == _eur(0)
+
+
+def test_zero_inflation_keeps_the_living_baseline_and_fixed_loan_payment_flat() -> None:
+    inputs = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=60,
+        inflation_bp=0,
+        start_expenses=_eur(3_600_000),
+        loans=(ProjectionLoan(_eur(1_200_000), 2030, True),),
+    )
+    result = _assert_matches_oracle(inputs)
+    rows = {row.year: row for row in result.rows}
+    assert all(rows[year].expenses == _eur(3_600_000) for year in range(2025, 2030))
+    assert all(rows[year].loan_payment == _eur(1_200_000) for year in range(2025, 2030))
+    assert rows[2030].expenses == _eur(2_400_000)
+    assert rows[2030].loan_payment == _eur(0)
+
+
+def test_negative_expense_lines_attribute_the_loans_or_events_cause() -> None:
+    # A loan larger than the entered expenses turns the signed baseline negative: when its
+    # payment is still active the early rows stay positive, then the payoff-year row fails.
+    future_payoff = _edge(
+        start_expenses=_eur(100_000),
+        start_portfolio=_eur(0),
+        loans=(ProjectionLoan(_eur(150_000), 2028, True),),
+    )
+    with pytest.raises(FireProjectionError) as error:
+        project(future_payoff)
+    assert (error.value.field, error.value.code, error.value.year) == (
+        "loans",
+        "expenses_negative",
+        2028,
+    )
+
+    # With a positive living baseline and active loan payment, an expense change that drives the
+    # line negative is attributed to the adjustment events.
+    event_driven = _edge(
+        start_expenses=_eur(200_000),
+        events=(ProjectionEvent(2026, EventKind.EXPENSE_CHANGE, _eur(-250_000)),),
+        loans=(ProjectionLoan(_eur(50_000), 2030, True),),
+    )
+    with pytest.raises(FireProjectionError) as error:
+        project(event_driven)
+    assert (error.value.field, error.value.code, error.value.year) == (
+        "events",
+        "expenses_negative",
+        2026,
+    )
 
 
 def test_projection_outputs_have_no_real_money_fields() -> None:
