@@ -79,11 +79,13 @@
           {{ _("Demo workspace: shared with other visitors and reset every day at %(time)s (%(timezone)s). Don't enter real data.", time=demo_banner.time, timezone=demo_banner.timezone) }}
         </section>
         {% endif %}
-        <div class="mb-8 flex items-start gap-3 sm:gap-4">
-          <header class="flex min-w-0 flex-1 flex-col gap-4">
+        {% set compact = compact_title is defined %}
+        {% set repeat_workspace = compact and workspace_nav and workspace_nav.current.name == compact_title %}
+        <div class="{{ 'mb-5' if compact else 'mb-8' }} flex items-start gap-3 sm:gap-4">
+          <header class="flex min-w-0 flex-1 flex-col gap-4{% if compact %} md:flex-row md:items-center md:justify-between{% endif %}">
             <div class="min-w-0">
-              {% if workspace_nav %}<p class="truncate text-xs font-semibold uppercase tracking-[0.18em] text-primary-ink" data-current-workspace>{{ workspace_nav.current.name }}</p>{% endif %}
-              <h1 class="{% if workspace_nav %}mt-2 {% endif %}text-2xl font-semibold tracking-tight sm:text-3xl">{% block heading %}{{ _("Your overview") }}{% endblock %}</h1>
+              {% if workspace_nav %}<p class="{% if repeat_workspace %}sr-only{% elif compact %}truncate text-xs font-medium text-muted {% else %}truncate text-xs font-semibold uppercase tracking-[0.18em] text-primary-ink {% endif %}" data-current-workspace>{{ workspace_nav.current.name }}</p>{% endif %}
+              <h1 class="{% if workspace_nav and not repeat_workspace %}mt-2 {% endif %}text-2xl font-semibold tracking-tight sm:text-3xl">{% block heading %}{{ _("Your overview") }}{% endblock %}</h1>
               {% block subtitle %}{% endblock %}
             </div>
             {% if workspace_nav %}

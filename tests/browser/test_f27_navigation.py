@@ -150,6 +150,13 @@ def test_f27_navigation_in_a_browser(tmp_path: Path) -> None:
             expect(groceries.locator("[data-amount]")).to_have_text("€60.00")
             # The month picker opens on its trigger; a month link opens that month.
             page.locator("[data-month-picker-toggle]").click()
+            original_size = page.viewport_size
+            assert original_size
+            for width in (360, 640, 768, 1023, 1024):
+                page.set_viewport_size({"width": width, "height": 844})
+                popup = page.locator("[data-month-picker] .popup").bounding_box()
+                assert popup and 0 <= popup["x"] <= width - popup["width"]
+            page.set_viewport_size(original_size)
             target = f"{today[:4]}-01"
             page.locator(f'[data-month-option="{target}"]').click()
             page.wait_for_url(f"{base}/transactions/{target}")

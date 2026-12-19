@@ -281,7 +281,9 @@ def test_home_shell_lists_the_default_widgets_in_order(owner: OwnerApp) -> None:
     assert html.index("data-customise-link") < html.index("data-home-widgets")
     header = html.split("data-header-actions")[1].split("</header>")[0]
     assert "data-customise-link" in header
-    assert "data-home-month" in html and "March 2026" in html
+    assert html.count("data-home-month") == 1
+    assert html.index("data-home-month") < html.index("data-header-actions")
+    assert "March 2026" in html
     assert "data-summary-kpis" not in html  # the shell has no widget data
     assert 'hx-trigger="load"' in html and 'hx-swap="outerHTML"' in html
     assert "js/charts.js" in html and "vendor/echarts.min.js" in html
@@ -376,6 +378,9 @@ def test_month_widgets_render_actual_data(owner: OwnerApp) -> None:
     expenses = _fragment(owner, "month-expenses")
     expense_data = _chart_data(expenses)
     assert [slice_["name"] for slice_ in expense_data["slices"]] == ["Food"]
+    # The chart, labelled key and fallback table use one calmer hue for the seed green.
+    assert expense_data["slices"][0]["color"] == "#398463"
+    assert expenses.count('fill="#398463"') == 2
     income = _fragment(owner, "month-income")
     income_data = _chart_data(income)
     assert [slice_["name"] for slice_ in income_data["slices"]] == ["Salary"]

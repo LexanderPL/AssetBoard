@@ -14,6 +14,11 @@ Every agent prompt starts with: *"Follow the standard workflow in docs/specs/00-
 
 ## F9.1 Dashboard
 
+**Home prototype (#501, pending owner review).** The current month sits under the page
+title. Customise stays in the header. Smaller widget headings give the figures more emphasis.
+Home applies quieter versions of the seed colours to donut slices, keys and tables. Custom
+colours are preserved. Flow graphics keep the spent, saved and remaining labels and hatching.
+
 **After F2.7 (owner, 2026-10-25):** the dashboard is the Home page (`/`) built in F2.7, which
 already shows the current month (flow bar, category donuts) and upcoming items. F9.1 adds the
 remaining module cards and hiding/reordering to that page; the "This month" and
