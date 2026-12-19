@@ -6,7 +6,8 @@
    navigation shared with the Month page. Entry only: no flow bar, no KPI line, no planned
    values. No inline script or style. #}
 {% block title %}{{ _("Transactions") }}: {{ month_heading }} · {{ app_name }}{% endblock %}
-{% block heading %}{{ _("Transactions") }}: {{ month_heading }}{% if view.closed %} <span class="ml-2 inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 align-middle text-xs font-semibold text-warning-strong" data-closed-badge>{{ _("Closed") }}</span>{% endif %}{% endblock %}
+{% block heading %}{{ _("Transactions") }}{% if view.closed %} <span class="ml-2 inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 align-middle text-xs font-semibold text-warning-strong" data-closed-badge>{{ _("Closed") }}</span>{% endif %}{% endblock %}
+{% block subtitle %}<p class="mt-1 text-sm text-muted" data-month-subtitle>{{ month_heading }}</p>{% endblock %}
 {% block header_actions %}
 {# F11.9/UX-01: the entry rows stay chronological at the end of their tables, but a populated
    month must not hide the primary action below the fold. A plain fragment link reveals the row

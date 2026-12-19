@@ -42,8 +42,11 @@ belongs to the tab currently shown.
   `Transactions`, `History`, `Upcoming payments`, `Recurring items`, `Income`, `Taxes`,
   `Net worth`, `Investments`, `Categories`, `Notifications`, `Workspace settings`,
   `Workspace members`.
-  Put the period in a subtitle or in the page title block (`Transactions: November 2026` is the
-  exception because both destination and month matter).
+  Put the period in a subtitle (`<p data-month-subtitle>`) and keep the document title
+  `Month: November 2026 · <app>` or `Transactions: November 2026 · <app>`.
+- On phones the account control in the header is compact: its summary is a 44 × 44 px avatar
+  button, the profile name stays in the accessible name (visually hidden) and the menu is
+  unchanged. Header actions keep 44 px targets and wrap without overflowing.
 - The base template has a `header_actions` block, rendered as a left-aligned row directly under
   the `h1`. Use it for the page's primary action (`Add income`, `New tax`, `Invite`).
   Pages with tabs put the action below the tab strip instead, in a `data-page-actions` row, so
@@ -170,6 +173,13 @@ Rules:
 - On a phone, either use card rows or an explicit horizontal scroll container. Never hide
   critical columns without a visible hint. A table that is 40 rem wide inside a 390 px screen
   needs a “scroll sideways” affordance or a card layout.
+- The Transactions ledger is the stacked spreadsheet exception below `sm` (opt-in
+  `table_scroll(..., phone_stack=true)`): real table rows become square grid rows showing the
+  full localized date and amount, wrapping description/category/badges and accessible
+  Edit/Delete (or Confirm/Skip/Undo) actions in the first screen width, with no sideways
+  scroll. History and Reports keep the existing horizontal scroll region. A row's Edit,
+  Save and Cancel controls carry `data-keep-visible="#tx-<id>"` so the HTMX swap keeps the row
+  in place and returns focus.
 - Pagination is one pattern: Previous / “Page X of Y” / Next, both sides, same labels and styles.
 - Filter bars are compact. On phones, collapse advanced filters behind a “Filters” button and
   show a count of active filters. Do not put a 290 px filter panel above the first item.
@@ -285,7 +295,9 @@ Rules:
       is irrelevant to the chosen mode is submitted.
 - [ ] Row actions have adequate targets and meaningful accessible names.
 - [ ] User-menu pages use one `max-w-4xl` frame; panels have no narrower max widths.
-- [ ] Tables use `.sheet`; phone layout checked; no horizontal page scroll.
+- [ ] Tables use `.sheet`; phone layout checked; no horizontal page scroll. Transactions keeps
+      its stacked rows below `sm` with wrapping values and visible actions; other wide tables
+      keep the labelled sideways scroll.
 - [ ] Tabs fit or scroll; no `role="tab"` without keyboard behaviour.
 - [ ] Empty states use the shared macro.
 - [ ] Loading/pending state for HTMX writes.
