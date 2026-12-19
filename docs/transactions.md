@@ -7,7 +7,16 @@ picker); "Month" in the main navigation opens that month's summary (on another p
 the current month). The page is only for entries: the flow bar and planned values are on the month page. The page has two tables,
 **Expenses** and **Income**, with one row per entry, ordered by date and then by the order you
 entered them. The page header has **Add entry** and **Add income** actions that jump to the
-matching entry row (without JavaScript they are ordinary anchors).
+matching entry row (without JavaScript they are ordinary anchors). The heading is **Transactions**
+with the viewed month as its subtitle.
+
+On a phone (below the `sm` breakpoint) each entry is a square stacked row instead of a wide
+table: the full localized date and amount come first, then the description and category with
+archived labels and badges, then the row actions. Long descriptions, category names and other
+localized values wrap instead of being clipped or truncated, and **Edit**/**Delete** (or the
+pending **Confirm**/**Skip** and skipped **Undo** actions) stay visible without sideways
+scrolling. The header actions and row actions keep 44 px touch targets. From `sm` up the
+spreadsheet table is unchanged; History and Reports keep their horizontal scroll region.
 
 Screenshots: [desktop light](assets/screenshots/desktop/light/transactions.jpg) ·
 [desktop dark](assets/screenshots/desktop/dark/transactions.jpg) ·

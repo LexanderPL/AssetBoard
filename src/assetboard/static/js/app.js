@@ -714,6 +714,35 @@ document.addEventListener("change", (event) => {
     applyHiddenWhen();
 });
 document.addEventListener("DOMContentLoaded", applyHiddenWhen);
+for (const eventName of ["htmx:afterSwap", "htmx:oobAfterSwap", "htmx:load"]) {
+  document.addEventListener(eventName, applyHiddenWhen);
+}
+
+// The loan wizard's Advanced options are a native <details>; keep its posted state in step
+// with the open attribute so add/remove fragments and Back/Next keep it open or closed.
+function syncLoanWizardAdvanced() {
+  document.querySelectorAll("details[data-wizard-advanced]").forEach((details) => {
+    if (!(details instanceof HTMLDetailsElement)) return;
+    const form = details.closest("form");
+    const state = form?.querySelector('input[name="advanced_open"]');
+    if (state instanceof HTMLInputElement) state.value = details.open ? "1" : "0";
+  });
+}
+document.addEventListener(
+  "toggle",
+  (event) => {
+    const target = event.target;
+    if (target instanceof HTMLDetailsElement && target.matches("[data-wizard-advanced]")) {
+      syncLoanWizardAdvanced();
+    }
+  },
+  true,
+);
+document.addEventListener("DOMContentLoaded", syncLoanWizardAdvanced);
+document.addEventListener("submit", syncLoanWizardAdvanced, true);
+for (const eventName of ["htmx:afterSwap", "htmx:oobAfterSwap", "htmx:load"]) {
+  document.addEventListener(eventName, syncLoanWizardAdvanced);
+}
 
 // The portfolio's target-allocation form shows only the fields of the chosen target mode. The
 // server renders the initial state; this keeps it in step while editing and after HTMX swaps.

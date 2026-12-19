@@ -386,11 +386,17 @@ actual amounts, the four columns do not fit at 390 px, so the documented fallbac
 `sm`, Difference is a small coloured line under Actual (like the pending line) and the table
 keeps Category, Plan and Actual. The Summary heading shows the currency once and the table's
 amounts lose it below `sm`; the KPI and bar captions above the table keep their fully formatted
-amounts. The Transactions table keeps its existing in-panel horizontal scroll for the data
-columns, while the entry row's controls fit their cells and the page itself never scrolls
-sideways. On phones, Upcoming's primary action posts the prefilled date and amount in one tap
-(with the same Undo as the dialog) and Skip is a direct button; the editable dialog remains from
-`sm` up.
+amounts. **Changed (issue #500, 2026-12-18):** the Transactions table no longer keeps the in-panel
+horizontal scroll on a phone. Below `sm` its rows stack as square spreadsheet rows with the
+full localized date and amount, wrapping description/category/archived label/badges and
+accessible Edit/Delete (or Confirm/Skip/Undo) actions visible without panning; the table keeps
+its real table markup and the desktop table is unchanged. History and Reports keep the existing
+`table_scroll` horizontal scroll region (the phone-stack behaviour is opt-in). The Transactions
+heading is `Transactions` with the month as subtitle, and the header account control is compact
+on phones while preserving its accessible name and menu. The entry row's controls fit their
+cells and the page still never scrolls sideways. On phones, Upcoming's primary action posts the
+prefilled date and amount in one tap (with the same Undo as the dialog) and Skip is a direct
+button; the editable dialog remains from `sm` up.
 
 **Agent prompt**
 ```

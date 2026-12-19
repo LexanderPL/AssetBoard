@@ -67,9 +67,10 @@ The eight product-owner decisions implemented in F7.1:
 5. Rates above 25.00% require explicit confirmation (25.00% itself does not). The absolute
    maximum is 100%; a margin must be non-negative.
 6. The wizard collects the core terms, the initial/current rate, regular overpayment settings and
-   up to three cost components (a later change request). Rate changes, more cost components and
-   one-off overpayments are added on the loan settings page (the loan detail page was split into
-   a read-only overview and Settings after 0.6.4).
+   up to three optional cost components (revealed one at a time on the Review step; a later
+   change request). Rate changes, more cost components and one-off overpayments are added on the
+   loan settings page (the loan detail page was split into a read-only overview and Settings
+   after 0.6.4).
 7. All loan amounts use the workspace base currency and a loan locks that currency. One-off
    overpayments are planned rows. Reference rates are workspace-scoped: viewers read, editors and
    owners write. Loans archive/restore and are never hard-deleted. F7.7 owns installment plans.
@@ -84,6 +85,29 @@ rate once as a `LoanRateChange` effective at origination (the mortgage also keep
 change); the variable car loan uses its reference rate and margin without fixed-rate rows.
 `day_count`, the property link and the scheduled-item link remain out of F7.1; F7.6 uses a
 net-worth property item rather than the earlier `property_instrument_id` sketch.
+
+### As built (A8-01 review-first loan wizard, 2026-12-18)
+
+- Step 4 is labelled **Review** and renders the read-only review panel first. Optional cost
+  components are opt-in: no rows render until **Add cost component** is used, one row is added
+  at a time up to the existing three-row limit, a count shows `n of 3`, and each row has
+  **Remove**. Rows are compacted after removal and removed values are not posted again.
+- Installment override and regular overpayment settings live in a closed native `<details>`
+  (**Advanced options**). Posted rows and the advanced open state survive add/remove, Back/Next
+  and validation errors; errors in advanced fields open the disclosure, and cost errors keep
+  their row. Invalid optional values are omitted from the review panel until fixed, including
+  create errors such as target-below-installment, exclusive equal-principal overrides and
+  effective-date ranges.
+- Add and remove are POST actions on `/loans/new` (`cost_add` / `cost_remove`), require the
+  editor role and CSRF, and never save the loan. Without JavaScript they are normal full-page
+  `formnovalidate` submissions; HTMX requests receive only the wizard region with
+  `Vary: HX-Request`. Focus moves to the new row's name or back to the add button, the existing
+  `data-hidden-when` disclosure re-applies after swaps, and a visually hidden first submit
+  button keeps Enter in a field on save/next rather than add/remove.
+- Direct POSTs with `cost_*` fields and no new markers remain active. A `cost_present_N` marker
+  keeps a freshly added empty row across re-renders while direct forms still treat any
+  non-empty cost row as active. Empty added rows are not saved. No service, domain, schema,
+  migration or archive-format changes were needed.
 
 ---
 

@@ -79,7 +79,7 @@
           {{ _("Demo workspace: shared with other visitors and reset every day at %(time)s (%(timezone)s). Don't enter real data.", time=demo_banner.time, timezone=demo_banner.timezone) }}
         </section>
         {% endif %}
-        <div class="mb-8 flex items-start gap-4">
+        <div class="mb-8 flex items-start gap-3 sm:gap-4">
           <header class="flex min-w-0 flex-1 flex-col gap-4">
             <div class="min-w-0">
               {% if workspace_nav %}<p class="truncate text-xs font-semibold uppercase tracking-[0.18em] text-primary-ink" data-current-workspace>{{ workspace_nav.current.name }}</p>{% endif %}
@@ -96,10 +96,10 @@
              summary still opens it and every switch is a plain form. #}
           <div class="shrink-0" data-user-menu>
             <details class="relative" data-popover>
-              <summary class="flex cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-sm font-medium hover:bg-subtle">
+              <summary class="flex cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-sm font-medium hover:bg-subtle max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center max-sm:gap-0 max-sm:p-1">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary-ink" aria-hidden="true">{{ web_session.display_name[:1] | upper }}</span>
-                <span class="max-w-[7rem] truncate sm:max-w-[12rem]" data-user-name>{{ web_session.display_name }}</span>
-                <span class="text-xs text-muted" aria-hidden="true">▾</span>
+                <span class="max-w-[7rem] truncate sm:max-w-[12rem] max-sm:sr-only" data-user-name>{{ web_session.display_name }}</span>
+                <span class="text-xs text-muted max-sm:hidden" aria-hidden="true">▾</span>
               </summary>
               <div class="absolute right-0 top-full z-40 mt-2 max-h-[calc(100vh-6rem)] w-64 max-w-[calc(100vw-2rem)] divide-y divide-line overflow-y-auto popup" data-user-menu-panel>
                 {% if workspace_nav and (workspace_nav.can_switch or workspace_nav.can_create_workspace) %}
