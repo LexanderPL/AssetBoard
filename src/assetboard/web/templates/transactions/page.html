@@ -6,7 +6,8 @@
    navigation shared with the Month page. Entry only: no flow bar, no KPI line, no planned
    values. No inline script or style. #}
 {% block title %}{{ _("Transactions") }}: {{ month_heading }} · {{ app_name }}{% endblock %}
-{% block heading %}{{ _("Transactions") }}{% if view.closed %} <span class="ml-2 inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 align-middle text-xs font-semibold text-warning-strong" data-closed-badge>{{ _("Closed") }}</span>{% endif %}{% endblock %}
+{% set compact_title = _("Transactions") %}
+{% block heading %}{{ compact_title }}{% if view.closed %} <span class="ml-2 inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 align-middle text-xs font-semibold text-warning-strong" data-closed-badge>{{ _("Closed") }}</span>{% endif %}{% endblock %}
 {% block subtitle %}<p class="mt-1 text-sm text-muted" data-month-subtitle>{{ month_heading }}</p>{% endblock %}
 {% block header_actions %}
 {# F11.9/UX-01: the entry rows stay chronological at the end of their tables, but a populated
@@ -15,13 +16,13 @@
 {% if ledger.can_write %}
 {% for s in ledger.sections %}
 {% if s.categories %}
-<a href="#entry-{{ s.direction }}-row" data-add-entry="{{ s.direction }}" class="{{ 'btn-primary' if s.direction == 'expense' else 'btn' }} min-h-11">{{ _("Add entry") if s.direction == "expense" else _("Add income") }}</a>
+<a href="#entry-{{ s.direction }}-row" data-add-entry="{{ s.direction }}" class="{{ 'btn-primary' if s.direction == 'expense' else 'inline-flex items-center px-3 text-sm font-semibold text-primary-ink underline-offset-4 hover:underline' }} min-h-11">{{ _("Add entry") if s.direction == "expense" else _("Add income") }}</a>
 {% endif %}
 {% endfor %}
 {% endif %}
 {% endblock %}
 {% block content %}
-<div class="space-y-6" data-month="{{ view.month }}" data-transactions-page>
+<div class="space-y-4" data-month="{{ view.month }}" data-transactions-page>
   {% if notice and notice_inline %}
   <p class="border border-success-line bg-success-soft px-4 py-3 text-sm text-success-strong" role="status" data-notice>{% if notice_href %}<a href="{{ notice_href }}" class="font-medium underline">{{ notice }}</a>{% else %}{{ notice }}{% endif %}</p>
   {% endif %}

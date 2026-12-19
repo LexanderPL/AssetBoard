@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from assetboard.web import dashboard
+
 ROOT = Path(__file__).parents[2]
 INPUT_CSS = ROOT / "src/assetboard/static/css/input.css"
 APP_CSS = ROOT / "src/assetboard/static/css/app.css"
@@ -117,6 +119,19 @@ def test_control_borders_and_focus_meet_non_text_contrast(theme: str, fg: str, b
     tokens = _theme(THEMES[theme])
     ratio = contrast(tokens[fg], tokens[bg])
     assert ratio >= NON_TEXT, f"{theme}: {fg} on {bg} is {ratio:.2f}"
+
+
+@pytest.mark.parametrize("theme", sorted(THEMES))
+def test_home_chart_colours_contrast_with_panels(theme: str) -> None:
+    surface = _theme(THEMES[theme])["surface"]
+    for colour in dashboard.HOME_COLOURS.values():
+        red, green, blue = bytes.fromhex(colour[1:])
+        assert contrast((red, green, blue), surface) >= NON_TEXT, (theme, colour)
+    flow = _theme(
+        "[data-home] :is(svg[data-flow-bar], [data-summary-bar] svg, [data-flow] span[aria-hidden])"
+    )
+    for key in ("danger", "primary", "success"):
+        assert contrast(flow[key], surface) >= NON_TEXT, (theme, key)
 
 
 def test_palette_matches_the_approved_values() -> None:

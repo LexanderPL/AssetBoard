@@ -4,16 +4,17 @@
    never blocks the page. Customise sits in the header action row (F11.9), not at the bottom of
    a long dashboard. No inline script or style. #}
 {% block title %}{{ _("Home") }} · {{ app_name }}{% endblock %}
-{% block heading %}{{ _("Home") }}{% endblock %}
+{% set compact_title = _("Home") %}
+{% block heading %}{{ compact_title }}{% endblock %}
+{% block subtitle %}<p class="mt-1 text-sm text-muted" data-home-month>{{ home.month_heading }}</p>{% endblock %}
 {% block header_actions %}
-<a href="{{ scoped_url(request, 'dashboard_customise') }}" class="btn min-h-11" data-customise-link>{{ _("Customise") }}</a>
+<a href="{{ scoped_url(request, 'dashboard_customise') }}" class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary-ink underline-offset-4 hover:underline" data-customise-link><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 7h5m6 0h9M2 17h10m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>{{ _("Customise") }}</a>
 {% endblock %}
 {% block scripts %}{% include "macros/chart_scripts.html" %}{% endblock %}
 {% block content %}
 <div class="space-y-6" data-home data-month="{{ home.month }}">
-  <p class="text-sm font-medium text-primary-ink" data-home-month>{{ home.month_heading }}</p>
   {% if home.widgets %}
-  <div class="grid gap-6 lg:grid-cols-2" data-home-widgets>
+  <div class="grid gap-4 lg:grid-cols-2" data-home-widgets>
     {% for w in home.widgets %}
     <section id="widget-{{ w.key }}" class="min-w-0{% if w.width == 'full' %} lg:col-span-2{% endif %}" data-widget="{{ w.key }}" aria-busy="true" hx-get="{{ w.fragment_url }}" hx-trigger="load" hx-swap="outerHTML">
       <div class="panel p-4 sm:p-6">

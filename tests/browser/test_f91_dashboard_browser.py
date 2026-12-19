@@ -213,7 +213,12 @@ def test_dashboard_in_a_browser(tmp_path: Path) -> None:
             customise_box = page.locator("[data-customise-link]").bounding_box()
             assert title_box is not None and customise_box is not None
             assert customise_box["y"] < 844
-            assert customise_box["y"] >= title_box["y"] + title_box["height"] - 1
+            # The compact action sits beside the title, or below when space is tight.
+            assert customise_box["height"] >= 44
+            assert (
+                customise_box["x"] >= title_box["x"] + title_box["width"]
+                or customise_box["y"] >= title_box["y"] + title_box["height"] - 1
+            )
 
             # Customise: the header link opens the customiser; the arrows reorder rows
             # locally, and Save/Reset share one horizontal action row. No drag and drop.
