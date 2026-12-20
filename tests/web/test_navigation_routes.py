@@ -324,12 +324,9 @@ def test_month_category_links_go_to_the_transactions_page(nav: OwnerApp) -> None
     food = _category(nav, "Food")
     response = nav.client.get(f"{MONTH}?category={food}&edit=x", follow_redirects=False)
     assert response.status_code == 302 and response.headers["location"] == f"{PAGE}?category={food}"
-    school = _category(nav, "School")
     filtered = nav.client.get(response.headers["location"]).text
-    toolbar = filtered.split("data-transactions-filter", 1)[1].split("</form>", 1)[0]
-    assert f'<option value="{food}" selected>Food</option>' in toolbar
-    assert f'<option value="{school}">School</option>' in toolbar
-    assert '<option value="">All categories</option>' in toolbar
+    assert "data-ledger-filter-bar" in filtered
+    assert "data-transactions-filter" not in filtered
     bogus = nav.client.get(f"{MONTH}?category=https://evil.example", follow_redirects=False)
     assert bogus.status_code == 302 and bogus.headers["location"] == PAGE
     assert nav.client.get(MONTH, follow_redirects=False).status_code == 200

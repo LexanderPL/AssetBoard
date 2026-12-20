@@ -750,8 +750,8 @@ Add an index review note to the PR (EXPLAIN for the main filters).
 ## F2.7 Navigation restructure: Home, Month, Transactions, History
 
 **Transactions prototype (#501, pending owner review).** The month appears under the title.
-Previous, Next and Today have highlighted buttons. The category filter sits below month
-navigation. Entries are added in the last row of the corresponding table. The square desktop
+Previous, Next and Today have highlighted buttons. Entries are added in the last row of the
+corresponding table. The square desktop
 spreadsheet and stacked phone rows use the same ledger and editing controls.
 
 **Story:** I open the app and see how this month is going. I enter transactions in one place,

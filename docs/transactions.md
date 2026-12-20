@@ -7,8 +7,7 @@ picker); "Month" in the main navigation opens that month's summary (on another p
 the current month). The page is only for entries: the flow bar and planned values are on the month page. The page has two tables,
 **Expenses** and **Income**, with one row per entry, ordered by date and then by the order you
 entered them. Add entries in the final row of the relevant table. The heading is **Transactions**
-with the viewed month as its subtitle. Use the separate category filter below the month controls
-to narrow the ledger or select **All categories** to clear it.
+with the viewed month as its subtitle.
 
 On a phone (below the `sm` breakpoint) each entry is a square stacked row instead of a wide
 table: the full localized date and amount come first, then the description and category with

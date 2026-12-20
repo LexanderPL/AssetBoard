@@ -195,7 +195,6 @@ class LedgerView:
     today: date
     max_description: int = MAX_DESCRIPTION_LENGTH
     filter: LedgerFilter | None = None
-    filter_categories: tuple[CategoryOption, ...] = ()
 
     def section(self, direction: str) -> SectionView:
         return next(s for s in self.sections if s.direction == direction)
@@ -337,13 +336,6 @@ def build_ledger(
         sections=tuple(sections),
         today=ctx.clock.today(ctx.workspace.timezone),
         filter=ledger_filter,
-        filter_categories=(
-            *(CategoryOption(str(c.id), c.name) for c in (*categories.expense, *categories.income)),
-            *(
-                CategoryOption(str(c.id), gettext("%(name)s (archived)", locale) % {"name": c.name})
-                for c in categories.archived
-            ),
-        ),
     )
 
 

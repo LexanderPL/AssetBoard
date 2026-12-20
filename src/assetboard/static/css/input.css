@@ -678,8 +678,7 @@ dialog.popup[data-dialog-modal][open] {
   display: none;
 }
 
-.draft-page-header [data-customise-link],
-.draft-button {
+.draft-page-header [data-customise-link] {
   @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle;
 }
 
@@ -750,18 +749,6 @@ dialog.popup[data-dialog-modal][open] {
 
 [data-transactions-page] [data-month-picker-toggle]:focus-visible {
   @apply outline outline-2 outline-offset-2 outline-primary-ink;
-}
-
-.transactions-category-filter {
-  @apply flex max-w-sm items-center gap-2;
-}
-
-.transactions-category-filter select {
-  @apply min-h-11 min-w-0 flex-1;
-}
-
-.transactions-category-filter button {
-  @apply shrink-0;
 }
 
 /* Two widgets sharing a row on Home keep the row's height, including the panel inside the

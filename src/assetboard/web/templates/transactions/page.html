@@ -23,18 +23,6 @@
   {% endfor %}
 
   {% with nav_route = "transactions_month", picker_route = "transactions" %}{% include "months/_nav.html" %}{% endwith %}
-  {% if ledger.filter_categories %}
-  <form method="get" action="{{ scoped_url(request, 'transactions_month', month=view.month|string) }}" class="transactions-category-filter" data-transactions-filter>
-    <label class="sr-only" for="transactions-category">{{ _("Category") }}</label>
-    <select id="transactions-category" name="category" class="form-select">
-      <option value="">{{ _("All categories") }}</option>
-      {% for category in ledger.filter_categories %}
-      <option value="{{ category.id }}"{% if category.id == ledger.filter_id %} selected{% endif %}>{{ category.name }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit" class="draft-button">{{ _("Filter") }}</button>
-  </form>
-  {% endif %}
 
   {% if view.closed %}
   <section class="border border-warning-line bg-warning-soft px-5 py-4 text-warning-strong" role="status" data-closed-banner>
