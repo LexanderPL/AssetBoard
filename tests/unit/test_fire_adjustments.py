@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from uuid import uuid4
 
 import pytest
@@ -21,7 +22,7 @@ def _plan(*, current_year: int = 2026, last_year: int = 2075) -> FirePlanView:
         id=uuid4(),
         currency="EUR",
         birth_year=last_year - 90,
-        current_year=current_year,
+        valuation_date=date(current_year, 1, 1),
         age_at_start=current_year - (last_year - 90),
         inflation_bp=250,
         real_return_bp=500,

@@ -91,7 +91,8 @@ ERRORS = {
     "duplicate_event": _("The same event appears twice. Reload the page and try again."),
     "duplicate_saving_override": _("A year can have only one saving override."),
     "saving_override_current_year": _(
-        "A saving override starts in the next year; the current year uses the starting portfolio."
+        "A saving override starts in the next year. "
+        "This year uses the remaining income and expenses."
     ),
     "archived_event_read_only": _(
         "This adjustment is in the past or after the plan's horizon. It is kept as history and "
@@ -782,6 +783,7 @@ def _results_context(
         },
         "format_money": format_money,
         "format_rate_short": format_rate_short,
+        "format_day": format_day,
     }
 
 
@@ -1067,14 +1069,15 @@ def _load_wizard_suggestions(
     factory: object,
     ctx: Context,
     step: int,
-    currency: str,
+    defaults: fire_service.FirePlanDefaults,
 ) -> fire_linked_service.SetupSuggestions | None:
     """Only the cards the rendered step shows (a bounded set of bulk queries)."""
     if step == 2:
         return fire_linked_service.setup_suggestions(
             factory,  # type: ignore[arg-type]
             ctx,
-            currency=currency,
+            currency=defaults.currency,
+            today=defaults.valuation_date,
             include_income=True,
             include_expenses=True,
             include_portfolio=False,
@@ -1083,7 +1086,8 @@ def _load_wizard_suggestions(
         return fire_linked_service.setup_suggestions(
             factory,  # type: ignore[arg-type]
             ctx,
-            currency=currency,
+            currency=defaults.currency,
+            today=defaults.valuation_date,
             include_income=False,
             include_expenses=False,
             include_portfolio=True,
@@ -1114,6 +1118,7 @@ def _load_wizard_loans(
         factory,  # type: ignore[arg-type]
         ctx,
         currency=defaults.currency,
+        today=defaults.valuation_date,
     )
     return fire_loan_web.build_loan_section(
         data,
@@ -1205,7 +1210,7 @@ async def _render_wizard(
             request.app.state.session_factory,
             ctx,
             step,
-            defaults.currency,
+            defaults,
         )
     if loan_section is None:
         loan_section = await run_in_threadpool(
@@ -1346,6 +1351,7 @@ async def _render_edit(
         request.app.state.session_factory,
         ctx,
         currency=detail.plan.currency,
+        today=detail.plan.valuation_date,
     )
     results = await run_in_threadpool(
         fire_projection_service.results_for_detail,
@@ -1367,6 +1373,7 @@ async def _render_edit(
                 currency=detail.plan.currency,
                 ignored_loan_ids=detail.ignored_loan_ids,
                 included_overrides={item.loan_id: item.included for item in toggles},
+                today=detail.plan.valuation_date,
             )
             results = fire_projection_service.results_from_detail(detail, loans=loan_data)
     context = await run_in_threadpool(
@@ -1486,6 +1493,7 @@ async def fire_edit_save(request: Request, ctx: CurrentContext) -> Response:
             request.app.state.session_factory,
             ctx,
             plan,
+            valuation_date=detail.plan.valuation_date,
         )
     except NotFound:
         return RedirectResponse(request.url_for("fire_scenarios").path, status_code=303)
@@ -1589,7 +1597,7 @@ async def fire_wizard_step(request: Request, ctx: CurrentContext) -> Response:
             request.app.state.session_factory,
             ctx,
             step,
-            defaults.currency,
+            defaults,
         )
         choice = (
             _wizard_suggestion_choice(suggestions, use, basis) if use in STEP_FIELDS[step] else None
@@ -1685,6 +1693,7 @@ async def fire_wizard_step(request: Request, ctx: CurrentContext) -> Response:
             request.app.state.session_factory,
             ctx,
             plan,
+            valuation_date=defaults.valuation_date,
         )
     except fire_service.FireError as exc:
         if exc.code in ("plan_exists", "migration_required"):

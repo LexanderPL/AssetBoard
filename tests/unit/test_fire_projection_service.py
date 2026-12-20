@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
+from fractions import Fraction
+from math import floor
 from typing import Any
 from uuid import UUID
 
 import pytest
 from sqlalchemy import event, func, select
 
+from assetboard.clock import FixedClock
 from assetboard.db.models.fire import FireEvent, FireLoanSetting, FireScenario
 from assetboard.db.repositories import NotFound
-from assetboard.domain.fire import Rule
+from assetboard.domain.fire import Rule, sensitivity
 from assetboard.domain.money import Money
-from assetboard.services import fire_projection, fire_scenarios, loans
+from assetboard.services import fire_linked, fire_projection, fire_scenarios, loans
 from assetboard.services.context import PermissionDenied
 from assetboard.services.fire_scenarios import (
     EventInput,
@@ -124,6 +128,7 @@ def test_results_map_the_plan_and_events_to_the_projection(team: WorkspaceDb) ->
     assert projection.inputs.currency == "EUR"
     assert projection.inputs.birth_year == 1985
     assert projection.inputs.start_year == 2026
+    assert projection.inputs.valuation_date == date(2026, 3, 1)
     assert projection.inputs.horizon_age == 90
     assert projection.inputs.stop_working_age == 55
     assert projection.inputs.inflation_bp == 250
@@ -135,6 +140,66 @@ def test_results_map_the_plan_and_events_to_the_projection(team: WorkspaceDb) ->
     assert [row.year for row in results.detail.active_events] == [2027, 2028]
     assert results.detail.archived_events == ()
     assert projection.rows[0].year == 2026
+
+
+def test_workspace_date_keeps_preview_loans_suggestions_and_sensitivity_in_sync(
+    team: WorkspaceDb,
+) -> None:
+    base = team.ctx("owner", "owner")
+    workspace = replace(base.workspace, timezone="America/New_York")
+    december = replace(base, workspace=workspace, clock=FixedClock("2027-01-01T02:00:00+00:00"))
+    january = replace(base, workspace=workspace, clock=FixedClock("2027-01-01T06:00:00+00:00"))
+    initial = _input(
+        inflation_bp=0,
+        real_return_bp=0,
+        income_growth_bp=0,
+        rule=Rule.LASTS_TO_HORIZON.value,
+        income=_money(73_000),
+        expenses=_money(36_500),
+        portfolio=_money(184_300),
+        horizon_age=46,
+        stop_working_age=42,
+    )
+    fire_scenarios.create_fire_plan(team.factory, december, initial)
+    changes = replace(
+        initial,
+        events=(
+            EventInput(year=2026, kind="cash", amount_minor=111, label="One-off cash"),
+            EventInput(year=2026, kind="expense_change", amount_minor=365, label="Old expense"),
+        ),
+    )
+    detail = fire_scenarios.get_fire_plan(team.factory, december)
+    # The operation can finish after local midnight. Its loaded valuation date anchors the
+    # preview, the loan read, linked suggestions and write validation for the whole request.
+    preview = fire_projection.preview_plan_results(january, detail, changes, factory=team.factory)
+    stamp = date(2026, 12, 31)
+    assert preview.projection is not None
+    assert preview.projection.inputs.valuation_date == stamp
+    assert preview.loans is not None and preview.loans.as_of == stamp
+    suggestions = fire_linked.setup_suggestions(team.factory, january, currency="EUR", today=stamp)
+    assert suggestions.as_of == stamp
+    assert suggestions.window.last_day == date(2026, 11, 30)
+    first = preview.projection.rows[0]
+    assert (first.income, first.expenses, first.cash) == (_money(200), _money(101), _money(111))
+    assert first.net_worth == _money(184_510)
+
+    fire_scenarios.update_fire_plan(team.factory, january, changes, valuation_date=stamp)
+    saved = fire_projection.scenario_results(team.factory, december)
+    assert saved.projection is not None
+    assert saved.projection.rows == preview.projection.rows
+    assert saved.projection.inputs.valuation_date == stamp
+    grid = sensitivity(saved.projection.inputs, (0,), (10_000,))
+    assert grid.base_cell.fire_age == saved.projection.fire_age == preview.projection.fire_age == 42
+    assert grid.base_cell.fire_year == saved.projection.fire_year == 2027
+
+    rolled = fire_projection.scenario_results(team.factory, january)
+    assert rolled.projection is not None
+    assert rolled.projection.inputs.valuation_date == date(2027, 1, 1)
+    assert rolled.loans is not None and rolled.loans.as_of == date(2027, 1, 1)
+    assert [event.year for event in rolled.detail.archived_events] == [2026, 2026]
+    assert rolled.detail.active_events == ()
+    first = rolled.projection.rows[0]
+    assert (first.income, first.expenses, first.cash) == (_money(0), _money(36_500), _money(0))
 
 
 def test_results_map_the_withdrawal_rate_rule(team: WorkspaceDb) -> None:
@@ -434,13 +499,15 @@ def test_a_live_loan_is_in_expenses_and_drops_at_its_payoff_year(team: Workspace
     assert row.annual_payment is not None
     annual = row.annual_payment.amount_minor
     by_year = {item.year: item for item in results.projection.rows}
-    assert by_year[2026].loan_payment.amount_minor == annual
+    assert by_year[2026].loan_payment.amount_minor == floor(
+        Fraction(annual * 306, 365) + Fraction(1, 2)
+    )
     assert by_year[2027].loan_payment.amount_minor == annual
     assert by_year[2028].loan_payment.amount_minor == 0
-    # The entered expenses include the loan: the first row is the full amount, the fixed payment
-    # stays nominal while the living baseline inflates, and the payoff drops it.
-    assert by_year[2026].expenses.amount_minor == 3_000_000
-    assert by_year[2027].expenses.amount_minor > by_year[2026].expenses.amount_minor
+    # The first row contains the remaining 306 days. In 2027, the fixed payment
+    # stays nominal while the living baseline inflates. The payoff drops the payment.
+    assert by_year[2026].expenses.amount_minor == 2_515_068
+    assert by_year[2027].expenses.amount_minor > 3_000_000
     drop = by_year[2027].expenses.amount_minor - by_year[2028].expenses.amount_minor
     assert 0 < drop < annual
     assert drop > annual * 9 // 10
@@ -457,11 +524,14 @@ def test_ignoring_a_loan_keeps_its_payment_in_the_projection(team: WorkspaceDb) 
     assert row.state.value == "ignored"
     assert row.annual_payment is not None
     annual = row.annual_payment.amount_minor
-    assert all(item.loan_payment.amount_minor == annual for item in results.projection.rows)
+    assert results.projection.rows[0].loan_payment.amount_minor == floor(
+        Fraction(annual * 306, 365) + Fraction(1, 2)
+    )
+    assert all(item.loan_payment.amount_minor == annual for item in results.projection.rows[1:])
     by_year = {item.year: item for item in results.projection.rows}
     # An ignored loan stays inside the entered expenses baseline and inflates with it; there is
     # no subtraction, fixed component or payoff drop.
-    assert by_year[2026].expenses.amount_minor == 3_000_000
+    assert by_year[2026].expenses.amount_minor == 2_515_068
     assert by_year[2027].expenses.amount_minor == 3_075_000
     assert results.loans.included_annual_total.amount_minor == 0
     assert results.loans.ignored_annual_total.amount_minor == annual

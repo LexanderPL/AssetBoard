@@ -1184,9 +1184,9 @@ the current year is kept as archived history and is not applied to the projectio
 | `amount` | yes | signed decimal in the plan currency; at most its minor digits |
 | `label` | yes | 1–200 characters |
 
-A `saving_override` replaces that year's net saving, is unique per year, and is not applied in
-the current year (the current row uses the starting portfolio). Other kinds may repeat in one
-year and are summed by kind. Export order: year, lineage id.
+A `saving_override` replaces that year's net saving and is unique per year. Overrides apply
+from the next year through the horizon. The current row uses the remaining income and expenses.
+Other kinds may repeat in one year and are summed by kind. Export order: year, lineage id.
 
 ```csv
 id,year,kind,amount,label

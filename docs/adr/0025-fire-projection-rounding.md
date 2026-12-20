@@ -32,7 +32,7 @@ has to be fixed, documented and testable against an independent oracle.
   that is what the source spreadsheet's formulas said. The gain was
   `round_ratio(opening * (i + r), 10000)`, where the opening is the previous row's net worth (or
   the starting portfolio at `t = 0`).
-- The `t = 0` convention is the spreadsheet's: the net column holds the starting portfolio,
+- **Superseded by #491.** The original `t = 0` convention matched the spreadsheet: the net column holds the starting portfolio,
   `gain_0` is computed on it, and `net_worth_0 = net_0 + gain_0 + cash_0`. From `t >= 1`,
   `net_worth_t = net_worth_{t-1} + net_t + gain_t + cash_t`. Cash in a year is added **after**
   that year's gain and therefore earns only from the following year.
