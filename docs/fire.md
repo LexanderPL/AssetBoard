@@ -1,9 +1,8 @@
 # FIRE plan
 
 The FIRE planner keeps **one plan per workspace** and shows a year-by-year projection of when
-the plan reaches financial independence. A plan is a current-year view: it starts in the
-calendar year you open it, not in a saved start year. Every amount is nominal money in the plan
-currency.
+the plan reaches financial independence. The valuation date is today in the workspace time
+zone. Every amount is nominal money in the plan currency.
 
 Projections are illustrative and not financial advice. The starting rates are examples, not
 recommendations. The projection assumes constant rates. Income and expenses are the amounts
@@ -242,7 +241,8 @@ check the values and save to clear the review banner.
 
 ## Plan fields
 
-- The projection always starts in the current calendar year. There is no first-year input field.
+- The starting portfolio is its value as of today in the workspace time zone. The projection
+  runs from that date through December 31 of the year you reach the horizon age.
 - The plan currency is the snapshot taken when the plan was created. It is not an input: edit
   mode shows no currency field, and a workspace base-currency change blocks the plan with a
   review notice instead of converting the saved amounts.
@@ -319,13 +319,28 @@ the configured **Income stops at age**.
   perpetual-withdrawal or longevity guarantee. Like the rest of the plan it uses the entered
   constant rates, not a set of market paths, so the result is one illustrative projection.
 
-The horizon rule uses the same opening-year convention as the table. The first row shows this
-year's annual income and expenses, but its balance includes only the starting portfolio,
-investment gain and any one-time cash adjustments. For example, with €50,000 at age 40,
-€1,000 annual expenses, €2,000 annual earnings, zero growth and a horizon of 90, retiring
-at 40 passes because ages 41 through 90 cost exactly €50,000. If the projection charged a full
-year of spending at age 40 as well, retiring at 40 would cost €51,000. Working through age 40
-would then add €1,000 after expenses and cover the remaining 50 years.
+The first row covers the valuation date through December 31, including both days. The planner
+prorates annual income, expenses (including active recurring loan payments), and the annual
+nominal gain by the share of the calendar year remaining. The year has 366 days in a leap year
+and 365 otherwise. Income and expenses are rounded once each after proration. The gain applies
+the same fraction to the annual nominal gain on the opening portfolio and rounds once. The closing
+balance includes the opening portfolio, income minus expenses, gain and the whole one-off cash
+amount entered for that year. Later rows apply full calendar-year rates and cash flows, including
+the final horizon year.
+
+For example, someone turning 40 this year with €50,000, €1,000 in annual expenses, €2,000 in
+annual income, zero growth and a horizon of 90 would need €50,000 for the full years from age 41
+through 90. Retiring today stops base income immediately and also requires funding the days left
+in the current year. Working until next year keeps the salary for those days and funds the full
+years from 41 through 90. A closing balance of exactly zero in the last year qualifies.
+
+The two rate-based rules compare the opening balance with the annual expense run rate, including
+when the table shows only the rest of the current year. They use that annual amount for the FIRE
+number and plan progress as well.
+
+Existing plans use this calculation automatically. Review the saved starting portfolio if its
+value has changed. FIRE age, projected balances, progress and sustainability can change because
+the first row now includes the remaining income, spending and gain.
 
 The FIRE number is defined for **Returns cover expenses** and **Withdrawal rate**. **Portfolio
 lasts to the horizon** has no rate-based FIRE number or threshold, so the FIRE-number and
@@ -342,7 +357,7 @@ The plan's **Adjustments** list holds four kinds of event, stored as calendar ye
 - **Annual expense change** changes the expense series from that year onward and grows with
   inflation.
 - **Saving override** replaces that year's net saving. A year can have only one override, and a
-  new override starts in the next year because the current row uses the starting portfolio.
+  new override starts in the next year. The current row uses the remaining income and expenses.
 
 In edit mode, adjustments are a compact table and are added one row at a time and edited in
 place. There is no bulk-paste box. Rows of the same kind and year are added together. A zero
@@ -393,9 +408,9 @@ The plan page shows nominal values only:
 - a year-by-year schedule with income, expenses, net saving, investment gain, cash and net worth.
   Every amount is the actual money of that year, not adjusted for inflation. It sits directly in
   the page column and uses the same surface background as the Transactions tables, with the
-  table's own border and the FIRE, depleted and income-stopped row tints. The first row is the
-  starting point: today's portfolio earns one year's gain, and the current year's income and
-  expenses are shown, but that row's net saving is the starting portfolio;
+  table's own border and the FIRE, depleted and income-stopped row tints. The first row shows
+  the remaining calendar-year amounts and names the valuation date. Net saving means income
+  minus expenses unless a saving override applies;
 - a nominal net-worth chart and a nominal expenses-versus-gain chart, each with accessible
   plotted data;
 - for editors and owners, **Edit plan** and **Reset plan**. The plan page has no download action.

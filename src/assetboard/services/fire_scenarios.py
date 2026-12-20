@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import UTC
+from datetime import UTC, date
 from typing import Any, cast
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -147,7 +147,7 @@ class FirePlanInput:
 
 @dataclass(frozen=True, slots=True)
 class FirePlanDefaults:
-    current_year: int
+    valuation_date: date
     currency: str
     birth_year: int | None
     life_expectancy: int
@@ -155,6 +155,10 @@ class FirePlanDefaults:
     real_return_bp: int = ILLUSTRATIVE_REAL_RETURN_BP
     income_growth_bp: int = ILLUSTRATIVE_INCOME_GROWTH_BP
     swr_bp: int = ILLUSTRATIVE_SWR_BP
+
+    @property
+    def current_year(self) -> int:
+        return self.valuation_date.year
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,7 +176,7 @@ class FirePlanView:
     id: UUID
     currency: str
     birth_year: int
-    current_year: int
+    valuation_date: date
     age_at_start: int
     inflation_bp: int
     real_return_bp: int
@@ -191,6 +195,10 @@ class FirePlanView:
     # The workspace-local year of ``updated_at``: when the starting values were last saved.
     values_year: int
     import_key: str | None = None
+
+    @property
+    def current_year(self) -> int:
+        return self.valuation_date.year
 
     @property
     def last_year(self) -> int:
@@ -640,7 +648,7 @@ def _event_views(
 def _view(
     row: FireScenario,
     *,
-    current_year: int,
+    valuation_date: date,
     timezone: str,
     base_currency: str,
     event_count: int,
@@ -652,8 +660,8 @@ def _view(
         id=row.id,
         currency=currency,
         birth_year=row.birth_year,
-        current_year=current_year,
-        age_at_start=age_at_start(current_year, row.birth_year),
+        valuation_date=valuation_date,
+        age_at_start=age_at_start(valuation_date.year, row.birth_year),
         inflation_bp=row.inflation_bp,
         real_return_bp=row.real_return_bp,
         income_growth_bp=row.income_growth_bp,
@@ -674,17 +682,17 @@ def _view(
 
 
 def _detail_in_session(
-    session: Session, ctx: Context, row: FireScenario, *, current_year: int, base_currency: str
+    session: Session, ctx: Context, row: FireScenario, *, valuation_date: date, base_currency: str
 ) -> FirePlanDetail:
     event_rows = tuple(FireEventRepository(session, ctx).for_plan(row.id))
     active, archived = _event_views(
-        event_rows, current_year, row.birth_year + row.horizon_age, row.currency
+        event_rows, valuation_date.year, row.birth_year + row.horizon_age, row.currency
     )
     settings = FireLoanSettingRepository(session, ctx).for_plan(row.id)
     return FirePlanDetail(
         plan=_view(
             row,
-            current_year=current_year,
+            valuation_date=valuation_date,
             timezone=ctx.workspace.timezone,
             base_currency=base_currency,
             event_count=len(event_rows),
@@ -779,10 +787,6 @@ def _profile(session: Session, ctx: Context) -> tuple[int | None, int]:
     return user.birth_year, default_horizon_age(user.life_expectancy)
 
 
-def _current_year(ctx: Context) -> int:
-    return ctx.clock.today(ctx.workspace.timezone).year
-
-
 def plan_defaults(factory: sessionmaker[Session], ctx: Context) -> FirePlanDefaults:
     """The create form's prefill: the profile's birth year and life expectancy."""
     _require_viewer(ctx)
@@ -790,7 +794,7 @@ def plan_defaults(factory: sessionmaker[Session], ctx: Context) -> FirePlanDefau
         birth_year, life_expectancy = _profile(session, ctx)
         currency = CurrentWorkspaceRepository(session, ctx).get().base_currency
     return FirePlanDefaults(
-        current_year=_current_year(ctx),
+        valuation_date=ctx.clock.today(ctx.workspace.timezone),
         currency=currency,
         birth_year=birth_year,
         life_expectancy=life_expectancy,
@@ -801,13 +805,13 @@ def plan_defaults(factory: sessionmaker[Session], ctx: Context) -> FirePlanDefau
     )
 
 
-def _plan_entry_in_session(session: Session, ctx: Context, *, current_year: int) -> PlanEntry:
+def _plan_entry_in_session(session: Session, ctx: Context, *, valuation_date: date) -> PlanEntry:
     repository = FireScenarioRepository(session, ctx)
     live = repository.live()
     base_currency = CurrentWorkspaceRepository(session, ctx).get().base_currency
     if live is not None:
         detail = _detail_in_session(
-            session, ctx, live, current_year=current_year, base_currency=base_currency
+            session, ctx, live, valuation_date=valuation_date, base_currency=base_currency
         )
         return PlanEntry(plan=detail.plan, detail=detail)
     legacy_rows = sorted(repository.legacy(), key=_legacy_rank)
@@ -817,7 +821,7 @@ def _plan_entry_in_session(session: Session, ctx: Context, *, current_year: int)
     return PlanEntry(
         plan=None,
         legacy=tuple(
-            _legacy_summary(row, current_year, counts.get(row.id, 0)) for row in legacy_rows
+            _legacy_summary(row, valuation_date.year, counts.get(row.id, 0)) for row in legacy_rows
         ),
     )
 
@@ -827,13 +831,13 @@ def plan_entry(
 ) -> PlanEntry:
     """The `/fire` entry point: live plan, legacy chooser or an empty workspace."""
     _require_viewer(ctx)
-    current_year = _current_year(ctx)
+    valuation_date = ctx.clock.today(ctx.workspace.timezone)
     with factory() as session:
-        entry = _plan_entry_in_session(session, ctx, current_year=current_year)
+        entry = _plan_entry_in_session(session, ctx, valuation_date=valuation_date)
     if entry.plan is not None or not entry.legacy:
         return entry
     if len(entry.legacy) == 1 and auto_migrate and ctx.role is not Role.VIEWER:
-        migration = migrate_legacy_plan(factory, ctx, None)
+        migration = migrate_legacy_plan(factory, ctx, None, valuation_date=valuation_date)
         return PlanEntry(plan=None, legacy=(), migration=migration)
     return entry
 
@@ -853,7 +857,11 @@ def get_fire_plan_if_any(factory: sessionmaker[Session], ctx: Context) -> FirePl
             return None
         base_currency = CurrentWorkspaceRepository(session, ctx).get().base_currency
         return _detail_in_session(
-            session, ctx, row, current_year=_current_year(ctx), base_currency=base_currency
+            session,
+            ctx,
+            row,
+            valuation_date=ctx.clock.today(ctx.workspace.timezone),
+            base_currency=base_currency,
         )
 
 
@@ -879,7 +887,13 @@ def _audit(
     )
 
 
-def create_fire_plan(factory: sessionmaker[Session], ctx: Context, plan: FirePlanInput) -> UUID:
+def create_fire_plan(
+    factory: sessionmaker[Session],
+    ctx: Context,
+    plan: FirePlanInput,
+    *,
+    valuation_date: date | None = None,
+) -> UUID:
     """Create the single plan; only when no plan or legacy row exists."""
     require_role(ctx, Role.EDITOR)
 
@@ -893,7 +907,7 @@ def create_fire_plan(factory: sessionmaker[Session], ctx: Context, plan: FirePla
         if repository.legacy_count():
             raise FireError("plan", "migration_required")
         currency = workspace.get().base_currency
-        current_year = _current_year(ctx)
+        current_year = (valuation_date or ctx.clock.today(ctx.workspace.timezone)).year
         _, profile_horizon = _profile(session, ctx)
         validated = validate_plan_input(
             plan,
@@ -981,6 +995,7 @@ def _reconcile_loan_settings(
     *,
     currency: str,
     settings: tuple[LoanSettingInput, ...] | None,
+    valuation_date: date,
 ) -> None:
     """Apply posted include/ignore choices; absence of the section leaves settings untouched.
 
@@ -1006,6 +1021,7 @@ def _reconcile_loan_settings(
         ctx,
         currency=currency,
         included_overrides=posted,
+        today=valuation_date,
     )
     eligible = {row.loan_id for row in data.eligible_rows}
     if set(posted) - eligible:
@@ -1028,9 +1044,16 @@ def _reconcile_loan_settings(
             repository.update(current.id, included=False)
 
 
-def update_fire_plan(factory: sessionmaker[Session], ctx: Context, plan: FirePlanInput) -> UUID:
+def update_fire_plan(
+    factory: sessionmaker[Session],
+    ctx: Context,
+    plan: FirePlanInput,
+    *,
+    valuation_date: date | None = None,
+) -> UUID:
     """Replace the live plan's inputs and event list; clears ``needs_review``."""
     require_role(ctx, Role.EDITOR)
+    today = valuation_date or ctx.clock.today(ctx.workspace.timezone)
 
     def write(session: Session) -> UUID:
         require_role_now(session, ctx, Role.EDITOR)
@@ -1040,7 +1063,7 @@ def update_fire_plan(factory: sessionmaker[Session], ctx: Context, plan: FirePla
         if row is None:
             raise NotFound
         _check_currency(session, ctx, row)
-        current_year = _current_year(ctx)
+        current_year = today.year
         saved_rows = tuple(FireEventRepository(session, ctx).for_plan(row.id))
         saved_events = {
             event.id: SavedEvent(
@@ -1091,6 +1114,7 @@ def update_fire_plan(factory: sessionmaker[Session], ctx: Context, plan: FirePla
             row.id,
             currency=row.currency,
             settings=plan.loan_settings,
+            valuation_date=today,
         )
         _audit(session, ctx, "fire_plan.updated", row)
         return row.id
@@ -1140,10 +1164,15 @@ def _linked_amount(
 
 
 def migrate_legacy_plan(
-    factory: sessionmaker[Session], ctx: Context, scenario_id: UUID | None
+    factory: sessionmaker[Session],
+    ctx: Context,
+    scenario_id: UUID | None,
+    *,
+    valuation_date: date | None = None,
 ) -> FirePlanMigrationResult:
     """Choose one old scenario (or auto-migrate the only one), migrate and delete the rest."""
     require_role(ctx, Role.EDITOR)
+    today = valuation_date or ctx.clock.today(ctx.workspace.timezone)
 
     def write(session: Session) -> FirePlanMigrationResult:
         require_role_now(session, ctx, Role.EDITOR)
@@ -1153,7 +1182,7 @@ def migrate_legacy_plan(
         if live is not None:
             base_currency = CurrentWorkspaceRepository(session, ctx).get().base_currency
             detail = _detail_in_session(
-                session, ctx, live, current_year=_current_year(ctx), base_currency=base_currency
+                session, ctx, live, valuation_date=today, base_currency=base_currency
             )
             return FirePlanMigrationResult(
                 plan_id=live.id,
@@ -1173,7 +1202,7 @@ def migrate_legacy_plan(
             if chosen is None:
                 raise NotFound
         legacy = _parse_legacy(chosen)
-        current_year = _current_year(ctx)
+        current_year = today.year
         modes = (
             str(legacy["income_mode"]),
             str(legacy["expenses_mode"]),
@@ -1192,6 +1221,7 @@ def migrate_legacy_plan(
                 expenses_mode=modes[1],
                 portfolio_mode=modes[2],
                 expense_exclusion_ids=exclusion_ids,
+                today=today,
             )
         zeroed: list[str] = []
 

@@ -33,7 +33,8 @@ schema, migration or archive changes.
   stays entirely inside the entered expenses and inflates with `B_y` through the horizon.
 - A payoff in the current year fails `y < payoff_year` in the first row, so the payment
   disappears from the first row and never inflates. Other payoff timing is unchanged: the full
-  annual payment is absent from the payoff year and is never prorated.
+  annual payment is absent from the payoff year. Since #491, the current-year row prorates
+  active recurring payments with all other recurring expenses.
 - `ProjectionRow.loan_payment` keeps its reporting semantics: included loans before payoff plus
   ignored loans throughout the horizon. It is part of `expenses`, not subtracted a second time.
   No-loan projections and all public projection signatures stay unchanged.

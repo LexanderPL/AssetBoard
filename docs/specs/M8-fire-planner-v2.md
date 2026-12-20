@@ -125,9 +125,9 @@ expenses_minor, portfolio_minor, currency, needs_review)`
 - `FireContribution` is removed; existing rows become `saving_override` events during
   migration.
 - Cash, income-change and expense-change events may start in the current year and run through
-  the horizon year. A saving override starts in `current_year + 1` because the current row
-  uses the starting portfolio as its net saving. Past events are archived, not validation
-  errors.
+  the horizon year. A saving override starts in `current_year + 1`. The current row uses the
+  income and expenses remaining in the year. Past events are archived and excluded from the
+  projection.
 
 ### 4.3 Suggested values
 
@@ -160,8 +160,9 @@ months with data stays blocked instead of showing a zero.
 
 ### 5.1 Inputs and horizon
 
-- `current_year` = the year of `ctx.clock.today(workspace.timezone)`.
-- The first row is `current_year`. The last row is `birth_year + horizon_age`.
+- `valuation_date = ctx.clock.today(workspace.timezone)`. The first row covers that date
+  through December 31 in `current_year = valuation_date.year`. The last row includes all of
+  `birth_year + horizon_age`.
 - `age_at_start = current_year - birth_year`; it is recalculated whenever the plan is
   viewed. `horizon_age` remains the age at the last projected year.
 - `stop_working_age` remains the age at which base income stops. Base income is paid while
@@ -180,17 +181,20 @@ expenses, and the projection reports that rather than silently clamping it.
 For each year `y` from `current_year` to the last year (`t = y - current_year`):
 
 ```
-age            = year - birth_year
-income         = base income grown while age < stop_working_age, plus active income_change events
-living         = B0 inflated t years with inflation (one closed-form rounding)
-expense_changes= active expense_change events, each inflated from the start year and rounded once
-loan_component = sum of included loans' fixed nominal annual payment where y < payoff_year
-expenses       = living + expense_changes + loan_component
-loan_payment   = included loan annual payments where y < payoff_year
-                 plus ignored loan annual payments throughout (reporting only; §7)
-net            = saving_override if present else income - expenses
-gain           = opening net worth * ((1 + inflation) * (1 + real return) - 1), rounded once
-net worth      = opening + net + gain + cash
+age             = year - birth_year
+portion         = days from valuation_date through December 31 inclusive / days in year for t = 0
+                  1 for every later year
+annual_income   = base income grown while age < stop_working_age, plus active income_change events
+living          = B0 inflated t years with inflation (one closed-form rounding)
+expense_changes = active expense_change events, each inflated from the start year and rounded once
+loan_component  = sum of included loans' fixed nominal annual payment where y < payoff_year
+annual_expenses = living + expense_changes + loan_component
+income          = round_half_up(annual_income * portion)
+expenses        = round_half_up(annual_expenses * portion)
+loan_payment    = round_half_up((loan_component + ignored loans' annual payments) * portion)
+net             = saving_override if present else income - expenses
+gain            = round_half_up(opening * ((1 + inflation) * (1 + real return) - 1) * portion)
+net worth       = opening + net + gain + cash
 ```
 
 The nominal gain compounds inflation and the return above inflation exactly; it is not the
@@ -209,9 +213,10 @@ fixed component or payoff drop; it stays entirely in the entered inflating basel
 `loan_payment` reports the part of the expense line attributable to loans (included before
 payoff and ignored throughout); it is not subtracted twice and does not change `expenses`.
 
-- `t = 0` (the current year) uses the starting portfolio as its net saving, earns that
-  year's gain, then adds a current-year cash event. This convention is retained from the
-  existing projection but is described only in plain language in the UI.
+- The first opening balance is the saved starting portfolio, treated as its value on the
+  valuation date. Each later opening balance is the preceding row's closing balance. The
+  first gain prorates the exact annual nominal rate linearly. One-off cash adjustments enter
+  the closing balance in full after gain, and only in their event year.
 - Income changes inflate with income growth from the current year and stay active from their
   event year onward. Expense changes inflate with inflation from the current year and stay
   active from their event year onward.
@@ -224,9 +229,10 @@ payoff and ignored throughout); it is not subtracted twice and does not change `
 
 - **FIRE age/year:** the first row that satisfies the selected rule, using nominal values.
   Under **Returns cover expenses** the row's opening net worth times the **return above
-  inflation** must strictly exceed that year's nominal expenses (`opening * real_return_bp >
-  expenses * 10000`), so the portfolio's real capital is preserved; the nominal gain does not
-  enter this test. The withdrawal-rate rule is unchanged.
+  inflation** must strictly exceed that year's annual nominal expenses
+  (`opening * real_return_bp > annual_expenses * 10000`). Under **Withdrawal rate**, opening
+  net worth times the SWR must cover annual nominal expenses inclusively. Both tests use the
+  annual expense line when the first row covers a partial year.
 - **Years to FIRE:** `fire_age - age_at_start`; the current year is year 0.
 - **FIRE number (at FIRE):** the nominal annual expenses at the FIRE row divided by the
   selected rule's rate (the SWR, or the return above inflation for
@@ -234,7 +240,7 @@ payoff and ignored throughout); it is not subtracted twice and does not change `
   `—` when FIRE is never reached or the rate is not positive. This replaces the v1 "today's
   money" FIRE number.
 - **Plan progress:** starting portfolio divided by the rate-based FIRE number threshold at the
-  FIRE row (that row's nominal expenses divided by the rule's rate), rounded once, shown as a
+  FIRE row (that row's annual nominal expenses divided by the rule's rate), rounded once, shown as a
   percentage with the definition; projected net worth at FIRE is shown separately. `—` when FIRE
   is never reached, the FIRE number is not positive, or the rule has no rate-based FIRE number
   (`lasts_to_horizon`). **Today's-money progress** is removed.
@@ -351,8 +357,9 @@ components by twelve. Exclude one-offs even between their planned date and the i
 where M7 applies them. On the installment date, use the following row, which reflects any
 change in principal and any installment recalculation. Included payments are fixed nominal
 through the year before payoff and disappear in the payoff year; a current-year payoff is absent
-from the first row. The drop starts in the payoff year and is neither prorated nor inflated. The
-ignored-loan choice is persisted per plan and archived in format 2.1.
+from the first row. A payment drops out of the annual baseline from its whole payoff year.
+The remaining recurring payments are prorated with other current-year expenses. The ignored-loan
+choice is persisted per plan and archived in format 2.1.
 
 ---
 
@@ -1320,7 +1327,7 @@ dependencies, projection math and loan math unchanged.
 - The current-year first row is unchanged and keeps a short hint next to the **Year by year**
   heading: the first row is the starting point, today's portfolio earns one year's gain, and
   the current-year income/expenses are shown while the row's net saving is the starting
-  portfolio. `docs/fire.md` and this as-built section carry the same explanation.
+  portfolio. Issue #491 supersedes this first-year convention (§5.2).
 - Every new string is translatable; the Polish catalog is complete with no fuzzy entries. No
   schema, migration, archive, dependency, loan-math or UI-layout change. Tests cover the exact
   compounding, real-return predicate and FIRE number, negative-expense errors in the domain,
@@ -1366,7 +1373,7 @@ dependencies, loan math and the UI layout unchanged.
   `data-fire-first-year-hint` next to **Year by year**: the first row is the starting point,
   today's portfolio earns one year's gain, the current year's income and expenses are shown, and
   that row's net saving is the starting portfolio. The old trailing footnotes stay removed
-  (F8.18). `docs/fire.md` carries the same explanation.
+  (F8.18). Issue #491 updated the first-year calculation and hint (§5.2).
 - **Tests and docs.** Unit tests cover the exact compounding, the real-return predicate and
   FIRE number, strict boundaries, negative-expense errors from both causes, the zero-portfolio
   case, exact sensitivity scaling of all expense components, the base cell and the negative
@@ -1568,6 +1575,24 @@ tests. Keep loan math, money/rounding rules, the other rules and dependencies un
   `docs/fire.md`, this section, §5.2, §7 and [ADR-0028](../adr/0028-fire-fixed-loan-payments.md)
   were updated. No schema, migration, archive, dependency or public projection-signature
   change; the superseded v1 `docs/specs/M8-fire-planner.md` stays historical.
+
+### Fix #491 — Start FIRE projections on the workspace-local valuation date
+
+- Saved results, edit previews and sensitivity share the first-year calculation in §5.2.
+  Live loan and portfolio suggestion reads in the editor use the same local date as the
+  displayed projection. The valuation date is computed for each request.
+- **Portfolio lasts to the horizon** uses the same cash flow recurrence for each candidate.
+  Retiring today keeps expense and income adjustments but stops base salary immediately.
+  Retiring next year keeps this year's prorated salary. Test balances from the candidate's
+  opening through the inclusive horizon, where zero is sufficient. The displayed table and
+  depletion metrics still follow the configured income-stop age, including the first row when
+  base income has already stopped.
+- Rate-based FIRE tests and metrics use the annual expense line. The first-year table reports
+  the actual modeled period and the valuation date.
+- The independent Fraction oracle tests the row recurrence and FIRE rules. Boundary tests cover
+  January 1, December 31, leap years, retiring now versus next year, zero closing balances,
+  whole current-year cash, archived events at rollover and matching saved, preview and
+  sensitivity results. The recalculation applies automatically to existing plans.
 
 ---
 

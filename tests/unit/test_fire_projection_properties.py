@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date, timedelta
 from fractions import Fraction
 from math import ceil, floor
 
@@ -161,40 +162,42 @@ def test_zero_return_and_inflation_equals_start_plus_cumulative_savings(
 ) -> None:
     result = project(inputs)
     start = inputs.start_portfolio.amount_minor
-    # The t=0 net column is the start value, not a saving, so it is not counted twice.
-    assert result.rows[0].net_worth.amount_minor == start
     running = start
-    for row in result.rows[1:]:
+    for row in result.rows:
         assert row.gain.amount_minor == 0
         running += row.net.amount_minor
         assert row.net_worth.amount_minor == running
 
 
 @settings(max_examples=50, deadline=None)
-@given(inputs=_projection_inputs(with_overrides=False, with_events=False))
+@given(
+    inputs=_projection_inputs(with_overrides=False, with_events=False),
+    elapsed_days=st.integers(0, 364),
+)
 def test_without_events_or_overrides_the_compounding_recurrence_holds(
-    inputs: ProjectionInputs,
+    inputs: ProjectionInputs, elapsed_days: int
 ) -> None:
-    result = project(inputs)
-    first = result.rows[0]
+    new_year = date(inputs.start_year, 1, 1)
+    year_length = (date(inputs.start_year + 1, 1, 1) - new_year).days
+    result = project(replace(inputs, valuation_date=new_year + timedelta(days=elapsed_days)))
     gain_rate = (
         Fraction(10_000 + inputs.inflation_bp, 10_000)
         * Fraction(10_000 + inputs.real_return_bp, 10_000)
         - 1
     )
-    assert first.net.amount_minor == inputs.start_portfolio.amount_minor
-    assert first.gain.amount_minor == _half_up(
-        Fraction(inputs.start_portfolio.amount_minor) * gain_rate
-    )
-    assert first.net_worth == inputs.start_portfolio + first.gain
-    previous = first
-    for row in result.rows[1:]:
+    opening = inputs.start_portfolio
+    for row in result.rows:
+        duration = (
+            Fraction(year_length - elapsed_days, year_length)
+            if row.year == inputs.start_year
+            else 1
+        )
         assert row.net == row.income - row.expenses
         assert row.gain.amount_minor == _half_up(
-            Fraction(previous.net_worth.amount_minor) * gain_rate
+            Fraction(opening.amount_minor) * gain_rate * duration
         )
-        assert row.net_worth == previous.net_worth + row.net + row.gain
-        previous = row
+        assert row.net_worth == opening + row.net + row.gain
+        opening = row.net_worth
 
 
 @settings(max_examples=50, deadline=None)

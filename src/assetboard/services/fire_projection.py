@@ -1,7 +1,7 @@
 """The service between a saved FIRE plan and the pure projection (F8.8).
 
-The plan is a current-year projection: the service passes the injected clock's year as the
-projection start year and only active events. Past events stay stored and are shown as archived
+The plan is a current-year projection: the service passes the workspace-local valuation date as the
+projection start and only active events. Past events stay stored and are shown as archived
 history, never applied. A currency mismatch or an invalid saved plan becomes a blocking result the
 page can explain instead of a zero or a server error.
 """
@@ -75,7 +75,6 @@ def projection_inputs(
     plan: FirePlanView,
     events: tuple[EventView, ...],
     *,
-    current_year: int,
     loans: FireLoanData | None = None,
 ) -> ProjectionInputs:
     """Map the live plan, its active events and live loans to the pure projection's input."""
@@ -83,7 +82,8 @@ def projection_inputs(
     return ProjectionInputs(
         currency=currency,
         birth_year=plan.birth_year,
-        start_year=current_year,
+        start_year=plan.current_year,
+        valuation_date=plan.valuation_date,
         horizon_age=plan.horizon_age,
         stop_working_age=plan.stop_working_age,
         inflation_bp=plan.inflation_bp,
@@ -106,7 +106,6 @@ def inputs_from_validated(
     plan: FirePlanView,
     validated: object,
     *,
-    current_year: int,
     loans: FireLoanData | None = None,
 ) -> ProjectionInputs:
     """Map a validated unsaved form to the pure projection's input."""
@@ -119,7 +118,8 @@ def inputs_from_validated(
     return ProjectionInputs(
         currency=currency,
         birth_year=validated.birth_year,
-        start_year=current_year,
+        start_year=plan.current_year,
+        valuation_date=plan.valuation_date,
         horizon_age=validated.horizon_age,
         stop_working_age=validated.stop_working_age,
         inflation_bp=validated.inflation_bp,
@@ -137,7 +137,7 @@ def inputs_from_validated(
                 amount=Money(row.amount_minor, currency),
             )
             for row in validated.events
-            if event_is_active(row.year, row.kind, current_year, last_year)
+            if event_is_active(row.year, row.kind, plan.current_year, last_year)
         ),
         loans=loans.projection_loans() if loans is not None else (),
     )
@@ -167,7 +167,6 @@ def results_from_detail(
             projection_inputs(
                 plan,
                 detail.active_events,
-                current_year=plan.current_year,
                 loans=loans,
             )
         )
@@ -193,6 +192,7 @@ def results_for_detail(
             ctx,
             currency=plan.currency,
             ignored_loan_ids=detail.ignored_loan_ids,
+            today=plan.valuation_date,
         )
     return results_from_detail(detail, loans=loans)
 
@@ -259,11 +259,10 @@ def preview_plan_results(
             currency=saved.currency,
             ignored_loan_ids=detail.ignored_loan_ids,
             included_overrides=overrides,
+            today=saved.valuation_date,
         )
     try:
-        projection = project(
-            inputs_from_validated(saved, validated, current_year=saved.current_year, loans=loans)
-        )
+        projection = project(inputs_from_validated(saved, validated, loans=loans))
     except FireProjectionError as exc:
         raise FireError(exc.field, exc.code, year=exc.year) from None
     return FirePlanResults(

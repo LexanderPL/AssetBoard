@@ -557,10 +557,11 @@ def linked_inputs_in_session(
     expenses_mode: str,
     portfolio_mode: str,
     expense_exclusion_ids: Collection[UUID] = (),
+    today: date | None = None,
 ) -> LinkedInputs:
     """Resolve the linked modes the scenario uses; manual modes are left untouched."""
     _require_viewer(ctx)
-    today = ctx.clock.today(ctx.workspace.timezone)
+    today = today or ctx.clock.today(ctx.workspace.timezone)
     window = trailing_window(today)
     base_currency = CurrentWorkspaceRepository(session, ctx).get().base_currency
     linked_fields = {
@@ -741,10 +742,11 @@ def setup_suggestions_in_session(
     include_income: bool = True,
     include_expenses: bool = True,
     include_portfolio: bool = True,
+    today: date | None = None,
 ) -> SetupSuggestions:
     """Resolve only the suggestion cards a wizard step shows; nothing is written."""
     _require_viewer(ctx)
-    today = ctx.clock.today(ctx.workspace.timezone)
+    today = today or ctx.clock.today(ctx.workspace.timezone)
     linked = linked_inputs_in_session(
         session,
         ctx,
@@ -754,6 +756,7 @@ def setup_suggestions_in_session(
         expenses_mode="trailing_12m" if include_expenses else "manual",
         portfolio_mode="linked_investable" if include_portfolio else "manual",
         expense_exclusion_ids=(),
+        today=today,
     )
     blocked_fields = {block.field for block in linked.blocks}
     # A blocked card has no usable suggestion. Do not keep the resolver's placeholder zero:
@@ -787,6 +790,7 @@ def setup_suggestions(
     include_income: bool = True,
     include_expenses: bool = True,
     include_portfolio: bool = True,
+    today: date | None = None,
 ) -> SetupSuggestions:
     """The public read wrapper for :func:`setup_suggestions_in_session`."""
     _require_viewer(ctx)
@@ -798,6 +802,7 @@ def setup_suggestions(
             include_income=include_income,
             include_expenses=include_expenses,
             include_portfolio=include_portfolio,
+            today=today,
         )
 
 
