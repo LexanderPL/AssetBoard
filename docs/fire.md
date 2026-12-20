@@ -319,6 +319,14 @@ the configured **Income stops at age**.
   perpetual-withdrawal or longevity guarantee. Like the rest of the plan it uses the entered
   constant rates, not a set of market paths, so the result is one illustrative projection.
 
+The horizon rule uses the same opening-year convention as the table. The first row shows this
+year's annual income and expenses, but its balance includes only the starting portfolio,
+investment gain and any one-time cash adjustments. For example, with €50,000 at age 40,
+€1,000 annual expenses, €2,000 annual earnings, zero growth and a horizon of 90, retiring
+at 40 passes because ages 41 through 90 cost exactly €50,000. If the projection charged a full
+year of spending at age 40 as well, retiring at 40 would cost €51,000. Working through age 40
+would then add €1,000 after expenses and cover the remaining 50 years.
+
 The FIRE number is defined for **Returns cover expenses** and **Withdrawal rate**. **Portfolio
 lasts to the horizon** has no rate-based FIRE number or threshold, so the FIRE-number and
 plan-progress cards explain that they are not defined for that rule; **Net worth at FIRE**
