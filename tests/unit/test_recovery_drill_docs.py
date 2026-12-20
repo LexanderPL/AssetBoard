@@ -131,7 +131,7 @@ def test_backup_guide_has_the_recovery_drill_and_its_guidance() -> None:
         "not a full-instance backup",
         "DashboardPreference",
         "secrets.json.enc",
-        "archive-format.md#not-in-the-archive-format-26",
+        "archive-format.md#not-in-the-archive",
         "import-export.md#restoring-an-archive",
         "import-export.md#rolling-back-an-import",
     ):

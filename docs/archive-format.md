@@ -1,4 +1,4 @@
-# Workspace archive format (v2.6)
+# Workspace archive format (v2.7)
 
 This is the reference for the files that **Export and import** writes and reads: the workspace
 archive (a ZIP) and the hand-made CSV files you can import on their own. It is normative: the
@@ -126,7 +126,10 @@ normally with no notification channels or provider keys; an older reader ignores
 unknown member. Format 2.6 adds the optional `planned_overpayment_id` column to
 `loan_payments.csv`. Older archives restore all payments as independent. Restore a linked
 payment with a 2.6 or newer reader to preserve reconciliation. A reader that ignores the new
-column may count the payment twice in net worth.
+column may count the payment twice in net worth. Format 2.7 adds the required
+`actual_365_payment_mode` column to `loans.csv`. Older archives restore loans with
+`legacy` to preserve the original schedule. A reader without this column reconstructs
+Actual/365 loans using the legacy calculation.
 
 Loan schedules and projections are not archived and are recomputed from the
 restored terms. Golden archives of every released version are in `tests/fixtures/`.
@@ -136,7 +139,7 @@ restored terms. Golden archives of every released version are in `tests/fixtures
 ```json
 {
   "format": "workspace-archive",
-  "format_version": "2.6",
+  "format_version": "2.7",
   "app": {"name": "AssetBoard", "version": "0.4.0"},
   "exported_at": "2026-10-18T14:30:00Z",
   "base_currency": "EUR",
@@ -931,6 +934,7 @@ c6d7e8f9-a0b1-46c7-9d39-b4c5d6e7f809,b5c6d7e8-f9a0-45b6-8c28-a3b4c5d6e7f8,WIBOR,
 | `payment_day` | yes | integer 1–31; shorter months use their last day |
 | `rate_mode` | yes | `fixed` \| `variable` |
 | `day_count` | yes | `monthly` \| `actual_365` |
+| `actual_365_payment_mode` | in 2.7 | `fixed` \| `variable` \| `legacy` (default for older archives) |
 | `drawdown_mode` | in 1.7 | `full_at_origination` (default for older archives) \| `tranches` |
 | `interest_only_months` | in 1.7 | integer 0–599; must be shorter than `term_months`; 0 for an installment plan or older archives |
 | `margin_bp` | variable only | integer 0–10 000 |
@@ -950,10 +954,10 @@ margin; a variable loan requires both. Actual payments, checkpoints and planned 
 are separate files. Schedules are never stored: they are rebuilt from these terms.
 
 ```csv
-id,name,kind,currency,principal_original,origination_date,first_payment_date,term_months,payment_day,rate_mode,day_count,drawdown_mode,interest_only_months,margin_bp,reference_rate_id,reference_rate,property_item_id,property_item,auto_record_payments,installment_override,overpayment_mode,overpayment_amount,overpayment_strategy,archived_at
-d7e8f9a0-b1c2-47d8-ae4a-c5d6e7f8091a,Home mortgage,annuity,EUR,300000.00,2026-01-01,2026-02-01,360,1,fixed,monthly,full_at_origination,0,,,,c4d5e6f7-a8b9-4c0d-9e1f-2a3b4c5d6e7f,Car,true,,fixed_extra,100.00,reduce_term,
-e8f9a0b1-c2d3-48e9-bf5b-d6e7f8091a2b,Car loan,annuity,EUR,50000.00,2026-01-15,2026-02-15,24,15,variable,actual_365,tranches,0,150,b5c6d7e8-f9a0-45b6-8c28-a3b4c5d6e7f8,WIBOR,,,false,,none,,reduce_term,
-f9a0b1c2-d3e4-49fa-806c-e7f8091a2b3c,Phone,installment_plan,EUR,3000.00,,2026-04-05,3,5,fixed,monthly,full_at_origination,0,,,,,,false,,none,,reduce_term,
+id,name,kind,currency,principal_original,origination_date,first_payment_date,term_months,payment_day,rate_mode,day_count,actual_365_payment_mode,drawdown_mode,interest_only_months,margin_bp,reference_rate_id,reference_rate,property_item_id,property_item,auto_record_payments,installment_override,overpayment_mode,overpayment_amount,overpayment_strategy,archived_at
+d7e8f9a0-b1c2-47d8-ae4a-c5d6e7f8091a,Home mortgage,annuity,EUR,300000.00,2026-01-01,2026-02-01,360,1,fixed,monthly,fixed,full_at_origination,0,,,,c4d5e6f7-a8b9-4c0d-9e1f-2a3b4c5d6e7f,Car,true,,fixed_extra,100.00,reduce_term,
+e8f9a0b1-c2d3-48e9-bf5b-d6e7f8091a2b,Car loan,annuity,EUR,50000.00,2026-01-15,2026-02-15,24,15,variable,actual_365,variable,tranches,0,150,b5c6d7e8-f9a0-45b6-8c28-a3b4c5d6e7f8,WIBOR,,,false,,none,,reduce_term,
+f9a0b1c2-d3e4-49fa-806c-e7f8091a2b3c,Phone,installment_plan,EUR,3000.00,,2026-04-05,3,5,fixed,monthly,legacy,full_at_origination,0,,,,,,false,,none,,reduce_term,
 ```
 
 A `tranches` loan records each transfer in `loan_transfers.csv`; the sum may not exceed
@@ -1239,7 +1243,7 @@ deflate, duplicate names, more than 64 members, a member over 100 MiB or a total
 uncompressed, or a member (1 MiB or larger) compressed more than 200:1. Unknown member names are
 listed as warnings and ignored. A file may hold at most 1 000 000 data rows and 64 columns.
 
-## Not in the archive (format 2.6)
+## Not in the archive
 
 Members, invitations, users and their sessions, the audit log, import batches and saved
 mappings, and who created or closed what. Notification channels are exported only inside the

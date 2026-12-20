@@ -62,7 +62,8 @@ from assetboard.domain.archive import (
 )
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
-GOLDEN = FIXTURES / "workspace-archive-v2.6.zip"
+GOLDEN = FIXTURES / "workspace-archive-v2.7.zip"
+GOLDEN_V2_6 = FIXTURES / "workspace-archive-v2.6.zip"
 GOLDEN_V2_5 = FIXTURES / "workspace-archive-v2.5.zip"
 GOLDEN_V2_4 = FIXTURES / "workspace-archive-v2.4.zip"
 GOLDEN_V2_3 = FIXTURES / "workspace-archive-v2.3.zip"
@@ -567,6 +568,7 @@ def _rows() -> ArchiveRows:
                 "100.00",
                 "reduce_term",
                 None,
+                actual_365_payment_mode="fixed",
             ),
             LoanRow(
                 fixed_loan_id,
@@ -593,6 +595,7 @@ def _rows() -> ArchiveRows:
                 "",
                 "reduce_term",
                 None,
+                actual_365_payment_mode="variable",
             ),
             LoanRow(
                 plan_loan_id,
@@ -785,6 +788,13 @@ def _archive(rows: ArchiveRows | None = None) -> bytes:
 def test_archive_matches_golden_and_is_deterministic() -> None:
     assert _archive() == GOLDEN.read_bytes()
     assert _archive() == _archive()
+
+
+def test_legacy_actual_365_mode_is_used_when_an_archive_has_no_column() -> None:
+    parsed, errors = parse_archive(GOLDEN_V2_6.read_bytes())
+    assert errors == ()
+    assert parsed is not None
+    assert {row.actual_365_payment_mode for row in parsed.rows.loans} == {"legacy"}
 
 
 def test_golden_archive_keeps_the_explicit_overpayment_link() -> None:
@@ -1240,12 +1250,12 @@ def test_reader_accepts_reordered_columns_bom_defaults_and_future_minor() -> Non
     files["categories.csv"] = (
         "\ufeffname,id,kind,future\nFood,2b0e8c1e-5f7a-4c6e-9a51-3f1d2c7b9e01,expense,x\n"
     ).encode()
-    parsed, errors = parse_archive(_rewrite(files, format_version="2.7", future=True))
+    parsed, errors = parse_archive(_rewrite(files, format_version="2.8", future=True))
     assert not errors and parsed is not None
     assert parsed.rows.categories[0].treatment == "regular"
     assert parsed.rows.categories[0].sort_order == 0
     assert sorted(w.message for w in parsed.warnings) == [
-        "newer minor version: 2.7",
+        "newer minor version: 2.8",
         "unknown column: future",
         "unknown key: future",
     ]

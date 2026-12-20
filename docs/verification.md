@@ -216,7 +216,7 @@ See [Import and export](import-export.md), the [archive format reference](archiv
 Fixtures and oracles:
 
 - `tests/fixtures/workspace-archive-v*.zip` are synthetic golden archives for every released
-  format from v1.0 through v2.6. `tests/unit/test_archive.py` parses them (and compares the
+  format from v1.0 through v2.7. `tests/unit/test_archive.py` parses them (and compares the
   current writer with the newest golden); `tests/unit/test_import_archive_service.py` uploads,
   plans and applies them through the restore path; do not overwrite old fixtures when adding a
   format: add a new versioned fixture alongside them.

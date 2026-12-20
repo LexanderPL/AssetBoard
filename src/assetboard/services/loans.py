@@ -46,6 +46,7 @@ from assetboard.db.repositories import (
 from assetboard.db.repositories.base import WorkspaceScope
 from assetboard.domain.loans import (
     MAX_LOAN_RATE_BP,
+    Actual365PaymentMode,
     CostBasis,
     DayCount,
     DrawdownMode,
@@ -67,6 +68,7 @@ from assetboard.domain.loans import (
     requires_high_rate_confirmation,
     summarize_schedule,
     valid_date,
+    validate_actual_365_payment_mode,
     validate_cost_dates,
     validate_cost_rate_bp,
     validate_day_count,
@@ -176,6 +178,7 @@ class LoanView:
     payment_day: int
     rate_mode: RateMode
     day_count: DayCount
+    actual_365_payment_mode: Actual365PaymentMode
     drawdown_mode: DrawdownMode
     interest_only_months: int
     transfer_payment_gap: bool
@@ -537,7 +540,24 @@ def _target_installment(
     rate = _rate_on_or_none(timeline, loan.first_payment_date)
     if principal is None or rate is None:
         return None
-    return first_installment(principal, rate, loan.term_months, LoanKind(loan.kind))
+    start = loan.origination_date or max(checkpoint.as_of for checkpoint in checkpoints)
+    actual_days = (
+        (loan.first_payment_date - start).days
+        if loan.day_count == DayCount.ACTUAL_365.value
+        and loan.actual_365_payment_mode != Actual365PaymentMode.LEGACY.value
+        and loan.drawdown_mode == DrawdownMode.FULL_AT_ORIGINATION.value
+        and loan.interest_only_months == 0
+        and start < loan.first_payment_date
+        else None
+    )
+    return first_installment(
+        principal,
+        rate,
+        loan.term_months,
+        LoanKind(loan.kind),
+        actual_days=actual_days,
+        actual_365_payment_mode=Actual365PaymentMode(loan.actual_365_payment_mode),
+    )
 
 
 def _validate_target(
@@ -560,6 +580,8 @@ def _validate_target_terms(
     kind: LoanKind,
     currency: str,
     rate_bp: int | None,
+    actual_days: int | None = None,
+    actual_365_payment_mode: Actual365PaymentMode = Actual365PaymentMode.FIXED,
 ) -> None:
     """Reject a target total below the proposed first installment before the row is flushed.
 
@@ -576,7 +598,14 @@ def _validate_target_terms(
             raise LoanError("overpayment_amount", "missing_rate")
         if rate_bp is None:
             raise LoanError("overpayment_amount", "missing_rate")
-        installment = first_installment(Money(base_minor, currency), rate_bp, term_months, kind)
+        installment = first_installment(
+            Money(base_minor, currency),
+            rate_bp,
+            term_months,
+            kind,
+            actual_days=actual_days,
+            actual_365_payment_mode=actual_365_payment_mode,
+        )
     _validate_target(Money(target_minor, currency), installment)
 
 
@@ -737,6 +766,7 @@ def _view(
         payment_day=loan.payment_day,
         rate_mode=RateMode(loan.rate_mode),
         day_count=DayCount(loan.day_count),
+        actual_365_payment_mode=Actual365PaymentMode(loan.actual_365_payment_mode),
         drawdown_mode=DrawdownMode(loan.drawdown_mode),
         interest_only_months=loan.interest_only_months,
         transfer_payment_gap=(
@@ -1268,6 +1298,8 @@ def preview_first_installment(
     kind: LoanKind,
     rate_bp: int | None,
     installment_override: Money | None,
+    actual_days: int | None = None,
+    actual_365_payment_mode: Actual365PaymentMode = Actual365PaymentMode.FIXED,
 ) -> Money:
     """The first installment the wizard will save; the route never calculates finance itself.
 
@@ -1285,7 +1317,14 @@ def preview_first_installment(
         raise LoanError(field, code)
     if rate_bp is None:
         raise LoanError("rate_bp", "missing_rate")
-    return first_installment(base, rate_bp, term_months, kind)
+    return first_installment(
+        base,
+        rate_bp,
+        term_months,
+        kind,
+        actual_days=actual_days,
+        actual_365_payment_mode=actual_365_payment_mode,
+    )
 
 
 def create_loan(
@@ -1313,6 +1352,7 @@ def create_loan(
     overpayment_strategy: str,
     costs: Sequence[CostComponentInput] = (),
     day_count: str = "monthly",
+    actual_365_payment_mode: str = Actual365PaymentMode.FIXED,
     drawdown_mode: str = "full_at_origination",
     interest_only_months: int = 0,
 ) -> UUID:
@@ -1366,6 +1406,7 @@ def create_loan(
             currency=currency,
         )
         wanted_day_count = validate_day_count(day_count)
+        payment_mode = validate_actual_365_payment_mode(actual_365_payment_mode)
         try:
             wanted_drawdown_mode = DrawdownMode(drawdown_mode)
         except ValueError:
@@ -1404,6 +1445,15 @@ def create_loan(
             kind=wanted_kind,
             currency=currency,
             rate_bp=rate_bp,
+            actual_days=(
+                (first_date - start).days
+                if wanted_day_count is DayCount.ACTUAL_365
+                and payment_mode is not Actual365PaymentMode.LEGACY
+                and wanted_drawdown_mode is DrawdownMode.FULL_AT_ORIGINATION
+                and interest_only_months == 0
+                else None
+            ),
+            actual_365_payment_mode=payment_mode,
         )
         validated_costs = _validated_cost_inputs(costs, start=start, currency=currency)
         loan = LoanRepository(session, ctx).create(
@@ -1417,6 +1467,7 @@ def create_loan(
             payment_day=day,
             rate_mode=wanted_rate_mode.value,
             day_count=wanted_day_count.value,
+            actual_365_payment_mode=payment_mode.value,
             drawdown_mode=wanted_drawdown_mode.value,
             interest_only_months=interest_only_months,
             margin_bp=margin,
@@ -1461,6 +1512,15 @@ def create_loan(
                 loan.id,
                 {"component_id": str(component.id), "mode": cost_mode},
             )
+        if (
+            wanted_day_count is DayCount.ACTUAL_365
+            and wanted_kind is LoanKind.ANNUITY
+            and payment_mode is Actual365PaymentMode.FIXED
+            and override_minor is None
+        ):
+            _validate_transfer_schedule(
+                session, ctx, loan, date_field="first_payment_date", not_before=start
+            )
         _audit(
             session,
             ctx,
@@ -1500,6 +1560,7 @@ def update_loan_terms(
     margin_bp: int | None = None,
     high_rate_confirmed: bool = False,
     day_count: str | None = None,
+    actual_365_payment_mode: str | None = None,
     interest_only_months: int | None = None,
 ) -> None:
     require_role(ctx, Role.EDITOR)
@@ -1510,6 +1571,11 @@ def update_loan_terms(
         loan = _get_active_loan(session, ctx, loan_id)
         wanted_day_count = validate_day_count(
             day_count if day_count is not None else loan.day_count
+        )
+        payment_mode = validate_actual_365_payment_mode(
+            actual_365_payment_mode
+            if actual_365_payment_mode is not None
+            else loan.actual_365_payment_mode
         )
         entry = _entry_path(loan)
         checkpoints = LoanBalanceCheckpointRepository(session, ctx).for_loan(loan.id)
@@ -1613,6 +1679,15 @@ def update_loan_terms(
             kind=wanted_kind,
             currency=currency,
             rate_bp=_rate_on_or_none(timeline, first_date),
+            actual_days=(
+                (first_date - start).days
+                if wanted_day_count is DayCount.ACTUAL_365
+                and payment_mode is not Actual365PaymentMode.LEGACY
+                and loan.drawdown_mode == DrawdownMode.FULL_AT_ORIGINATION.value
+                and wanted_interest_only == 0
+                else None
+            ),
+            actual_365_payment_mode=payment_mode,
         )
         if entry == "current":
             assert balance_date is not None
@@ -1638,6 +1713,7 @@ def update_loan_terms(
             reference_rate_id=rate_id,
             margin_bp=margin,
             day_count=wanted_day_count.value,
+            actual_365_payment_mode=payment_mode.value,
             interest_only_months=wanted_interest_only,
         )
         _validate_rate_timeline(session, ctx, loan, first_payment_date=first_date)
@@ -1928,7 +2004,12 @@ def _validate_transfer_sum(
 
 
 def _validate_transfer_schedule(
-    session: Session, ctx: Context, loan: Loan, *, date_field: str = "date"
+    session: Session,
+    ctx: Context,
+    loan: Loan,
+    *,
+    date_field: str = "date",
+    not_before: date | None = None,
 ) -> None:
     """Build the projection after a transfer write so the final row still clears."""
     from assetboard.services import loan_schedule
@@ -1936,7 +2017,7 @@ def _validate_transfer_schedule(
     today = ctx.clock.today(ctx.workspace.timezone)
     view = _load_loan_view(session, ctx, loan, today)
     try:
-        inputs = loan_schedule.schedule_inputs_from_view(view, today)
+        inputs = loan_schedule.schedule_inputs_from_view(view, max(today, not_before or today))
         loan_schedule.build_inputs_schedule(inputs)
     except (ScheduleError, LoanValidationError) as exc:
         code = getattr(exc, "code", "invalid_schedule")

@@ -4720,6 +4720,9 @@ msgstr "Podaj kwotę w walucie obszaru roboczego."
 msgid "Choose a valid interest calculation."
 msgstr "Wybierz prawidłowy sposób naliczania odsetek."
 
+msgid "Choose a valid Actual/365 installment."
+msgstr "Wybierz prawidłowy sposób obliczania raty przy Rzeczywiste/365."
+
 msgid "Choose how the loan is paid out."
 msgstr "Wybierz sposób wypłaty kredytu."
 
@@ -10713,6 +10716,44 @@ msgstr "Annuitetowy"
 msgid "Equal principal"
 msgstr "Równy kapitał"
 
+msgid "Actual/365"
+msgstr "Rzeczywiste/365"
+
+msgid "Monthly (12 equal periods)"
+msgstr "Miesięcznie (12 równych okresów)"
+
+msgid "Fixed installment"
+msgstr "Stała rata"
+
+msgid "Variable installment"
+msgstr "Zmienna rata"
+
+msgid "Keep existing calculation"
+msgstr "Zachowaj dotychczasowe obliczanie rat"
+
+msgid "Interest calculation"
+msgstr "Naliczanie odsetek"
+
+msgid ""
+"Monthly uses one twelfth of the annual rate each month. Actual/365 uses "
+"the real days in each period."
+msgstr ""
+"Miesięcznie: jedna dwunasta rocznej stopy w każdym miesiącu. "
+"Rzeczywiste/365: rzeczywista liczba dni w każdym okresie."
+
+msgid "Actual/365 installment"
+msgstr "Rata przy Rzeczywiste/365"
+
+msgid ""
+"For annuities using Actual/365. A fixed installment adjusts principal to "
+"cover daily interest. A variable installment adds daily interest to the "
+"monthly principal."
+msgstr ""
+"Dotyczy kredytów annuitetowych korzystających z metody Rzeczywiste/365. "
+"Przy stałej racie część kapitałowa zmienia się zależnie od odsetek "
+"dziennych. Przy zmiennej racie odsetki dzienne doliczane są do "
+"miesięcznej części kapitałowej."
+
 msgid "Repaid principal"
 msgstr "Spłacony kapitał"
 
@@ -11217,22 +11258,6 @@ msgstr "Cała kwota przy uruchomieniu"
 
 msgid "Paid out in tranches"
 msgstr "Wypłacany w transzach"
-
-msgid "Interest calculation"
-msgstr "Naliczanie odsetek"
-
-msgid "Monthly (12 equal periods)"
-msgstr "Miesięcznie (12 równych okresów)"
-
-msgid "Actual/365"
-msgstr "Rzeczywiste/365"
-
-msgid ""
-"Monthly uses one twelfth of the annual rate each month. Actual/365 uses "
-"the real days in each period."
-msgstr ""
-"Miesięcznie: jedna dwunasta rocznej stopy w każdym miesiącu. "
-"Rzeczywiste/365: rzeczywista liczba dni w każdym okresie."
 
 #, python-format
 msgid "Starting balance (%(currency)s)"

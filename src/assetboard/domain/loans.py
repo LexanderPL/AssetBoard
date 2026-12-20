@@ -181,17 +181,27 @@ def _round_minor(value: Decimal, currency: str, minor_unit: int | None = None) -
     return int(value.scaleb(minor_unit).to_integral_value(rounding=ROUND_HALF_UP))
 
 
+class Actual365PaymentMode(StrEnum):
+    FIXED = "fixed"
+    VARIABLE = "variable"
+    LEGACY = "legacy"
+
+
 def first_installment(
     principal: Money,
     annual_rate_bp: int,
     term_months: int,
     kind: LoanKind,
+    *,
+    actual_days: int | None = None,
+    actual_365_payment_mode: Actual365PaymentMode = Actual365PaymentMode.FIXED,
 ) -> Money:
     """The first monthly installment for an annuity or equal-principal loan.
 
     Annuity: ``P * r / (1 - (1 + r)^-n)`` with ``r = annual_rate / 12``. Equal principal:
     ``P / n + P * r``. Each result is rounded half up once to the currency's minor unit, matching
-    the schedule engine's per-component rounding. This is the only finance calculation in F7.1.
+    the schedule engine's per-component rounding. A daily first period can replace monthly
+    interest on a variable installment, equal principal or the final payment.
     """
     validate_rate_bp(annual_rate_bp)
     validate_term_months(term_months)
@@ -200,11 +210,32 @@ def first_installment(
     with localcontext() as context:
         context.prec = max(context.prec, 40)
         amount = principal.to_decimal()
+        monthly_rate = _monthly_rate(annual_rate_bp)
         if kind is LoanKind.EQUAL_PRINCIPAL:
-            payment = amount / Decimal(term_months) + amount * _monthly_rate(annual_rate_bp)
+            payment = amount / Decimal(term_months) + amount * monthly_rate
         else:
             payment = _annuity_payment_decimal(amount, annual_rate_bp, term_months)
-        minor = _round_minor(payment, principal.currency)
+        if actual_days is None:
+            minor = _round_minor(payment, principal.currency)
+        else:
+            if actual_days <= 0:
+                raise LoanValidationError("first_payment_date", "invalid_first_payment")
+            interest = _half_up(principal.amount_minor, annual_rate_bp * actual_days, 3_650_000)
+            if term_months == 1:
+                minor = principal.amount_minor + interest
+            elif kind is LoanKind.ANNUITY and actual_365_payment_mode is Actual365PaymentMode.FIXED:
+                minor = _round_minor(payment, principal.currency)
+            else:
+                minor = (
+                    _annuity_principal_minor(
+                        amount,
+                        monthly_rate,
+                        payment,
+                        principal.currency,
+                        minor_unit_for(principal.currency),
+                    )
+                    + interest
+                )
     if not 0 < minor <= MAX_AMOUNT_MINOR:
         raise LoanValidationError("principal", "invalid_principal")
     return Money(minor, principal.currency)
@@ -247,6 +278,15 @@ def validate_day_count(value: DayCount | str) -> DayCount:
         return DayCount(value)
     except ValueError:
         raise LoanValidationError("day_count", "invalid_day_count") from None
+
+
+def validate_actual_365_payment_mode(value: Actual365PaymentMode | str) -> Actual365PaymentMode:
+    try:
+        return Actual365PaymentMode(value)
+    except ValueError:
+        raise LoanValidationError(
+            "actual_365_payment_mode", "invalid_actual_365_payment_mode"
+        ) from None
 
 
 class ScheduleError(ValueError):
@@ -366,6 +406,7 @@ class LoanTerms:
     overpayment_amount: Money | None
     drawdown_mode: DrawdownMode | str = DrawdownMode.FULL_AT_ORIGINATION
     interest_only_months: int = 0
+    actual_365_payment_mode: Actual365PaymentMode | str = Actual365PaymentMode.FIXED
 
 
 @dataclass(frozen=True, slots=True)
@@ -1139,10 +1180,11 @@ def build_schedule(
     except ValueError:
         raise LoanValidationError("strategy", "invalid_strategy") from None
     overpayment_mode = OverpaymentMode(terms.overpayment_mode)
-    try:
-        wanted_day_count = DayCount(day_count)
-    except ValueError:
-        raise LoanValidationError("day_count", "invalid_day_count") from None
+    wanted_day_count = validate_day_count(day_count)
+    payment_mode = validate_actual_365_payment_mode(terms.actual_365_payment_mode)
+    fixed_daily_payment = (
+        wanted_day_count is DayCount.ACTUAL_365 and payment_mode is Actual365PaymentMode.FIXED
+    )
     valid_date(anchor.date, "anchor_date")
     valid_date(as_of, "as_of")
     _require_currency(anchor.balance, terms.currency, "anchor")
@@ -1196,7 +1238,7 @@ def build_schedule(
     if continuation is not None:
         if kind is LoanKind.EQUAL_PRINCIPAL:
             base_equal_principal = continuation.equal_principal_minor
-        elif wanted_strategy is OverpaymentStrategy.REDUCE_TERM:
+        elif fixed_daily_payment or wanted_strategy is OverpaymentStrategy.REDUCE_TERM:
             annuity_payment = continuation.held_annuity_payment
     annuity_growth: dict[int, tuple[int, Decimal]] = {}
     monthly_rates: dict[int, Decimal] = {}
@@ -1331,10 +1373,14 @@ def build_schedule(
                                     payment_decimal * monthly_rate / (Decimal(1) - growth)
                                 )
                         recompute_next = False
-                        if rate_changed:
-                            hold_payment = False
+                        hold_payment = fixed_daily_payment or (hold_payment and not rate_changed)
                     assert annuity_payment is not None
-                    if tranched:
+                    if fixed_daily_payment:
+                        principal = _round_minor(annuity_payment, currency, minor_unit) - interest
+                    elif tranched and (
+                        wanted_day_count is DayCount.MONTHLY
+                        or payment_mode is Actual365PaymentMode.LEGACY
+                    ):
                         interest_decimal = Decimal(interest).scaleb(-minor_unit)
                         principal = _round_minor(
                             annuity_payment - interest_decimal, currency, minor_unit

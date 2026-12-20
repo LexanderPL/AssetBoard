@@ -121,6 +121,10 @@ class Loan(IdMixin, TimestampMixin, WorkspaceScopedMixin, Base):
         CheckConstraint("rate_mode IN ('fixed', 'variable')", name="rate_mode_valid"),
         CheckConstraint("day_count IN ('monthly', 'actual_365')", name="day_count_valid"),
         CheckConstraint(
+            "actual_365_payment_mode IN ('fixed', 'variable', 'legacy')",
+            name="actual_365_payment_mode_valid",
+        ),
+        CheckConstraint(
             "drawdown_mode IN ('full_at_origination', 'tranches')",
             name="drawdown_mode_valid",
         ),
@@ -200,6 +204,9 @@ class Loan(IdMixin, TimestampMixin, WorkspaceScopedMixin, Base):
     rate_mode: Mapped[str] = mapped_column(String(16), nullable=False)
     day_count: Mapped[str] = mapped_column(
         String(16), nullable=False, default="monthly", server_default="monthly"
+    )
+    actual_365_payment_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="fixed", server_default="fixed"
     )
     drawdown_mode: Mapped[str] = mapped_column(
         String(24),

@@ -17,6 +17,8 @@ from starlette.responses import RedirectResponse, Response
 from assetboard.db.repositories import NotFound
 from assetboard.domain.loans import (
     HIGH_RATE_CONFIRMATION_BP,
+    Actual365PaymentMode,
+    DayCount,
     LoanKind,
     LoanValidationError,
     OverpaymentMode,
@@ -26,8 +28,10 @@ from assetboard.domain.loans import (
     clean_loan_name,
     latest_value_on_or_before,
     payment_date_matches_day,
+    validate_actual_365_payment_mode,
     validate_cost_dates,
     validate_cost_rate_bp,
+    validate_day_count,
     validate_payment_day,
     validate_term_months,
 )
@@ -116,6 +120,7 @@ ERRORS = {
     "invalid_entry_path": _("Choose how you want to enter the loan."),
     "invalid_currency": _("Enter the amount in the workspace currency."),
     "invalid_day_count": _("Choose a valid interest calculation."),
+    "invalid_actual_365_payment_mode": _("Choose a valid Actual/365 installment."),
     "invalid_drawdown_mode": _("Choose how the loan is paid out."),
     "drawdown_requires_original": _(
         "A tranched loan needs an original principal and original terms."
@@ -271,6 +276,8 @@ WIZARD_FIELDS = (
     "term_months",
     "payment_day",
     "rate_mode",
+    "day_count",
+    "actual_365_payment_mode",
     "fixed_rate_percent",
     "reference_rate_id",
     "margin_percent",
@@ -300,6 +307,8 @@ STEP_FIELDS: dict[int, tuple[str, ...]] = {
     ),
     3: (
         "rate_mode",
+        "day_count",
+        "actual_365_payment_mode",
         "fixed_rate_percent",
         "reference_rate_id",
         "margin_percent",
@@ -433,6 +442,8 @@ def _wizard_values(raw: dict[str, str]) -> dict[str, str]:
         "entry_path": "original",
         "kind": "annuity",
         "rate_mode": "fixed",
+        "day_count": DayCount.MONTHLY.value,
+        "actual_365_payment_mode": Actual365PaymentMode.FIXED.value,
         "overpayment_mode": "none",
         "overpayment_strategy": "reduce_term",
         "drawdown_mode": "full_at_origination",
@@ -595,6 +606,8 @@ def _check_step(
             raise loans.LoanError("first_payment_date", "invalid_first_payment")
         return False
     if step == 3:
+        validate_day_count(values["day_count"])
+        validate_actual_365_payment_mode(values["actual_365_payment_mode"])
         mode = _rate_mode(values.get("rate_mode", ""))
         start = _wizard_start(values)
         if start is None:
@@ -641,6 +654,8 @@ class _WizardCore:
     first_payment_date: date
     start: date
     rate_mode: RateMode
+    day_count: DayCount
+    actual_365_payment_mode: Actual365PaymentMode
     fixed_rate_bp: int | None
     reference_rate_name: str | None
     margin_bp: int | None
@@ -673,6 +688,7 @@ def _wizard_core(
     if start is None:
         raise loans.LoanError("rate_mode", "invalid_date")
     mode = _rate_mode(values.get("rate_mode", ""))
+    day_count = validate_day_count(values["day_count"])
     fixed_rate: int | None = None
     margin: int | None = None
     reference_name: str | None = None
@@ -690,7 +706,8 @@ def _wizard_core(
         if reference is None:
             raise loans.LoanError("reference_rate_id", "invalid_reference_rate")
         reference_value = latest_value_on_or_before(
-            [(row.effective_from, row.value_bp) for row in reference.values], start
+            [(row.effective_from, row.value_bp) for row in reference.values],
+            first if day_count is DayCount.ACTUAL_365 else start,
         )
         if reference_value is None:
             raise loans.LoanError("reference_rate_id", "missing_reference_value")
@@ -708,6 +725,8 @@ def _wizard_core(
         first_payment_date=first,
         start=start,
         rate_mode=mode,
+        day_count=day_count,
+        actual_365_payment_mode=validate_actual_365_payment_mode(values["actual_365_payment_mode"]),
         fixed_rate_bp=fixed_rate,
         reference_rate_name=reference_name,
         margin_bp=margin,
@@ -726,6 +745,8 @@ def _wizard_core_review(core: _WizardCore) -> dict[str, object]:
         "drawdown_mode": core.drawdown_mode,
         "interest_only_months": core.interest_only_months,
         "rate_mode": core.rate_mode,
+        "day_count": core.day_count,
+        "actual_365_payment_mode": core.actual_365_payment_mode,
         "fixed_rate_bp": core.fixed_rate_bp,
         "reference_rate_name": core.reference_rate_name,
         "margin_bp": core.margin_bp,
@@ -742,6 +763,12 @@ def _preview_installment(core: _WizardCore, override: Money | None) -> Money:
         kind=core.kind,
         rate_bp=core.effective_rate_bp,
         installment_override=override,
+        actual_days=(
+            (core.first_payment_date - core.start).days
+            if core.day_count is DayCount.ACTUAL_365 and core.drawdown_mode != "tranches"
+            else None
+        ),
+        actual_365_payment_mode=core.actual_365_payment_mode,
     )
 
 
@@ -929,6 +956,7 @@ def _loan_values_from_view(view: loans.LoanView, locale: str) -> dict[str, str]:
         "interest_only_months": str(view.interest_only_months),
         "payment_day": str(view.payment_day),
         "day_count": view.day_count.value,
+        "actual_365_payment_mode": view.actual_365_payment_mode.value,
         "drawdown_mode": view.drawdown_mode.value,
         "installment_override": amount(view.installment_override),
     }
@@ -1221,6 +1249,8 @@ async def loan_new_step(request: Request, ctx: CurrentContext) -> Response:
             ),
             overpayment_strategy=values["overpayment_strategy"],
             costs=_wizard_costs(values, request.state.locale, ctx.workspace.base_currency),
+            day_count=values["day_count"],
+            actual_365_payment_mode=values["actual_365_payment_mode"],
             drawdown_mode=values.get("drawdown_mode", "full_at_origination"),
             interest_only_months=_integer(
                 values.get("interest_only_months", "0") or "0", "interest_only_months"
@@ -2942,6 +2972,7 @@ async def loan_update(request: Request, ctx: CurrentContext, loan_id: UUID) -> R
             margin_bp=_percent(values, "margin_percent", request.state.locale),
             high_rate_confirmed=values.get("high_rate_confirmed") == "1",
             day_count=values.get("day_count") or None,
+            actual_365_payment_mode=values.get("actual_365_payment_mode") or None,
             interest_only_months=_integer(
                 values.get("interest_only_months", "0") or "0", "interest_only_months"
             ),
@@ -2960,6 +2991,7 @@ async def loan_update(request: Request, ctx: CurrentContext, loan_id: UUID) -> R
                 "reference_rates": rates.rates,
                 "values": {**_loan_values_from_view(view, request.state.locale), **values},
                 "error": _error(request, code),
+                "error_field": exc.field,
                 "target_error": code == "target_below_installment",
                 "high_rate": code == "high_rate_confirmation_required",
                 "can_edit": True,

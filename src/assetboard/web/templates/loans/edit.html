@@ -2,7 +2,7 @@
 {% from "macros/components.html" import csrf_input with context %}
 {% from "loans/_tabs.html" import tabs with context %}
 {% from "loans/_loan_tabs.html" import loan_tabs with context %}
-{% from "loans/_macros.html" import overpayment_label with context %}
+{% from "loans/_macros.html" import overpayment_label, interest_calculation_fields with context %}
 {% block title %}{{ _("Edit loan") }} · {{ app_name }}{% endblock %}
 {% block heading %}{{ _("Edit loan") }}{% endblock %}
 {% block content %}
@@ -38,10 +38,7 @@
     </fieldset>
     <label class="grid max-w-md gap-1 text-sm font-medium">{{ _("Interest-only months") }}<input name="interest_only_months" type="number" min="0" max="599" value="{{ values.get('interest_only_months', '0') }}" class="{{ input_class }} font-normal"><span class="text-xs text-muted">{{ _("Included in the term; 0 starts repaying principal immediately.") }}</span></label>
     <p class="text-sm text-muted">{{ _("Payout: %(mode)s. Use Settings → Transfers for tranches.", mode=_("Full amount at origination") if values.get('drawdown_mode', 'full_at_origination') == 'full_at_origination' else _("Paid out in tranches")) }}</p>
-    <label class="grid max-w-md gap-1 text-sm font-medium">{{ _("Interest calculation") }}<select name="day_count" class="form-select py-2 font-normal">
-      <option value="monthly"{% if values.get('day_count', 'monthly') == 'monthly' %} selected{% endif %}>{{ _("Monthly (12 equal periods)") }}</option>
-      <option value="actual_365"{% if values.get('day_count') == 'actual_365' %} selected{% endif %}>{{ _("Actual/365") }}</option>
-    </select><span class="text-xs text-muted">{{ _("Monthly uses one twelfth of the annual rate each month. Actual/365 uses the real days in each period.") }}</span></label>
+    {{ interest_calculation_fields(values, legacy=loan.actual_365_payment_mode.value == "legacy", change_kind=true, error_field=error_field, error=error) }}
     {% if loan.entry_path == "current" %}
     <div class="grid gap-4 sm:grid-cols-2">
       <label class="grid gap-1 text-sm font-medium">{{ _("Starting balance (%(currency)s)", currency=loan.currency) }}<input name="current_balance" value="{{ values.get('current_balance', '') }}" inputmode="decimal" required class="{{ input_class }} font-normal"></label>

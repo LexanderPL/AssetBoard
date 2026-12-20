@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from csv import DictReader
 from datetime import date
 from uuid import UUID
 
+import pytest
 from sqlalchemy import delete, select
 
 from assetboard.db.models.loans import (
@@ -191,6 +193,78 @@ def test_wizard_final_step_reviews_the_loan_and_its_first_installment(owner):
     assert "data-review-costs" in response.text and "Property insurance" in response.text
     assert "data-review-first-installment>€1,703.37<" in response.text
     assert "data-wizard-save-add" in response.text
+
+
+@pytest.mark.parametrize(
+    ("mode_fields", "saved_mode", "installment"),
+    [
+        ({}, "fixed", "€5,318.47"),
+        ({"actual_365_payment_mode": "variable"}, "variable", "€5,329.98"),
+    ],
+)
+@pytest.mark.parametrize("entry_path", ["original", "current"])
+def test_wizard_saves_actual_365_payment_mode(
+    owner, mode_fields, saved_mode, installment, entry_path
+):
+    data = _wizard_data(
+        entry_path=entry_path,
+        day_count="actual_365",
+        principal_original="150,000.00" if entry_path == "current" else "120,000.00",
+        origination_date="" if entry_path == "current" else "2026-01-01",
+        current_balance="120,000.00" if entry_path == "current" else "",
+        balance_date="2026-01-01" if entry_path == "current" else "",
+        fixed_rate_percent="6",
+        term_months="24",
+        **mode_fields,
+    )
+    review = _step(owner, data, 3)
+    assert review.status_code == 200
+    assert "data-review-day-count>Actual/365<" in review.text
+    assert f"data-review-first-installment>{installment}<" in review.text
+    saved = _step(owner, data, 4)
+    assert saved.status_code == 303, saved.text
+    with owner.db() as session:
+        loan = session.scalars(select(Loan).where(Loan.workspace_id == owner.home_id)).one()
+        assert loan.day_count == "actual_365"
+        assert loan.actual_365_payment_mode == saved_mode
+        loan_id = loan.id
+    settings = owner.client.get(saved.headers["location"])
+    assert f"data-actual-365-payment>{saved_mode.title()} installment<" in settings.text
+    schedule = owner.client.get(f"/loans/{loan_id}/schedule.csv")
+    assert schedule.status_code == 200
+    first = next(DictReader(schedule.text.splitlines()))
+    assert first["interest"] == "611.51"
+    assert first["total"] == installment.replace("€", "").replace(",", "")
+
+
+def test_edit_keeps_legacy_until_an_actual_365_mode_is_selected(owner):
+    data = _wizard_data(
+        day_count="actual_365",
+        principal_original="120,000.00",
+        fixed_rate_percent="6",
+        term_months="24",
+    )
+    loan_id = _create_original(owner, **data)
+    with owner.db() as session:
+        loan = session.get(Loan, UUID(loan_id))
+        assert loan is not None
+        loan.actual_365_payment_mode = "legacy"
+        session.commit()
+
+    url = f"/loans/{loan_id}/edit"
+    edit = owner.client.get(url)
+    assert 'value="legacy" selected>Keep existing calculation<' in edit.text
+    assert owner.post(url, data).status_code == 303
+    with owner.db() as session:
+        loan = session.get(Loan, UUID(loan_id))
+        assert loan is not None and loan.actual_365_payment_mode == "legacy"
+    invalid = owner.post(url, {**data, "actual_365_payment_mode": "other"})
+    assert invalid.status_code == 400
+    assert "Choose a valid Actual/365 installment." in invalid.text
+    assert owner.post(url, {**data, "actual_365_payment_mode": "fixed"}).status_code == 303
+    with owner.db() as session:
+        loan = session.get(Loan, UUID(loan_id))
+        assert loan is not None and loan.actual_365_payment_mode == "fixed"
 
 
 def test_wizard_review_uses_the_current_balance_and_an_override(owner):

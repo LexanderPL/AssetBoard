@@ -62,7 +62,7 @@ def _crlf(text: str) -> bytes:
 
 def _documented(body: str) -> set[str]:
     """Column or key names listed in the section's table (``| `name` | ...``)."""
-    return set(re.findall(r"^\| `([a-z_]+)` \|", body, flags=re.MULTILINE))
+    return set(re.findall(r"^\| `([a-z_][a-z0-9_]*)` \|", body, flags=re.MULTILINE))
 
 
 @pytest.fixture(scope="module")

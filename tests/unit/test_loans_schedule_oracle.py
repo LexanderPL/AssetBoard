@@ -7,8 +7,11 @@ import numpy_financial as npf
 import pytest
 
 from assetboard.domain.loans import (
+    Actual365PaymentMode,
     CostPeriod,
     DayCount,
+    Drawdown,
+    DrawdownMode,
     LoanKind,
     LoanTerms,
     OneOffOverpayment,
@@ -66,6 +69,145 @@ def test_annuity_matches_numpy_financial_row_by_row() -> None:
         )
         assert payment == pytest.approx(float(interest + principal), abs=1e-9)
         assert row.closing == row.opening - row.principal
+    assert schedule.rows[-1].closing.amount_minor == 0
+
+
+@pytest.mark.parametrize("drawdown_mode", list(DrawdownMode))
+@pytest.mark.parametrize("mode", list(Actual365PaymentMode))
+@pytest.mark.parametrize("override", [None, Money(525_000, "EUR")])
+def test_actual_365_annuity_matches_calendar_and_numpy_financial(
+    drawdown_mode: DrawdownMode, mode: Actual365PaymentMode, override: Money | None
+) -> None:
+    start = date(2023, 1, 1)
+    original = Money(12_000_000, "EUR")
+    terms = LoanTerms(
+        kind=LoanKind.ANNUITY,
+        currency="EUR",
+        principal_original=original,
+        origination_date=start,
+        first_payment_date=date(2023, 2, 1),
+        term_months=24,
+        payment_day=1,
+        installment_override=override,
+        overpayment_mode=OverpaymentMode.NONE,
+        overpayment_amount=None,
+        drawdown_mode=drawdown_mode,
+        actual_365_payment_mode=mode,
+    )
+    schedule = build_schedule(
+        terms,
+        [RatePeriod(start, 600)],
+        [],
+        [],
+        ScheduleAnchor(start, original),
+        start,
+        OverpaymentStrategy.REDUCE_TERM,
+        DayCount.ACTUAL_365,
+        [Drawdown(start, original)] if drawdown_mode is DrawdownMode.TRANCHES else [],
+    )
+
+    nominal = _minor_from_float(npf.pmt(0.06 / 12, 24, -120_000))
+    assert nominal == 531_847
+    expected_balance = original.amount_minor
+    previous_due = start
+    periods = set()
+    assert len(schedule.rows) == 24
+    for index, row in enumerate(schedule.rows, start=1):
+        due = date(2023 + index // 12, index % 12 + 1, 1)
+        days = (due - previous_due).days
+        periods.add(days)
+        interest = int(
+            (Decimal(expected_balance) * Decimal("0.06") * days / 365).quantize(
+                Decimal("1"), rounding=ROUND_HALF_UP
+            )
+        )
+        if index == 24:
+            principal = expected_balance
+        elif override is not None:
+            principal = override.amount_minor - interest
+        elif mode is Actual365PaymentMode.FIXED:
+            principal = nominal - interest
+        elif mode is Actual365PaymentMode.LEGACY and drawdown_mode is DrawdownMode.TRANCHES:
+            principal = (
+                _minor_from_float(npf.pmt(0.06 / 12, 25 - index, -expected_balance / 100))
+                - interest
+            )
+        else:
+            principal = _minor_from_float(
+                npf.ppmt(0.06 / 12, 1, 25 - index, -expected_balance / 100)
+            )
+        expected_balance -= principal
+        assert row.date == due
+        assert row.interest.amount_minor == interest
+        assert row.principal.amount_minor == principal
+        assert row.installment_total.amount_minor == principal + interest
+        assert row.closing.amount_minor == expected_balance
+        previous_due = due
+    assert periods == {28, 29, 30, 31}
+    assert schedule.rows[0].interest.amount_minor == 61_151
+    if override is None:
+        subtract_daily_interest = mode is Actual365PaymentMode.FIXED or (
+            mode is Actual365PaymentMode.LEGACY and drawdown_mode is DrawdownMode.TRANCHES
+        )
+        assert schedule.rows[0].principal.amount_minor == (
+            470_696 if subtract_daily_interest else 471_847
+        )
+    assert expected_balance == 0
+
+
+def test_fixed_actual_365_annuity_reprices_after_a_draw_and_rate_change() -> None:
+    start = date(2026, 1, 1)
+    original = Money(12_000_000, "EUR")
+    first_draw = Money(8_000_000, "EUR")
+    second_draw = Money(4_000_000, "EUR")
+    second_draw_date = date(2026, 2, 15)
+    rate_change = date(2026, 4, 1)
+    terms = LoanTerms(
+        kind=LoanKind.ANNUITY,
+        currency="EUR",
+        principal_original=original,
+        origination_date=start,
+        first_payment_date=date(2026, 2, 1),
+        term_months=24,
+        payment_day=1,
+        installment_override=None,
+        overpayment_mode=OverpaymentMode.NONE,
+        overpayment_amount=None,
+        drawdown_mode=DrawdownMode.TRANCHES,
+        actual_365_payment_mode=Actual365PaymentMode.FIXED,
+    )
+    schedule = build_schedule(
+        terms,
+        [RatePeriod(start, 600), RatePeriod(rate_change, 720)],
+        [],
+        [],
+        ScheduleAnchor(start, first_draw),
+        start,
+        OverpaymentStrategy.REDUCE_TERM,
+        DayCount.ACTUAL_365,
+        [Drawdown(start, first_draw), Drawdown(second_draw_date, second_draw)],
+    )
+    first, after_draw, after_rate, following = schedule.rows[:4]
+    assert first.installment_total.amount_minor == _minor_from_float(
+        npf.pmt(0.06 / 12, 24, -80_000)
+    )
+    after_draw_balance = (first.closing.amount_minor + second_draw.amount_minor) / 100
+    assert after_draw.installment_total.amount_minor == _minor_from_float(
+        npf.pmt(0.06 / 12, 23, -after_draw_balance)
+    )
+    # February has 14 days with each balance. March ends on the rate-change date.
+    interest_after_draw = (
+        Decimal(first.closing.amount_minor * 28 + second_draw.amount_minor * 14)
+        * Decimal("0.06")
+        / 365
+    )
+    assert after_draw.interest.amount_minor == int(
+        interest_after_draw.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    )
+    assert after_rate.installment_total.amount_minor == _minor_from_float(
+        npf.pmt(0.072 / 12, 22, -after_draw.closing.amount_minor / 100)
+    )
+    assert following.installment_total == after_rate.installment_total
     assert schedule.rows[-1].closing.amount_minor == 0
 
 
