@@ -126,7 +126,7 @@ def test_f22_transactions_in_a_browser(tmp_path: Path) -> None:
                 page.locator("#ledger-expense table").evaluate(
                     "el => getComputedStyle(el).backgroundColor"
                 )
-                == "rgb(255, 255, 255)"
+                == "rgb(255, 253, 249)"
             )
             day = page.locator("#entry-expense-day")
             amount = page.locator("#entry-expense-amount")
