@@ -7399,6 +7399,9 @@ msgstr "Importy oczekujące na zastosowanie"
 msgid "Add an expense category and an entry to see this chart."
 msgstr "Dodaj kategorię wydatków i wpis, aby zobaczyć ten wykres."
 
+msgid "This month"
+msgstr "Ten miesiąc"
+
 msgid "Add an income category and an entry to see this chart."
 msgstr "Dodaj kategorię przychodów i wpis, aby zobaczyć ten wykres."
 
@@ -13973,9 +13976,6 @@ msgstr "Najbliższy termin"
 msgid "Create an expense category first."
 msgstr "Najpierw dodaj kategorię wydatków."
 
-msgid "Add entry"
-msgstr "Dodaj wpis"
-
 msgid "Reopen it on the month page."
 msgstr "Można go ponownie otworzyć na stronie miesiąca."
 
@@ -16897,4 +16897,7 @@ msgstr "Usuń obszar roboczy…"
 
 #~ msgid "Price source"
 #~ msgstr "Źródło ceny"
+
+#~ msgid "Add entry"
+#~ msgstr "Dodaj wpis"
 

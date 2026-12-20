@@ -2,7 +2,7 @@
 {# The saved profile theme is the server-rendered default; theme.js (in <head>, before the body
    paints) applies this device's toggle override, if any. #}
 {% set saved_theme = web_session.theme if web_session else "system" %}
-<html lang="{{ locale }}" class="h-full{% if saved_theme == 'dark' %} dark{% endif %}"{% if saved_theme != 'system' %} data-theme="{{ saved_theme }}"{% endif %} data-pwa-root="{{ scoped_url(request, 'home') }}" data-pwa-version="{{ app_version }}">
+<html lang="{{ locale }}" class="h-full{% if saved_theme == 'dark' %} dark{% endif %}"{% if saved_theme != 'system' %} data-theme="{{ saved_theme }}"{% endif %}{% if compact_title is defined %} data-design-draft{% endif %} data-pwa-root="{{ scoped_url(request, 'home') }}" data-pwa-version="{{ app_version }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -81,7 +81,7 @@
         {% endif %}
         {% set compact = compact_title is defined %}
         {% set repeat_workspace = compact and workspace_nav and workspace_nav.current.name == compact_title %}
-        <div class="{{ 'mb-5' if compact else 'mb-8' }} flex items-start gap-3 sm:gap-4">
+        <div class="{{ 'draft-page-header mb-6' if compact else 'mb-8' }} flex items-start gap-3 sm:gap-4">
           <header class="flex min-w-0 flex-1 flex-col gap-4{% if compact %} md:flex-row md:items-center md:justify-between{% endif %}">
             <div class="min-w-0">
               {% if workspace_nav %}<p class="{% if repeat_workspace %}sr-only{% elif compact %}truncate text-xs font-medium text-muted {% else %}truncate text-xs font-semibold uppercase tracking-[0.18em] text-primary-ink {% endif %}" data-current-workspace>{{ workspace_nav.current.name }}</p>{% endif %}

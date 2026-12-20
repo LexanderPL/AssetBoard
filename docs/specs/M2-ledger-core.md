@@ -750,8 +750,9 @@ Add an index review note to the PR (EXPLAIN for the main filters).
 ## F2.7 Navigation restructure: Home, Month, Transactions, History
 
 **Transactions prototype (#501, pending owner review).** The month appears under the title.
-A labelled calendar button opens the month picker. Add entry is the primary action and Add
-income remains a separate link. The desktop spreadsheet and stacked phone rows are unchanged.
+One toolbar holds the month picker and the existing category filter. Add transaction is the
+primary action and Add income remains a separate action. The square desktop spreadsheet and
+stacked phone rows use the same ledger and editing controls.
 
 **Story:** I open the app and see how this month is going. I enter transactions in one place,
 read the month's summary in another, and search all of my history in a third.

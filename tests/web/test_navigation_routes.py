@@ -145,7 +145,7 @@ def test_home_charts_match_the_summary_and_have_tables(nav: OwnerApp) -> None:
     assert expense["currency"] == "EUR" and expense["total"] == "€100.00"
     assert [(s["name"], s["value"], s["amount"], s["share"], s["color"])
             for s in expense["slices"]] == [
-        ("Rent", 7500, "€75.00", "75.0%", "#398463"),
+        ("Rent", 7500, "€75.00", "75.0%", "#16a34a"),
         ("Food", 2500, "€25.00", "25.0%", "#ff0000"),
     ]  # fmt: skip
     assert [s["name"] for s in _chart(income_html, "income")["slices"]] == ["Salary"]
@@ -324,6 +324,12 @@ def test_month_category_links_go_to_the_transactions_page(nav: OwnerApp) -> None
     food = _category(nav, "Food")
     response = nav.client.get(f"{MONTH}?category={food}&edit=x", follow_redirects=False)
     assert response.status_code == 302 and response.headers["location"] == f"{PAGE}?category={food}"
+    school = _category(nav, "School")
+    filtered = nav.client.get(response.headers["location"]).text
+    toolbar = filtered.split("data-transactions-filter", 1)[1].split("</form>", 1)[0]
+    assert f'<option value="{food}" selected>Food</option>' in toolbar
+    assert f'<option value="{school}">School</option>' in toolbar
+    assert '<option value="">All categories</option>' in toolbar
     bogus = nav.client.get(f"{MONTH}?category=https://evil.example", follow_redirects=False)
     assert bogus.status_code == 302 and bogus.headers["location"] == PAGE
     assert nav.client.get(MONTH, follow_redirects=False).status_code == 200

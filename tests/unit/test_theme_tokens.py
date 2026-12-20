@@ -7,8 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from assetboard.web import dashboard
-
 ROOT = Path(__file__).parents[2]
 INPUT_CSS = ROOT / "src/assetboard/static/css/input.css"
 APP_CSS = ROOT / "src/assetboard/static/css/app.css"
@@ -122,16 +120,31 @@ def test_control_borders_and_focus_meet_non_text_contrast(theme: str, fg: str, b
 
 
 @pytest.mark.parametrize("theme", sorted(THEMES))
-def test_home_chart_colours_contrast_with_panels(theme: str) -> None:
-    surface = _theme(THEMES[theme])["surface"]
-    for colour in dashboard.HOME_COLOURS.values():
-        red, green, blue = bytes.fromhex(colour[1:])
-        assert contrast((red, green, blue), surface) >= NON_TEXT, (theme, colour)
-    flow = _theme(
-        "[data-home] :is(svg[data-flow-bar], [data-summary-bar] svg, [data-flow] span[aria-hidden])"
-    )
-    for key in ("danger", "primary", "success"):
-        assert contrast(flow[key], surface) >= NON_TEXT, (theme, key)
+def test_draft_controls_and_featured_summary_contrast(theme: str) -> None:
+    selector = THEMES[theme]
+    colours = _theme(selector) | _theme(f"{selector}[data-design-draft]")
+    for foreground, background in (
+        ("on-primary", "primary"),
+        ("on-primary", "primary-hover"),
+        ("primary-ink", "primary-soft"),
+        ("sidebar-ink", "surface"),
+        ("muted", "canvas"),
+        ("muted", "draft-feature"),
+        ("muted", "draft-feature-end"),
+        ("ink", "draft-feature"),
+        ("ink", "draft-feature-end"),
+    ):
+        assert contrast(colours[foreground], colours[background]) >= 4.5, (
+            theme,
+            foreground,
+            background,
+        )
+    for foreground, background in NON_TEXT_PAIRS:
+        assert contrast(colours[foreground], colours[background]) >= NON_TEXT, (
+            theme,
+            foreground,
+            background,
+        )
 
 
 def test_palette_matches_the_approved_values() -> None:

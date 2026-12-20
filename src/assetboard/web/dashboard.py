@@ -9,7 +9,7 @@ no finance math is repeated here.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -53,7 +53,7 @@ from assetboard.services.fire_scenarios import get_fire_plan_if_any
 from assetboard.services.loans import LoanPage, list_loans
 from assetboard.services.months import current_month, get_month
 from assetboard.services.portfolio_changes import ValueChange, portfolio_changes
-from assetboard.web.charts import DonutView, build_class_donut, build_donut, build_performance_chart
+from assetboard.web.charts import build_class_donut, build_donut, build_performance_chart
 from assetboard.web.networth_history import RANGE_LABELS as NET_WORTH_RANGE_LABELS
 from assetboard.web.networth_history import build_trend_view
 from assetboard.web.plan import SummaryView, build_summary
@@ -258,41 +258,10 @@ def build_month_in_out(request: Request, ctx: Context) -> dict[str, object]:
     return {"summary": _summary(request, ctx)}
 
 
-# Home only. Keep the hue of each seed colour and leave custom colours alone.
-# Each replacement contrasts at least 3:1 against both panel backgrounds.
-HOME_COLOURS = {
-    "#16a34a": "#398463",
-    "#f97316": "#b36c42",
-    "#e11d48": "#b55362",
-    "#0ea5e9": "#397fa6",
-    "#8b5cf6": "#8469b5",
-    "#64748b": "#737f90",
-    "#eab308": "#a48231",
-    "#14b8a6": "#2c8a83",
-    "#ec4899": "#b55888",
-    "#2563eb": "#5276b4",
-    "#a16207": "#99703c",
-    "#475569": "#5d7287",
-}
-
-
-def _home_donut(chart: DonutView) -> DonutView:
-    """Keep the canvas, legend and accessible table on the same palette."""
-    return replace(
-        chart,
-        slices=tuple(
-            replace(item, color=HOME_COLOURS.get(item.color.lower(), item.color))
-            if item.color
-            else item
-            for item in chart.slices
-        ),
-    )
-
-
 def _build_month_donut(request: Request, ctx: Context, block: ChartBlock) -> dict[str, object]:
     summary = _summary(request, ctx)
     donut = (
-        _home_donut(build_donut(summary.source, block, request.state.locale))
+        build_donut(summary.source, block, request.state.locale)
         if summary.source is not None
         else None
     )
@@ -354,7 +323,7 @@ def build_portfolio(request: Request, ctx: Context) -> dict[str, object]:
     page = home_portfolio_page(factory, ctx)
     return {
         "page": page,
-        "donut": _home_donut(build_class_donut(page, locale)),
+        "donut": build_class_donut(page, locale),
         "value": format_money(page.valuation.value, locale),
         "gain": format_money(page.valuation.gain, locale),
         "gain_pct": (

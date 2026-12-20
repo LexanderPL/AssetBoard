@@ -94,6 +94,44 @@
     --color-inverse-link: 3 169 244; /* #03a9f4 */
   }
 
+  :root[data-design-draft] {
+    --color-canvas: 248 246 241;
+    --color-surface: 255 253 249;
+    --color-subtle: 240 236 229;
+    --color-field: 255 254 252;
+    --color-line: 224 220 213;
+    --color-line-strong: 119 111 123;
+    --color-ink: 38 36 52;
+    --color-muted: 98 94 109;
+    --color-sidebar-ink: 79 74 94;
+    --color-primary: 78 63 177;
+    --color-primary-hover: 63 48 154;
+    --color-primary-ink: 73 55 163;
+    --color-primary-soft: 236 230 255;
+    --color-draft-feature: 241 234 255;
+    --color-draft-feature-end: 255 239 223;
+    --color-draft-feature-line: 219 205 241;
+  }
+
+  :root.dark[data-design-draft] {
+    --color-canvas: 22 28 43;
+    --color-surface: 31 39 57;
+    --color-subtle: 45 53 73;
+    --color-field: 24 31 47;
+    --color-line: 59 69 92;
+    --color-line-strong: 126 137 164;
+    --color-ink: 244 242 252;
+    --color-muted: 182 187 207;
+    --color-sidebar-ink: 203 207 224;
+    --color-primary: 103 83 200;
+    --color-primary-hover: 86 66 178;
+    --color-primary-ink: 199 186 255;
+    --color-primary-soft: 57 53 95;
+    --color-draft-feature: 45 46 84;
+    --color-draft-feature-end: 34 47 67;
+    --color-draft-feature-line: 78 77 122;
+  }
+
   body {
     @apply bg-canvas text-ink antialiased;
   }
@@ -653,51 +691,119 @@ dialog.popup[data-dialog-modal][open] {
   overflow-y: auto;
 }
 
-/* Home and Transactions only. Keep the spreadsheet panels and rows unchanged. */
-[data-home-widgets] h2 {
-  @apply text-sm font-semibold text-muted;
+/* Preview only. The ledger keeps its square grid and semantic row colours. */
+.draft-page-header h1 {
+  @apply text-3xl font-semibold sm:text-4xl;
 }
 
-[data-home-widgets] h2 a:hover {
-  @apply text-primary-ink;
+.draft-page-header [data-customise-link],
+.draft-action {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold;
 }
 
-/* The flow bars and their matching legend marks keep the spent/saved/left hues.
-   Scope the colours to graphics so text and alert contrast stay unchanged. */
-[data-home] :is(svg[data-flow-bar], [data-summary-bar] svg, [data-flow] span[aria-hidden]) {
-  --color-danger: 181 83 98;
-  --color-primary: 82 118 180;
-  --color-success: 57 132 99;
+.draft-page-header [data-customise-link],
+.draft-action-secondary {
+  @apply border border-line bg-surface text-ink hover:bg-subtle;
+}
+
+.draft-action-primary {
+  @apply bg-primary text-on-primary shadow-sm hover:bg-primary-hover;
 }
 
 header:has([data-customise-link]) {
   @apply flex-row flex-wrap items-center justify-between;
 }
 
-[data-transactions-page] [data-month-picker] {
-  @apply ml-auto lg:ml-0;
+.home-month-summary {
+  @apply rounded-none border px-5 py-5 sm:px-7 sm:py-6;
+  border-color: rgb(var(--color-draft-feature-line));
+  background: linear-gradient(115deg, rgb(var(--color-draft-feature)), rgb(var(--color-draft-feature-end)));
 }
 
-[data-transactions-page] [data-month-nav] {
-  @apply gap-x-1 gap-y-2;
+.home-month-header {
+  @apply flex flex-wrap items-center justify-between gap-3;
 }
 
-[data-transactions-page] [data-month-nav] > :is(a, span),
-[data-transactions-page] [data-month-picker-toggle] {
+.home-month-header h2 {
+  @apply text-lg font-semibold tracking-tight;
+}
+
+.home-month-header a {
+  @apply inline-flex min-h-11 items-center gap-2 text-lg font-semibold underline-offset-4 hover:text-primary-ink;
+}
+
+.home-month-content {
+  @apply mt-4 grid items-center gap-5 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-8;
+}
+
+.home-month-balance {
+  @apply min-w-0;
+}
+
+.home-month-balance-label {
+  @apply text-sm font-semibold text-muted;
+}
+
+.home-month-balance-amount {
+  @apply mt-1 break-words text-4xl font-semibold tabular-nums tracking-tight sm:text-5xl;
+}
+
+.home-month-balance-amount[data-tone='unfavourable'] {
+  @apply text-danger-strong;
+}
+
+.home-month-flow, .home-month-metrics {
+  @apply min-w-0;
+}
+
+.home-month-note {
+  @apply mt-3 text-sm text-muted;
+}
+
+.transactions-toolbar {
+  @apply flex flex-wrap items-center gap-x-4 gap-y-2 border border-line bg-surface p-2.5;
+}
+
+.transactions-toolbar [data-month-nav] {
+  @apply w-full gap-x-1 gap-y-2 sm:w-auto;
+}
+
+.transactions-toolbar [data-month-nav] > :is(a, span),
+.transactions-toolbar [data-month-picker-toggle] {
   @apply min-h-11 min-w-11 justify-center rounded-lg border-transparent bg-transparent px-2;
 }
 
-[data-transactions-page] [data-month-nav] > a:hover,
-[data-transactions-page] [data-month-picker-toggle]:hover {
-  @apply bg-surface;
+.transactions-toolbar [data-month-picker] {
+  @apply ml-auto lg:ml-0;
 }
 
-[data-transactions-page] [data-month-nav] [aria-current="date"] {
-  @apply bg-surface font-semibold;
+.transactions-toolbar [data-month-nav] > a:hover,
+.transactions-toolbar [data-month-picker-toggle]:hover,
+.transactions-toolbar [data-month-nav] [aria-current="date"] {
+  @apply bg-primary-soft text-primary-ink;
 }
 
-[data-transactions-page] [data-month-picker-toggle]:focus-visible {
+.transactions-toolbar [data-month-picker-toggle]:focus-visible {
   @apply outline outline-2 outline-offset-2 outline-primary-ink;
+}
+
+.transactions-toolbar form {
+  @apply flex min-w-0 flex-1 items-center justify-end gap-2;
+}
+
+.transactions-toolbar select {
+  @apply min-h-11 min-w-0 flex-1 sm:max-w-56;
+}
+
+.transactions-toolbar form button {
+  @apply shrink-0;
+}
+
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .transactions-toolbar [data-month-picker] .popup {
+    left: 0;
+    right: auto;
+  }
 }
 
 /* Two widgets sharing a row on Home keep the row's height, including the panel inside the

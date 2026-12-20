@@ -91,8 +91,9 @@ def test_the_transactions_heading_is_the_destination_and_the_month_is_the_subtit
     assert [re.sub(r"<[^>]+>", "", heading).strip() for heading in headings] == ["Transactions"]
     assert "data-month-subtitle>October 2026</p>" in page
     assert "data-month-picker-toggle>" in page and 'aria-label="Choose a month"' in page
-    assert 'data-add-entry="expense" class="btn-primary min-h-11"' in page
-    assert 'data-add-entry="income" class="btn-primary' not in page
+    assert re.search(r'data-add-entry="expense" class="[^"]*\bdraft-action-primary\b', page)
+    assert re.search(r'data-add-entry="income" class="[^"]*\bdraft-action-secondary\b', page)
+    assert "Add transaction" in page
     assert f"<title>Transactions: October 2026 · {APP_NAME}</title>" in page
 
     ledger.client.headers["Accept-Language"] = "pl"

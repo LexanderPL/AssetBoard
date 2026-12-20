@@ -378,9 +378,6 @@ def test_month_widgets_render_actual_data(owner: OwnerApp) -> None:
     expenses = _fragment(owner, "month-expenses")
     expense_data = _chart_data(expenses)
     assert [slice_["name"] for slice_ in expense_data["slices"]] == ["Food"]
-    # The chart, labelled key and fallback table use one calmer hue for the seed green.
-    assert expense_data["slices"][0]["color"] == "#398463"
-    assert expenses.count('fill="#398463"') == 2
     income = _fragment(owner, "month-income")
     income_data = _chart_data(income)
     assert [slice_["name"] for slice_ in income_data["slices"]] == ["Salary"]

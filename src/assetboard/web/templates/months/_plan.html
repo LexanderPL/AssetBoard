@@ -165,26 +165,27 @@
 {% set k = summary.kpis %}
 {% set f = k.flow %}
 {% set n = k.flow_scale %}
-<div id="summary-kpis" class="mt-4 space-y-5" data-summary-kpis>
-  <div data-flow>
+<div id="summary-kpis" data-summary-kpis>
+  <div class="home-month-content mt-3" data-flow>
     <p class="sr-only" data-flow-summary>{{ _("Earned %(earned)s: spent %(spent)s, saved or invested %(saved)s, left from earnings %(net)s.", earned=k.earned, spent=k.spent, saved=k.saved, net=k.net) }}{% if k.overspend %} {{ _("Spending and saving exceed earnings by %(amount)s.", amount=k.overspend) }}{% endif %}</p>
-    <dl class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" aria-hidden="true">
-      <div class="flex flex-wrap items-baseline gap-x-2">
-        <dt class="text-sm text-muted">{{ _("Earned") }}</dt>
-        <dd class="text-xl font-semibold tabular-nums" data-kpi="earned">{{ k.earned }}</dd>
-      </div>
-    </dl>
-    {{ flow_svg(f, n) }}
-    <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3" aria-hidden="true">
-      {{ legend_item(_("Spent"), k.spent, "spent", "bg-danger") }}
-      {{ legend_item(_("Saved / invested"), k.saved, "saved", "bg-primary") }}
-      {% if k.net_tone == "unfavourable" %}
-      {{ legend_item(_("Left from earnings"), k.net, "net", "border-2 border-danger bg-danger-tint", "text-danger") }}
-      {% else %}
-      {{ legend_item(_("Left from earnings"), k.net, "net", "bg-success", "text-success-strong" if k.net_tone == "favourable" else "") }}
-      {% endif %}
-    </dl>
-    <p class="mt-2 text-xs text-muted" data-net-note>{{ _("Does not include withdrawals from savings.") }}</p>
+    <div class="home-month-balance">
+      <dl aria-hidden="true">
+        <dt class="home-month-balance-label text-sm text-muted">{{ _("Left from earnings") }}</dt>
+        <dd class="home-month-balance-amount font-semibold tabular-nums" data-tone="{{ k.net_tone }}" data-kpi="net">{{ k.net }}</dd>
+      </dl>
+      <p class="home-month-note mt-2 text-xs text-muted" data-net-note>{{ _("Does not include withdrawals from savings.") }}</p>
+    </div>
+    <div class="home-month-flow min-w-0">
+      {{ flow_svg(f, n) }}
+      <dl class="home-month-metrics mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3" aria-hidden="true">
+        <div class="min-w-0">
+          <dt class="text-xs text-muted">{{ _("Earned") }}</dt>
+          <dd class="font-semibold tabular-nums" data-kpi="earned">{{ k.earned }}</dd>
+        </div>
+        {{ legend_item(_("Spent"), k.spent, "spent", "bg-danger") }}
+        {{ legend_item(_("Saved / invested"), k.saved, "saved", "bg-primary") }}
+      </dl>
+    </div>
   </div>
 </div>
 {%- endmacro %}
