@@ -104,6 +104,7 @@ KNOWN_COLUMNS: dict[str, frozenset[str]] = {
             "payment_day",
             "rate_mode",
             "day_count",
+            "actual_365_payment_mode",
             "margin_bp",
             "reference_rate_id",
             "reference_rate",

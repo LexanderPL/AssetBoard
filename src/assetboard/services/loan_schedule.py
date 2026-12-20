@@ -127,6 +127,7 @@ def _terms(view: loans.LoanView) -> LoanTerms:
         overpayment_amount=view.overpayment_amount,
         drawdown_mode=view.drawdown_mode,
         interest_only_months=view.interest_only_months,
+        actual_365_payment_mode=view.actual_365_payment_mode,
     )
 
 

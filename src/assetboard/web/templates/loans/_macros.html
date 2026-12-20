@@ -12,6 +12,40 @@
 {%- if kind.value == "annuity" %}{{ _("Annuity") }}{% elif kind.value == "equal_principal" %}{{ _("Equal principal") }}{% else %}{{ _("Installment plan") }}{% endif %}
 {%- endmacro %}
 
+{% macro day_count_label(value) -%}
+{{ _("Actual/365") if value == "actual_365" else _("Monthly (12 equal periods)") }}
+{%- endmacro %}
+
+{% macro actual_365_payment_label(value) -%}
+{%- if value == "fixed" %}{{ _("Fixed installment") }}
+{%- elif value == "variable" %}{{ _("Variable installment") }}
+{%- else %}{{ _("Keep existing calculation") }}{% endif %}
+{%- endmacro %}
+
+{% macro interest_calculation_fields(values, legacy=false, change_kind=false, error_field=none, error=none) -%}
+<div class="grid max-w-md gap-4">
+  <label class="grid gap-1 text-sm font-medium">{{ _("Interest calculation") }}
+    <select name="day_count" id="day_count" class="form-select py-2 font-normal"{% if error_field == "day_count" %} aria-invalid="true" aria-describedby="day-count-error"{% endif %}>
+      {% for value in ("monthly", "actual_365") %}<option value="{{ value }}"{% if values.get("day_count") == value %} selected{% endif %}>{{ day_count_label(value) }}</option>{% endfor %}
+    </select>
+    <span class="text-xs text-muted">{{ _("Monthly uses one twelfth of the annual rate each month. Actual/365 uses the real days in each period.") }}</span>
+    {% if error_field == "day_count" %}<span id="day-count-error" class="text-sm text-danger">{{ error }}</span>{% endif %}
+  </label>
+  {% if change_kind or values.get("kind") == "annuity" %}
+  <div data-hidden-when="kind!=annuity">
+    <label class="grid gap-1 text-sm font-medium" data-hidden-when="day_count!=actual_365">{{ _("Actual/365 installment") }}
+      <select name="actual_365_payment_mode" class="form-select py-2 font-normal"{% if error_field == "actual_365_payment_mode" %} aria-invalid="true" aria-describedby="actual-365-payment-error"{% endif %}>
+        {% if legacy %}<option value="legacy"{% if values.get("actual_365_payment_mode") == "legacy" %} selected{% endif %}>{{ actual_365_payment_label("legacy") }}</option>{% endif %}
+        {% for value in ("fixed", "variable") %}<option value="{{ value }}"{% if values.get("actual_365_payment_mode") == value %} selected{% endif %}>{{ actual_365_payment_label(value) }}</option>{% endfor %}
+      </select>
+      <span class="text-xs text-muted">{{ _("For annuities using Actual/365. A fixed installment adjusts principal to cover daily interest. A variable installment adds daily interest to the monthly principal.") }}</span>
+      {% if error_field == "actual_365_payment_mode" %}<span id="actual-365-payment-error" class="text-sm text-danger">{{ error }}</span>{% endif %}
+    </label>
+  </div>
+  {% endif %}
+</div>
+{%- endmacro %}
+
 {% macro loan_status_badge(status) -%}
 <span class="rounded-full px-2 py-0.5 text-xs font-semibold {% if status == 'paid_off' %}bg-success-soft text-success-strong {% elif status == 'archived' %}bg-subtle text-muted {% elif status == 'not_drawn' %}bg-warning-soft text-warning-strong {% else %}bg-primary-soft text-primary-ink {% endif %}" data-loan-status-badge="{{ status }}">{% if status == "paid_off" %}{{ _("Paid off") }}{% elif status == "archived" %}{{ _("Archived") }}{% elif status == "not_drawn" %}{{ _("Not drawn") }}{% else %}{{ _("Active") }}{% endif %}</span>
 {%- endmacro %}

@@ -10188,6 +10188,26 @@ msgstr ""
 msgid "Actual/365"
 msgstr ""
 
+msgid "Actual/365 installment"
+msgstr ""
+
+msgid "Fixed installment"
+msgstr ""
+
+msgid "Variable installment"
+msgstr ""
+
+msgid "Keep existing calculation"
+msgstr ""
+
+msgid "Choose a valid Actual/365 installment."
+msgstr ""
+
+msgid ""
+"For annuities using Actual/365. A fixed installment adjusts principal to cover daily "
+"interest. A variable installment adds daily interest to the monthly principal."
+msgstr ""
+
 msgid ""
 "Monthly uses one twelfth of the annual rate each month. Actual/365 uses "
 "the real days in each period."

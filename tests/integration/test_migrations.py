@@ -2699,7 +2699,7 @@ def test_0070_home_widget_settings_migration_backfills_and_reverses(tmp_path: Pa
         engine.dispose()
 
 
-def test_0074_preserves_unmatched_loan_payments_through_upgrade_and_downgrade(
+def test_loan_migrations_preserve_existing_terms_and_payments_through_downgrade(
     tmp_path: Path,
 ) -> None:
     settings = Settings(
@@ -2727,9 +2727,9 @@ def test_0074_preserves_unmatched_loan_payments_through_upgrade_and_downgrade(
             connection.exec_driver_sql(
                 "INSERT INTO loans "
                 "(name, kind, currency, first_payment_date, term_months, payment_day, rate_mode, "
-                "overpayment_mode, overpayment_strategy, id, created_at, updated_at, workspace_id) "
-                "VALUES ('Mortgage', 'annuity', 'EUR', '2026-02-01', 12, 1, 'fixed', 'none', "
-                "'reduce_term', ?, ?, ?, ?)",
+                "day_count, overpayment_mode, overpayment_strategy, id, created_at, updated_at, "
+                "workspace_id) VALUES ('Mortgage', 'annuity', 'EUR', '2026-02-01', 12, 1, 'fixed', "
+                "'actual_365', 'none', 'reduce_term', ?, ?, ?, ?)",
                 (loan, timestamp, timestamp, workspace),
             )
             connection.exec_driver_sql(
@@ -2739,17 +2739,28 @@ def test_0074_preserves_unmatched_loan_payments_through_upgrade_and_downgrade(
                 "VALUES (?, ?, ?, '2026-02-01', 'overpayment', 10000, 0, 0, 0, 10000, '', ?, ?)",
                 (payment, workspace, loan, timestamp, timestamp),
             )
-        command.upgrade(alembic_config(settings), "0074_loan_overpayment_link")
+        command.upgrade(alembic_config(settings), "0075_actual_365_payment_mode")
         with engine.connect() as connection:
             assert connection.exec_driver_sql(
                 "SELECT id, total_minor, planned_overpayment_id FROM loan_payments"
             ).one() == (payment, 10000, None)
+            assert connection.exec_driver_sql(
+                "SELECT day_count, actual_365_payment_mode FROM loans"
+            ).one() == ("actual_365", "legacy")
+            with pytest.raises(IntegrityError):
+                connection.exec_driver_sql("UPDATE loans SET actual_365_payment_mode = 'unknown'")
             assert not connection.exec_driver_sql("PRAGMA foreign_key_check").all()
         command.downgrade(alembic_config(settings), previous)
         with engine.connect() as connection:
             assert connection.exec_driver_sql(
                 "SELECT id, total_minor FROM loan_payments"
             ).one() == (payment, 10000)
+            assert connection.exec_driver_sql("SELECT day_count FROM loans").scalar_one() == (
+                "actual_365"
+            )
+        assert "actual_365_payment_mode" not in {
+            column["name"] for column in inspect(engine).get_columns("loans")
+        }
         assert "planned_overpayment_id" not in {
             column["name"] for column in inspect(engine).get_columns("loan_payments")
         }
