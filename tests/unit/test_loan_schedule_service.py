@@ -422,15 +422,17 @@ def test_confirming_a_shortened_annuity_preserves_installments_payoff_and_intere
 
 
 @pytest.mark.parametrize(
-    ("kind", "strategy", "installment_override"),
+    ("kind", "strategy", "installment_override", "day_count"),
     [
-        ("annuity", "reduce_installment", None),
-        ("annuity", "reduce_term", _money(600_000)),
-        ("equal_principal", "reduce_term", None),
+        ("annuity", "reduce_installment", None, "monthly"),
+        ("annuity", "reduce_term", _money(600_000), "monthly"),
+        ("equal_principal", "reduce_term", None, "monthly"),
+        ("annuity", "reduce_installment", None, "actual_365"),
+        ("annuity", "reduce_term", None, "actual_365"),
     ],
 )
 def test_matching_checkpoint_preserves_other_repayment_modes(
-    team: WorkspaceDb, kind, strategy, installment_override
+    team: WorkspaceDb, kind, strategy, installment_override, day_count
 ) -> None:
     loan_id = _create(
         team,
@@ -439,6 +441,7 @@ def test_matching_checkpoint_preserves_other_repayment_modes(
         kind=kind,
         overpayment_strategy=strategy,
         installment_override=installment_override,
+        day_count=day_count,
     )
     ctx = team.ctx("owner", "owner")
     loans.add_overpayment(

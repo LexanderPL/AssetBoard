@@ -2,7 +2,7 @@
 {% from "macros/components.html" import csrf_input with context %}
 {% from "loans/_tabs.html" import tabs with context %}
 {% from "loans/_loan_tabs.html" import loan_tabs with context %}
-{% from "loans/_macros.html" import rate, cost_value, kind_label, overpayment_label with context %}
+{% from "loans/_macros.html" import rate, cost_value, kind_label, overpayment_label, day_count_label, actual_365_payment_label with context %}
 {% block title %}{{ loan.name }} · {{ _("Settings") }} · {{ app_name }}{% endblock %}
 {% block heading %}{{ _("Loans") }}{% endblock %}
 {% block content %}
@@ -30,7 +30,8 @@
     <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">{% if loan.entry_path == "original" %}{{ _("Original principal") }}{% else %}{{ _("Starting balance") }}{% endif %}</dt><dd class="mt-1 tabular-nums">{% if loan.entry_path == "current" %}{% if loan.start_balance %}{{ format_money(loan.start_balance, locale) }}{% else %}—{% endif %}{% elif loan.principal_original %}{{ format_money(loan.principal_original, locale) }}{% else %}—{% endif %}</dd>{% if loan.entry_path == "current" and loan.start_date %}<dd class="text-xs text-muted">{{ format_day(loan.start_date, locale) }}</dd>{% endif %}</div>
     <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">{{ _("Term") }}</dt><dd class="mt-1">{{ ngettext("%(num)d month", "%(num)d months", loan.term_months, num=loan.term_months) }}</dd></div>
     <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">{{ _("First payment") }}</dt><dd class="mt-1">{{ format_day(loan.first_payment_date, locale) }} · {{ _("day %(day)s", day=loan.payment_day) }}</dd></div>
-    <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">{{ _("Interest calculation") }}</dt><dd class="mt-1">{{ _("Monthly (12 equal periods)") if loan.day_count.value == "monthly" else _("Actual/365") }}</dd></div>
+    <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">{{ _("Interest calculation") }}</dt><dd class="mt-1">{{ day_count_label(loan.day_count.value) }}</dd></div>
+    {% if loan.kind.value == "annuity" and loan.day_count.value == "actual_365" and not loan.installment_override %}<div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">{{ _("Actual/365 installment") }}</dt><dd class="mt-1" data-actual-365-payment>{{ actual_365_payment_label(loan.actual_365_payment_mode.value) }}</dd></div>{% endif %}
     <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">{{ _("First installment") }}</dt><dd class="mt-1 tabular-nums">{% if loan.first_installment %}{{ format_money(loan.first_installment, locale) }}{% else %}—{% endif %}{% if loan.installment_override %} <span class="rounded-full bg-subtle px-2 py-0.5 text-xs font-semibold text-muted">{{ _("override") }}</span>{% endif %}{% if loan.drawdown_mode.value == "tranches" and not loan.transfers %}<span class="block text-xs font-normal text-muted">{{ _("Calculated after the first transfer.") }}</span>{% elif loan.interest_only_months %}<span class="block text-xs font-normal text-muted">{{ _("Interest-only for the first %(months)d months.", months=loan.interest_only_months) }}</span>{% endif %}</dd></div>
     <div><dt class="text-xs font-semibold uppercase tracking-wide text-muted">{{ _("Regular overpayment") }}</dt><dd class="mt-1">{{ overpayment_label(loan.overpayment_mode, loan.overpayment_amount, loan.overpayment_strategy, locale) }}</dd></div>
   </dl>

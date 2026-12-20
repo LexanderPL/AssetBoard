@@ -76,7 +76,7 @@ add values on the reference-rates page first.
 
 **Interest calculation** is monthly or actual/365. Monthly uses one twelfth of the annual rate
 in every period. Actual/365 uses the real number of calendar days between payment dates. The
-choice is on **Edit terms**; existing loans start with monthly.
+choice is in the loan wizard and **Edit terms**. New loans start with the monthly method.
 
 ## How the schedule is calculated
 
@@ -91,6 +91,17 @@ Each row has an opening balance, interest, principal, costs, overpayments and a 
   component is rounded half up to the currency's minor unit.
 - **Rate changes** apply from their effective date. An annuity payment is recalculated when the
   rate changes. Equal-principal loans keep the same regular principal each month.
+- **Actual/365 annuities** offer two ways to calculate the principal, for both full payouts and
+  tranches. **Fixed installment** is the default for new loans. The standard monthly annuity
+  amount stays fixed until a rate change, transfer or overpayment that lowers the installment.
+  Daily interest is subtracted from that amount to find the principal. **Variable installment**
+  uses the scheduled monthly principal and adds daily interest, so the amount due can vary with
+  the calendar. An explicit installment overrides either choice and subtracts daily interest
+  from the entered amount. Costs and overpayments are separate. The final row clears the remaining balance.
+- Loans saved before this option was added show **Keep existing calculation**. They continue to
+  use monthly principal plus daily interest for a full payout, or recalculate the monthly
+  annuity and subtract daily interest for tranches. To recalculate payments, choose a mode in
+  **Edit terms**.
 - **Costs** are charged while their dates are active, including both the first and last date.
   Several active costs are added together. A percentage cost is a monthly percentage of the
   opening balance.
@@ -121,6 +132,13 @@ replayed, the prefix before the next usable checkpoint stays unknown the same wa
 shows the covered period, a recorded / estimated / lifetime breakdown for interest and costs,
 the number and date range of recorded payments, and a note whenever earlier interest and costs
 are unknown.
+
+For example, €120,000 at 6% over 24 months has a monthly annuity of €5,318.47. After 31 days,
+Actual/365 interest is €611.51. **Fixed installment** pays €5,318.47, of which €4,706.96 is
+principal. **Variable installment** adds €611.51 to the scheduled monthly principal of €4,718.47
+and charges €5,329.98 before costs. An explicit €5,318.47 installment also allocates €4,706.96
+to principal for this period. Actual/365 keeps 365 as the divisor in a leap year, including
+29 February when counting the days.
 
 ## Partial transfers (tranches)
 

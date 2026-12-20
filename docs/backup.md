@@ -237,7 +237,7 @@ only in the owner's optional passphrase-encrypted `secrets.json.enc` member, and
 keys need that member too (otherwise key-requiring providers restore disabled). Loan schedules,
 FIRE projections, sensitivity grids and derived net-worth history are recomputed from the
 archived inputs, not stored. See
-[Not in the archive](archive-format.md#not-in-the-archive-format-26) and
+[Not in the archive](archive-format.md#not-in-the-archive) and
 [Import and export](import-export.md#restoring-an-archive). A full-instance recovery therefore
 needs a SQLite backup and its matching secret key, not only a workspace archive.
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import replace
+from datetime import date
 from fractions import Fraction
 from math import ceil, floor
 from typing import Any, cast, get_type_hints
@@ -70,12 +71,22 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
     loans = tuple(
         (loan.annual_payment.amount_minor, loan.payoff_year, loan.included) for loan in inputs.loans
     )
+    included_total = sum(amount for amount, _payoff_year, included in loans if included)
 
-    def build_rows(stop_working_age: int) -> list[ProjectionRow]:
+    january = date(inputs.start_year, 1, 1)
+    december = date(inputs.start_year, 12, 31)
+    valuation = inputs.valuation_date or january
+    current_period = Fraction(
+        december.toordinal() - valuation.toordinal() + 1,
+        december.toordinal() - january.toordinal() + 1,
+    )
+
+    def build_rows(stop_working_age: int) -> tuple[list[ProjectionRow], list[int]]:
         income_exact = Fraction(inputs.start_income.amount_minor)
-        expenses_exact = Fraction(inputs.start_expenses.amount_minor)
+        living_exact = Fraction(inputs.start_expenses.amount_minor - included_total)
         rows: list[ProjectionRow] = []
-        previous_net_worth = 0
+        annual_spending: list[int] = []
+        previous_net_worth = inputs.start_portfolio.amount_minor
         for offset, year in enumerate(range(inputs.start_year, last_year + 1)):
             age = year - inputs.birth_year
             if offset > 0:
@@ -83,7 +94,7 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
                     income_exact *= growth
                 else:
                     income_exact = Fraction(0)
-                expenses_exact *= inflation
+                living_exact *= inflation
             elif age >= stop_working_age:
                 # The first row also has no base income when income stops at the current age.
                 income_exact = Fraction(0)
@@ -92,35 +103,33 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
             for event_year, amount in income_changes.items():
                 if event_year <= year:
                     income += _half_up(Fraction(amount) * growth**offset)
-            gross_expenses = _half_up(expenses_exact)
-            for event_year, amount in expense_changes.items():
-                if event_year <= year:
-                    gross_expenses += _half_up(Fraction(amount) * inflation**offset)
-            loan_drop = sum(
-                amount
-                for amount, payoff_year, included in loans
-                if included and payoff_year <= year
+            base_expenses = _half_up(living_exact)
+            active_loan_payments = sum(
+                amount for amount, payoff_year, included in loans if included and year < payoff_year
             )
             loan_payment = sum(
                 amount
                 for amount, payoff_year, included in loans
-                if not included or payoff_year > year
+                if not included or year < payoff_year
             )
-            expenses = gross_expenses - loan_drop
+            base_gross_expenses = base_expenses + active_loan_payments
+            expenses = base_gross_expenses
+            for event_year, amount in expense_changes.items():
+                if event_year <= year:
+                    expenses += _half_up(Fraction(amount) * inflation**offset)
             if expenses < 0:
-                raise FireProjectionError("expenses", "expenses_negative", year=year)
+                field = "loans" if base_gross_expenses < 0 else "events"
+                raise FireProjectionError(field, "expenses_negative", year=year)
 
-            if offset == 0:
-                net = inputs.start_portfolio.amount_minor
-                opening = inputs.start_portfolio.amount_minor
-            else:
-                net = overrides.get(year, income - expenses)
-                opening = previous_net_worth
+            annual_spending.append(expenses)
+            period = current_period if offset == 0 else Fraction(1)
+            income = _half_up(income * period)
+            expenses = _half_up(expenses * period)
+            loan_payment = _half_up(loan_payment * period)
+            net = overrides.get(year, income - expenses)
             cash_amount = cash[year]
-            gain = _half_up(Fraction(opening) * gain_rate)
-            net_worth = (
-                net + gain + cash_amount if offset == 0 else opening + net + gain + cash_amount
-            )
+            gain = _half_up(previous_net_worth * gain_rate * period)
+            net_worth = previous_net_worth + net + gain + cash_amount
             rows.append(
                 ProjectionRow(
                     year=year,
@@ -133,18 +142,18 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
                     cash=_eur(cash_amount),
                     net_worth=_eur(net_worth),
                     is_fire=False,
-                    income_stopped=offset > 0 and age >= stop_working_age,
+                    income_stopped=age >= stop_working_age,
                 )
             )
             previous_net_worth = net_worth
-        return rows
+        return rows, annual_spending
 
-    rows = build_rows(inputs.stop_working_age)
+    rows, annual_spending = build_rows(inputs.stop_working_age)
     fire_index: int | None = None
     if inputs.rule is Rule.LASTS_TO_HORIZON:
         last_candidate = max(current_age, min(inputs.stop_working_age, inputs.horizon_age - 1))
         for stop_age in range(current_age, last_candidate + 1):
-            candidate = build_rows(stop_age)
+            candidate, _ = build_rows(stop_age)
             fire_offset = stop_age - current_age
             opening = (
                 inputs.start_portfolio.amount_minor
@@ -157,7 +166,7 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
                 fire_index = fire_offset
                 break
     else:
-        for offset, row in enumerate(rows):
+        for offset, expenses in enumerate(annual_spending):
             opening = (
                 inputs.start_portfolio.amount_minor
                 if offset == 0
@@ -167,42 +176,40 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
                 continue
             if inputs.rule is Rule.SWR:
                 assert inputs.swr_bp is not None
-                if opening * inputs.swr_bp >= row.expenses.amount_minor * 10_000:
+                if opening * inputs.swr_bp >= expenses * 10_000:
                     fire_index = offset
                     break
-            elif opening * inputs.real_return_bp > row.expenses.amount_minor * 10_000:
+            elif opening * inputs.real_return_bp > expenses * 10_000:
                 fire_index = offset
                 break
     if fire_index is not None:
         rows[fire_index] = replace(rows[fire_index], is_fire=True)
 
     fire_row = rows[fire_index] if fire_index is not None else None
+    fire_expenses = annual_spending[fire_index] if fire_index is not None else None
     rate_bp = inputs.swr_bp if inputs.rule is Rule.SWR else inputs.real_return_bp
     fire_number: Money | None = None
     if (
-        fire_row is not None
+        fire_expenses is not None
         and inputs.rule is not Rule.LASTS_TO_HORIZON
         and rate_bp is not None
         and rate_bp > 0
     ):
-        fire_number = _eur(
-            _half_up(Fraction(fire_row.expenses.amount_minor) / Fraction(rate_bp, 10_000))
-        )
+        fire_number = _eur(_half_up(Fraction(fire_expenses) / Fraction(rate_bp, 10_000)))
 
     plan_progress: int | None = None
     if (
-        fire_row is not None
+        fire_expenses is not None
         and inputs.rule is not Rule.LASTS_TO_HORIZON
         and rate_bp is not None
         and rate_bp > 0
-        and fire_row.expenses.amount_minor > 0
+        and fire_expenses > 0
     ):
         plan_progress = _half_up(
-            Fraction(inputs.start_portfolio.amount_minor * rate_bp)
-            / Fraction(fire_row.expenses.amount_minor)
+            Fraction(inputs.start_portfolio.amount_minor * rate_bp) / Fraction(fire_expenses)
         )
 
-    retirement_start = max(1, inputs.stop_working_age - current_age)
+    retirement_start = max(0, inputs.stop_working_age - current_age)
     retirement = rows[retirement_start:]
     depletion_age = next((row.age for row in retirement if row.net_worth.amount_minor < 0), None)
     min_after_stop = min((row.net_worth.amount_minor for row in retirement), default=None)
@@ -354,17 +361,17 @@ def test_t0_and_key_metrics_are_hand_checkable() -> None:
     assert (first.income.amount_minor, first.expenses.amount_minor, first.net.amount_minor) == (
         6_000_000,
         4_000_000,
-        30_000_000,
+        2_000_000,
     )
     # 30,000,000 * ((1.025 * 1.05) - 1) = 30,000,000 * 7.625% = 2,287,500.
     assert first.gain.amount_minor == 2_287_500
-    assert first.net_worth.amount_minor == 32_287_500
-    assert (result.fire_index, result.fire_year, result.fire_age) == (12, 2038, 53)
-    assert result.years_to_fire == 12
-    # 5,379,555 / 5% = 107,591,100, using the FIRE row's nominal expenses and real return.
-    assert result.fire_number == _eur(107_591_100)
-    # 30,000,000 * 5% / 5,379,555 = 27.883...%, the starting portfolio over the FIRE threshold.
-    assert result.plan_progress_bp == 2788
+    assert first.net_worth.amount_minor == 34_287_500
+    assert (result.fire_index, result.fire_year, result.fire_age) == (11, 2037, 52)
+    assert result.years_to_fire == 11
+    # 5,248,347 / 5% = 104,966,940, using the FIRE row's nominal expenses and real return.
+    assert result.fire_number == _eur(104_966_940)
+    # 30,000,000 * 5% / 5,248,347 = 28.580...%, the starting portfolio over the FIRE threshold.
+    assert result.plan_progress_bp == 2858
     assert result.depletion_age is None
     assert result.rows[-1].year == 2075
 
@@ -397,7 +404,7 @@ def test_horizon_rule_does_not_consider_retiring_at_the_horizon() -> None:
             rule=Rule.LASTS_TO_HORIZON,
             horizon_age=43,
             stop_working_age=90,
-            start_income=_eur(100_000),
+            start_income=_eur(25_000),
             start_expenses=_eur(10_000),
             start_portfolio=_eur(0),
         )
@@ -414,7 +421,7 @@ def test_horizon_rule_allows_the_year_before_the_horizon() -> None:
             rule=Rule.LASTS_TO_HORIZON,
             horizon_age=44,
             stop_working_age=90,
-            start_income=_eur(100_000),
+            start_income=_eur(25_000),
             start_expenses=_eur(10_000),
             start_portfolio=_eur(0),
         )
@@ -422,7 +429,7 @@ def test_horizon_rule_allows_the_year_before_the_horizon() -> None:
     assert result.fire_age == 43
     assert result.fire_index is not None
     # The table keeps the configured income-stop age, so the FIRE row still shows its salary.
-    assert result.rows[result.fire_index].income == _eur(100_000)
+    assert result.rows[result.fire_index].income == _eur(25_000)
 
 
 def test_horizon_rule_tests_today_when_income_already_stopped() -> None:
@@ -445,7 +452,7 @@ def test_horizon_rule_tests_today_when_income_already_stopped() -> None:
 
 def test_horizon_rule_keeps_events_and_loans_in_the_candidate_simulation() -> None:
     # The loan payoff drop, the post-retirement saving override and the expense change stay in
-    # the candidate simulation; without the drop the plan would not last at 67.
+    # the candidate simulation; without the drop the plan would not last at 66.
     inputs = replace(
         _HORIZON,
         stop_working_age=67,
@@ -456,14 +463,41 @@ def test_horizon_rule_keeps_events_and_loans_in_the_candidate_simulation() -> No
         loans=(ProjectionLoan(_eur(1_000_000), 2070, True),),
     )
     result = _assert_matches_oracle(inputs)
-    assert result.fire_age == 67
+    assert result.fire_age == 66
     assert result.rows[-1].net_worth.amount_minor > 0
 
 
 def test_horizon_rule_counts_zero_at_the_horizon_as_lasting() -> None:
-    result = project(replace(_HORIZON, horizon_age=86, stop_working_age=67))
+    result = project(
+        replace(_HORIZON, horizon_age=86, stop_working_age=67, start_portfolio=_eur(8_000_000))
+    )
     assert result.fire_age == 67
     assert result.rows[-1].net_worth == _eur(0)
+
+
+@pytest.mark.parametrize(("cash_minor", "fire_age"), [(200, 41), (199, None)])
+def test_horizon_rule_counts_a_one_time_cash_event_and_includes_the_last_year(
+    cash_minor: int, fire_age: int | None
+) -> None:
+    result = project(
+        _edge(
+            rule=Rule.LASTS_TO_HORIZON,
+            horizon_age=43,
+            stop_working_age=41,
+            valuation_date=date(2026, 12, 31),
+            events=(
+                ProjectionEvent(2026, EventKind.CASH, _eur(cash_minor)),
+                ProjectionEvent(2027, EventKind.EXPENSE_CHANGE, _eur(100)),
+            ),
+        )
+    )
+    # The 2026 receipt funds €1 in 2027 and €1 in 2028. It must not be replayed.
+    assert [row.net_worth for row in result.rows] == [
+        _eur(cash_minor),
+        _eur(cash_minor - 100),
+        _eur(cash_minor - 200),
+    ]
+    assert result.fire_age == fire_age
 
 
 def test_horizon_rule_tests_income_stopping_at_the_candidate_not_the_plan_path() -> None:
@@ -551,7 +585,7 @@ def _edge(**changes: Any) -> ProjectionInputs:
     )
 
 
-def test_t0_reuses_the_net_column_and_cash_starts_earning_next_year() -> None:
+def test_first_row_net_is_saving_and_cash_starts_earning_next_year() -> None:
     inputs = _edge(
         horizon_age=43,
         real_return_bp=1_000,
@@ -562,7 +596,7 @@ def test_t0_reuses_the_net_column_and_cash_starts_earning_next_year() -> None:
     )
     result = project(inputs)
     first, second = result.rows[:2]
-    assert first.net == _eur(1_000_000)
+    assert first.net == _eur(0)
     assert first.gain == _eur(100_000)
     assert first.cash == _eur(100_000)
     assert first.net_worth == _eur(1_200_000)
@@ -573,13 +607,108 @@ def test_t0_reuses_the_net_column_and_cash_starts_earning_next_year() -> None:
 
 def test_every_row_keeps_the_net_worth_recurrence() -> None:
     result = project(_G4)
-    previous: Money | None = None
+    previous = result.inputs.start_portfolio
     for row in result.rows:
-        if previous is None:
-            assert row.net_worth == row.net + row.gain + row.cash
-        else:
-            assert row.net_worth == previous + row.net + row.gain + row.cash
+        assert row.net_worth == previous + row.net + row.gain + row.cash
         previous = row.net_worth
+
+
+@pytest.mark.parametrize(
+    ("valuation_date", "income", "expenses", "net", "gain", "loan_payment"),
+    [
+        (date(2024, 1, 1), 73_200, 36_600, 36_600, 11_346, 3_660),
+        (date(2024, 2, 29), 61_400, 30_700, 30_700, 9_517, 3_070),
+        (date(2026, 12, 31), 201, 100, 101, 31, 10),
+    ],
+)
+def test_first_row_prorates_recurring_amounts_and_gain_but_keeps_cash_whole(
+    valuation_date: date, income: int, expenses: int, net: int, gain: int, loan_payment: int
+) -> None:
+    year = valuation_date.year
+    inputs = _edge(
+        start_year=year,
+        valuation_date=valuation_date,
+        inflation_bp=500,
+        real_return_bp=1_000,
+        start_income=_eur(65_880),
+        start_expenses=_eur(29_280),
+        start_portfolio=_eur(73_200),
+        events=(
+            ProjectionEvent(year, EventKind.INCOME_CHANGE, _eur(7_320)),
+            ProjectionEvent(year, EventKind.EXPENSE_CHANGE, _eur(7_320)),
+            ProjectionEvent(year, EventKind.CASH, _eur(44)),
+        ),
+        loans=(ProjectionLoan(_eur(3_660), year + 2),),
+    )
+    projection = _assert_matches_oracle(inputs)
+    first, second = projection.rows[:2]
+    assert (first.income, first.expenses, first.net, first.gain) == tuple(
+        _eur(amount) for amount in (income, expenses, net, gain)
+    )
+    assert first.cash == _eur(44)
+    assert first.net_worth == _eur(73_200 + net + gain + 44)
+    assert first.loan_payment == _eur(loan_payment)
+    assert second.income == _eur(73_200)
+    assert second.expenses == _eur(38_247)
+    assert second.cash == _eur(0)
+
+
+def test_horizon_rule_requires_first_period_expenses_to_retire_today() -> None:
+    inputs = _edge(
+        birth_year=1986,
+        valuation_date=date(2026, 12, 31),
+        horizon_age=90,
+        stop_working_age=41,
+        rule=Rule.LASTS_TO_HORIZON,
+        start_income=_eur(200_000),
+        start_expenses=_eur(100_000),
+        start_portfolio=_eur(5_000_000),
+    )
+    work_to_next_year = _assert_matches_oracle(inputs)
+    assert work_to_next_year.fire_age == 41
+    assert work_to_next_year.rows[0].income == _eur(548)
+    assert work_to_next_year.rows[0].expenses == _eur(274)
+    assert work_to_next_year.rows[-1].age == 90
+    assert work_to_next_year.rows[-1].net_worth == _eur(274)
+
+    retire_today = _assert_matches_oracle(replace(inputs, stop_working_age=40))
+    assert retire_today.fire_age is None
+    assert retire_today.rows[0].income == _eur(0)
+    assert retire_today.rows[0].income_stopped
+    assert retire_today.rows[-1].net_worth == _eur(-274)
+
+    exactly_funded = _assert_matches_oracle(
+        replace(inputs, stop_working_age=40, start_portfolio=_eur(5_000_274))
+    )
+    assert exactly_funded.fire_age == 40
+    assert exactly_funded.rows[-1].net_worth == _eur(0)
+
+
+@pytest.mark.parametrize(
+    ("rule", "swr_bp", "fire_number"),
+    [
+        (Rule.SWR, 400, 912_500),
+        (Rule.RETURNS_COVER_EXPENSES, None, 730_000),
+    ],
+)
+def test_rate_rules_keep_the_full_year_expense_threshold(
+    rule: Rule, swr_bp: int | None, fire_number: int
+) -> None:
+    inputs = _edge(
+        valuation_date=date(2026, 12, 31),
+        start_expenses=_eur(36_500),
+        start_portfolio=_eur(10_000),
+        real_return_bp=500,
+        rule=rule,
+        swr_bp=swr_bp,
+    )
+    low_balance = _assert_matches_oracle(inputs)
+    assert low_balance.rows[0].expenses == _eur(100)
+    assert low_balance.fire_index is None
+
+    funded = _assert_matches_oracle(replace(inputs, start_portfolio=_eur(1_000_000)))
+    assert funded.fire_index == 0
+    assert funded.fire_number == _eur(fire_number)
 
 
 def test_an_override_replaces_the_net_line_but_keeps_cash_and_shown_series() -> None:
@@ -599,13 +728,13 @@ def test_an_override_replaces_the_net_line_but_keeps_cash_and_shown_series() -> 
     assert (zero_override.income, zero_override.expenses) == (_eur(100_000), _eur(40_000))
     assert zero_override.net == _eur(0)
     assert zero_override.cash == _eur(50_000)
-    assert zero_override.net_worth == _eur(1_050_000)
+    assert zero_override.net_worth == _eur(1_110_000)
     assert (negative_override.income, negative_override.expenses) == (
         _eur(100_000),
         _eur(40_000),
     )
     assert negative_override.net == _eur(-200_000)
-    assert negative_override.net_worth == _eur(850_000)
+    assert negative_override.net_worth == _eur(910_000)
 
 
 def test_event_changes_are_inflated_from_the_start_year_and_start_at_their_year() -> None:
@@ -681,7 +810,7 @@ def test_start_year_income_is_zero_when_the_salary_stops_at_the_current_age() ->
     rows = project(inputs).rows
     # v2: income is paid only while age < stop age, including the current row.
     assert rows[0].income == _eur(0)
-    assert not rows[0].income_stopped
+    assert rows[0].income_stopped
     assert rows[1].income == _eur(0)
     assert rows[1].income_stopped
 
@@ -820,9 +949,10 @@ def test_negative_opening_net_worth_blocks_the_fire_predicate() -> None:
         events=(ProjectionEvent(2027, EventKind.SAVING_OVERRIDE, _eur(-200_000)),),
     )
     result = project(inputs)
-    # t=0 ends at 105,000; t=1 earns 5% and then applies the -200,000 override.
-    assert result.rows[0].net_worth == _eur(105_000)
-    assert result.rows[1].net_worth == _eur(-89_750)
+    # First-year expenses use 10,000 and gain adds 5,000. The second year earns
+    # 5% on that closing balance and applies the -200,000 override.
+    assert result.rows[0].net_worth == _eur(95_000)
+    assert result.rows[1].net_worth == _eur(-100_250)
     # The return on a negative opening balance cannot cover positive expenses.
     assert not result.rows[2].is_fire
     assert result.fire_index is None
@@ -855,8 +985,8 @@ def test_cash_does_not_enter_the_fire_predicate_in_its_event_year() -> None:
     # If cash were added before the gain, t=0 would fire with a 100,000 gain.
     assert result.rows[0].gain == _eur(0)
     assert not result.rows[0].is_fire
-    # It earns from the next year, where the gain covers expenses.
-    assert result.rows[1].gain == _eur(100_000)
+    # The receipt, less this year's 50,000 expenses, earns from the next year.
+    assert result.rows[1].gain == _eur(95_000)
     assert result.rows[1].is_fire
 
 
@@ -941,9 +1071,7 @@ def test_plan_progress_uses_the_fire_number_threshold_not_closing_wealth() -> No
         Fraction(_RETURNS_FIRE.start_portfolio.amount_minor * _RETURNS_FIRE.real_return_bp)
         / Fraction(fire_row.expenses.amount_minor)
     )
-    # It is not starting portfolio / closing net worth at FIRE (30m / 124,568,658 = 24.08%),
-    # nor starting portfolio / first-row closing net worth.
-    assert result.plan_progress_bp == 2788
+    assert result.plan_progress_bp == 2858
     assert result.plan_progress_bp != _half_up(
         Fraction(
             _RETURNS_FIRE.start_portfolio.amount_minor * 10_000,
@@ -960,8 +1088,8 @@ def test_plan_progress_uses_the_fire_number_threshold_not_closing_wealth() -> No
 
 def test_swr_progress_at_the_exact_threshold_is_100_percent_issue_492() -> None:
     # €900,000 portfolio, €36,000 expenses, 4% SWR, 3% inflation and 4% real return: the
-    # opening portfolio meets the threshold now. The old closing-wealth formula reported 93.35%
-    # because the first row's 7.12% nominal gain raised its closing net worth to €964,080.
+    # opening portfolio meets the threshold now. The closing balance of €928,080 includes
+    # the 7.12% nominal gain and €36,000 in expenses.
     inputs = _edge(
         inflation_bp=300,
         real_return_bp=400,
@@ -975,7 +1103,7 @@ def test_swr_progress_at_the_exact_threshold_is_100_percent_issue_492() -> None:
     assert result.rows[0].is_fire
     networth_at_fire = result.networth_at_fire
     assert networth_at_fire is not None
-    assert networth_at_fire == _eur(96_408_000)
+    assert networth_at_fire == _eur(92_808_000)
     assert result.fire_number == _eur(90_000_000)
     assert result.plan_progress_bp == 10_000
     assert result.plan_progress_bp != _half_up(
@@ -999,7 +1127,7 @@ def test_swr_progress_overshoot_is_above_100_percent() -> None:
     assert result.fire_number == _eur(90_000_000)
     # 100,000,000 * 400 / 3,600,000 = 111.111...%, rounded once.
     assert result.plan_progress_bp == 11_111
-    assert result.networth_at_fire == _eur(107_120_000)
+    assert result.networth_at_fire == _eur(103_520_000)
 
 
 def test_swr_progress_without_a_crossing_is_undefined() -> None:
@@ -1052,19 +1180,201 @@ def test_swr_progress_uses_the_fire_row_threshold_for_a_future_fire() -> None:
 def test_live_loan_payoff_changes_the_nominal_metrics() -> None:
     included = project(replace(_RETURNS_FIRE, loans=(ProjectionLoan(_eur(1_000_000), 2030, True),)))
     ignored = project(replace(_RETURNS_FIRE, loans=(ProjectionLoan(_eur(1_000_000), 2030, False),)))
-    assert (included.fire_index, included.fire_year) == (8, 2034)
-    assert included.fire_number == _eur(77_472_240)
-    assert included.plan_progress_bp == 3872
+    assert (included.fire_index, included.fire_year) == (7, 2033)
+    assert included.fire_number == _eur(71_321_140)
+    assert included.plan_progress_bp == 4206
     included_index = included.fire_index
     assert included_index is not None
     assert included.rows[included_index].loan_payment == _eur(0)
 
-    assert (ignored.fire_index, ignored.fire_year) == (12, 2038)
-    assert ignored.fire_number == _eur(107_591_100)
-    assert ignored.plan_progress_bp == 2788
+    assert (ignored.fire_index, ignored.fire_year) == (11, 2037)
+    assert ignored.fire_number == _eur(104_966_940)
+    assert ignored.plan_progress_bp == 2858
     ignored_index = ignored.fire_index
     assert ignored_index is not None
     assert ignored.rows[ignored_index].loan_payment == _eur(1_000_000)
+
+
+def test_issue_489_fixed_loan_payments_do_not_inflate() -> None:
+    # Start in 2025 with €36,000 annual expenses including a €12,000 fixed loan ending in 2035
+    # and 3% inflation. Only the €24,000 living baseline inflates: 2034 still includes the
+    # fixed €12,000, and 2035 is €24,000 * 1.03^10 = €32,253.99 (not the old inflated-payment
+    # result of €36,380.99).
+    inputs = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=51,
+        inflation_bp=300,
+        start_expenses=_eur(3_600_000),
+        loans=(ProjectionLoan(_eur(1_200_000), 2035, True),),
+    )
+    result = _assert_matches_oracle(inputs)
+    rows = {row.year: row for row in result.rows}
+    assert rows[2034].expenses == _eur(4_331_456)
+    assert rows[2034].loan_payment == _eur(1_200_000)
+    assert rows[2035].expenses == _eur(3_225_399)
+    assert rows[2035].expenses != _eur(3_638_099)
+    assert rows[2035].loan_payment == _eur(0)
+
+
+def test_multiple_loans_are_fixed_until_their_own_payoff_years() -> None:
+    inputs = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=60,
+        inflation_bp=300,
+        start_expenses=_eur(3_600_000),
+        loans=(
+            ProjectionLoan(_eur(1_200_000), 2035, True),
+            ProjectionLoan(_eur(600_000), 2030, True),
+        ),
+    )
+    result = _assert_matches_oracle(inputs)
+    rows = {row.year: row for row in result.rows}
+    # Living baseline €18,000 inflates; both fixed payments (€12,000 + €6,000) are active to 2029.
+    assert rows[2029].expenses == _eur(3_825_916)
+    assert rows[2029].loan_payment == _eur(1_800_000)
+    # The €600 loan ends in 2030, leaving the €1,200 fixed payment until its 2035 payoff.
+    assert rows[2030].expenses == _eur(3_286_693)
+    assert rows[2030].loan_payment == _eur(1_200_000)
+    assert rows[2034].expenses == _eur(3_548_592)
+    assert rows[2034].loan_payment == _eur(1_200_000)
+    assert rows[2035].expenses == _eur(2_419_049)
+    assert rows[2035].loan_payment == _eur(0)
+
+
+def test_ignored_loans_stay_entirely_in_the_inflating_baseline() -> None:
+    base = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=60,
+        inflation_bp=300,
+        start_expenses=_eur(3_600_000),
+    )
+    ignored = replace(base, loans=(ProjectionLoan(_eur(1_200_000), 2035, False),))
+    plain_result = project(base)
+    result = _assert_matches_oracle(ignored)
+    assert all(
+        row.expenses == plain.expenses and row.net == plain.net and row.net_worth == plain.net_worth
+        for row, plain in zip(result.rows, plain_result.rows, strict=True)
+    )
+    # The ignored loan is reported in loan_payment but never subtracted, fixed or dropped.
+    assert all(row.loan_payment == _eur(1_200_000) for row in result.rows)
+    assert result.rows[10].expenses == _eur(4_838_099)
+
+    # Mixing an ignored loan with an included one only changes loan_payment reporting: it does
+    # not enter the subtracted included total or add a fixed component.
+    included_only = replace(
+        base,
+        loans=(ProjectionLoan(_eur(1_200_000), 2035, True),),
+    )
+    mixed = replace(
+        base,
+        loans=(
+            ProjectionLoan(_eur(1_200_000), 2035, True),
+            ProjectionLoan(_eur(600_000), 2030, False),
+        ),
+    )
+    mixed_result = _assert_matches_oracle(mixed)
+    included_result = project(included_only)
+    assert all(
+        row.expenses == included.expenses and row.net_worth == included.net_worth
+        for row, included in zip(mixed_result.rows, included_result.rows, strict=True)
+    )
+    assert all(
+        row.loan_payment.amount_minor == included.loan_payment.amount_minor + 600_000
+        for row, included in zip(mixed_result.rows, included_result.rows, strict=True)
+    )
+
+
+def test_a_current_year_loan_payoff_disappears_from_the_first_row_and_never_inflates() -> None:
+    inputs = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=60,
+        inflation_bp=300,
+        start_expenses=_eur(3_600_000),
+        loans=(ProjectionLoan(_eur(1_200_000), 2025, True),),
+    )
+    result = _assert_matches_oracle(inputs)
+    without_loan = _assert_matches_oracle(replace(inputs, start_expenses=_eur(2_400_000), loans=()))
+    assert result.rows == without_loan.rows
+    assert result.rows[0].expenses == _eur(2_400_000)
+    assert result.rows[1].expenses == _eur(2_472_000)
+    assert all(row.loan_payment == _eur(0) for row in result.rows)
+
+
+def test_expense_changes_are_added_to_the_fixed_loan_convention() -> None:
+    inputs = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=60,
+        inflation_bp=300,
+        start_expenses=_eur(3_600_000),
+        events=(
+            ProjectionEvent(2027, EventKind.EXPENSE_CHANGE, _eur(600_000)),
+            ProjectionEvent(2028, EventKind.EXPENSE_CHANGE, _eur(-100_000)),
+        ),
+        loans=(ProjectionLoan(_eur(1_200_000), 2030, True),),
+    )
+    result = _assert_matches_oracle(inputs)
+    rows = {row.year: row for row in result.rows}
+    assert rows[2026].expenses == _eur(3_672_000)
+    assert rows[2027].expenses == _eur(4_382_700)
+    assert rows[2028].expenses == _eur(4_368_908)
+    assert rows[2029].expenses == _eur(4_463_975)
+    assert rows[2030].expenses == _eur(3_361_895)
+    assert rows[2029].loan_payment == _eur(1_200_000)
+    assert rows[2030].loan_payment == _eur(0)
+
+
+def test_zero_inflation_keeps_the_living_baseline_and_fixed_loan_payment_flat() -> None:
+    inputs = _edge(
+        start_year=2025,
+        birth_year=1984,
+        horizon_age=60,
+        inflation_bp=0,
+        start_expenses=_eur(3_600_000),
+        loans=(ProjectionLoan(_eur(1_200_000), 2030, True),),
+    )
+    result = _assert_matches_oracle(inputs)
+    rows = {row.year: row for row in result.rows}
+    assert all(rows[year].expenses == _eur(3_600_000) for year in range(2025, 2030))
+    assert all(rows[year].loan_payment == _eur(1_200_000) for year in range(2025, 2030))
+    assert rows[2030].expenses == _eur(2_400_000)
+    assert rows[2030].loan_payment == _eur(0)
+
+
+def test_negative_expense_lines_attribute_the_loans_or_events_cause() -> None:
+    # A loan larger than the entered expenses turns the signed baseline negative: when its
+    # payment is still active the early rows stay positive, then the payoff-year row fails.
+    future_payoff = _edge(
+        start_expenses=_eur(100_000),
+        start_portfolio=_eur(0),
+        loans=(ProjectionLoan(_eur(150_000), 2028, True),),
+    )
+    with pytest.raises(FireProjectionError) as error:
+        project(future_payoff)
+    assert (error.value.field, error.value.code, error.value.year) == (
+        "loans",
+        "expenses_negative",
+        2028,
+    )
+
+    # With a positive living baseline and active loan payment, an expense change that drives the
+    # line negative is attributed to the adjustment events.
+    event_driven = _edge(
+        start_expenses=_eur(200_000),
+        events=(ProjectionEvent(2026, EventKind.EXPENSE_CHANGE, _eur(-250_000)),),
+        loans=(ProjectionLoan(_eur(50_000), 2030, True),),
+    )
+    with pytest.raises(FireProjectionError) as error:
+        project(event_driven)
+    assert (error.value.field, error.value.code, error.value.year) == (
+        "events",
+        "expenses_negative",
+        2026,
+    )
 
 
 def test_projection_outputs_have_no_real_money_fields() -> None:
@@ -1106,6 +1416,7 @@ def test_depletion_window_starts_at_the_stop_row_inclusive() -> None:
     inputs = _edge(
         horizon_age=45,
         stop_working_age=42,
+        start_income=_eur(10_000),
         start_expenses=_eur(10_000),
     )
     result = project(inputs)
@@ -1115,7 +1426,7 @@ def test_depletion_window_starts_at_the_stop_row_inclusive() -> None:
     assert result.min_networth_after_stop == _eur(-40_000)
 
 
-def test_depletion_window_never_counts_the_start_row() -> None:
+def test_depletion_window_includes_the_start_row_when_already_retired() -> None:
     inputs = _edge(
         horizon_age=45,
         stop_working_age=41,
@@ -1123,9 +1434,8 @@ def test_depletion_window_never_counts_the_start_row() -> None:
         events=(ProjectionEvent(2026, EventKind.CASH, _eur(-100_000)),),
     )
     result = project(inputs)
-    assert result.rows[0].net_worth == _eur(-100_000)
-    # The window starts at t=1 even though the stop age equals the age at the start.
-    assert result.depletion_age == 42
+    assert result.rows[0].net_worth == _eur(-110_000)
+    assert result.depletion_age == 41
 
 
 def test_no_retirement_rows_when_the_stop_age_is_after_the_horizon() -> None:
@@ -1140,7 +1450,7 @@ def test_rows_run_to_the_horizon_after_fire_and_income_stop() -> None:
     result = project(_RETURNS_FIRE)
     assert len(result.rows) == 50
     assert (result.rows[0].year, result.rows[-1].year) == (2026, 2075)
-    assert result.fire_index == 12
+    assert result.fire_index == 11
     assert sum(row.is_fire for row in result.rows) == 1
     assert result.rows[-1].income_stopped
     assert result.rows[-1].income == _eur(0)
@@ -1200,6 +1510,7 @@ def test_the_projection_contract_uses_integers_for_money_and_rates() -> None:
         ({"birth_year": "1985"}, "birth_year", "invalid_birth_year"),
         ({"start_year": 2200}, "start_year", "invalid_start_year"),
         ({"start_year": 2026.0}, "start_year", "invalid_start_year"),
+        ({"valuation_date": date(2027, 1, 1)}, "valuation_date", "invalid_valuation_date"),
         ({"horizon_age": 41}, "horizon_age", "horizon_not_after_age"),
         ({"horizon_age": 0}, "horizon_age", "invalid_horizon"),
         ({"horizon_age": 121}, "horizon_age", "invalid_horizon"),
@@ -1309,6 +1620,10 @@ def test_max_year_is_the_last_supported_horizon_year() -> None:
         birth_year=2100,
         horizon_age=99,
         stop_working_age=99,
+        valuation_date=date(2179, 12, 31),
+        start_expenses=_eur(36_500),
     )
     result = project(inputs)
+    assert result.rows[0].expenses == _eur(100)
     assert result.rows[-1].year == MAX_YEAR
+    assert result.rows[-1].expenses == _eur(36_500)

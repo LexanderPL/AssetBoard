@@ -1307,6 +1307,9 @@ def test_loan_restore_round_trip_maps_references_and_keeps_schedule(
     _loan_source_workspace(db)
     source_ctx = db.ctx("own", "owner")
     with db.factory.begin() as session:
+        source_loans = LoanRepository(session, source_ctx)
+        source_loans.update(MORTGAGE_LOAN, day_count="actual_365", actual_365_payment_mode="fixed")
+        source_loans.update(CAR_LOAN, day_count="actual_365", actual_365_payment_mode="variable")
         LoanPaymentRepository(session, source_ctx).create(
             loan_id=MORTGAGE_LOAN,
             date=date(2026, 3, 2),
@@ -1335,6 +1338,11 @@ def test_loan_restore_round_trip_maps_references_and_keeps_schedule(
     assert len(parsed.rows.loan_transfers) == 1
     assert parsed.rows.loan_transfers[0].amount == "50000.00"
     assert {row.name: row.drawdown_mode for row in parsed.rows.loans}["Car loan"] == "tranches"
+    assert {row.name: row.actual_365_payment_mode for row in parsed.rows.loans} == {
+        "Home mortgage": "fixed",
+        "Car loan": "variable",
+        "Phone": "fixed",
+    }
     assert [row.mode for row in parsed.rows.loan_rate_changes] == ["fixed", "variable"]
     assert len(parsed.rows.loan_cost_components) == 2
     assert len(parsed.rows.loan_overpayments) == 1
@@ -2048,6 +2056,7 @@ def test_restore_rollback_is_refused_after_a_change(db: WorkspaceDb, data_dir: P
         ("workspace-archive-v2.4.zip", True, 14),
         ("workspace-archive-v2.5.zip", True, 14),
         ("workspace-archive-v2.6.zip", True, 14),
+        ("workspace-archive-v2.7.zip", True, 14),
     ],
 )
 def test_restore_reads_released_golden_archives(
@@ -2340,7 +2349,7 @@ def test_newer_major_archive_is_refused_and_newer_minor_warns(
     assert major["errors"][0]["code"] == "newer_major_version"
     assert major["counts"]["invalid"] == 1
 
-    minor_batch = _upload(db, data_dir, _with_version(_archive(_rows()), "2.7"), ctx=ctx)
+    minor_batch = _upload(db, data_dir, _with_version(_archive(_rows()), "2.8"), ctx=ctx)
     minor = _plan(db, data_dir, minor_batch, ctx=ctx)
     assert minor["counts"]["invalid"] == 0
     assert any(warning["code"] == "newer_minor_version" for warning in minor["warnings"])
@@ -3235,7 +3244,7 @@ def test_m3_rows_export_restore_and_round_trip(db: WorkspaceDb, tmp_path: Path) 
     parsed, errors = parse_archive(first)
     assert errors == (), errors
     assert parsed is not None
-    assert parsed.manifest["format_version"] == "2.6"
+    assert parsed.manifest["format_version"] == "2.7"
     rows = parsed.rows
     assert [row.name for row in rows.tax_rules] == ["VAT"]
     assert rows.tax_rule_versions[0].rate_bp == 2300

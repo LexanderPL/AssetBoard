@@ -1292,6 +1292,7 @@ def export_workspace(
                 payment_day=row.payment_day,
                 rate_mode=row.rate_mode,
                 day_count=row.day_count,
+                actual_365_payment_mode=row.actual_365_payment_mode,
                 drawdown_mode=row.drawdown_mode,
                 interest_only_months=row.interest_only_months,
                 margin_bp=row.margin_bp,

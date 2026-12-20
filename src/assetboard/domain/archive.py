@@ -65,6 +65,7 @@ from assetboard.domain.instruments import (
 from assetboard.domain.loans import (
     MAX_LOAN_NAME_LENGTH,
     MAX_TERM_MONTHS,
+    Actual365PaymentMode,
     DayCount,
     LoanKind,
     LoanPaymentKind,
@@ -82,7 +83,7 @@ from assetboard.domain.taxes import PaymentTiming, TaxBase, TaxKind
 from assetboard.domain.transactions import MAX_AMOUNT_MINOR
 
 FORMAT = "workspace-archive"
-FORMAT_VERSION = "2.6"
+FORMAT_VERSION = "2.7"
 # Bounds of the optional ``upcoming_days`` key (1.1); mirror ``config.MIN/MAX_UPCOMING_DAYS``.
 MIN_UPCOMING_DAYS = 1
 MAX_UPCOMING_DAYS = 365
@@ -368,6 +369,7 @@ CSV_COLUMNS = {
         "payment_day",
         "rate_mode",
         "day_count",
+        "actual_365_payment_mode",
         "drawdown_mode",
         "interest_only_months",
         "margin_bp",
@@ -858,6 +860,7 @@ class LoanRow:
     overpayment_amount: str
     overpayment_strategy: str
     archived_at: str | None
+    actual_365_payment_mode: str = Actual365PaymentMode.LEGACY.value
 
 
 @dataclass(frozen=True, slots=True)
@@ -1931,6 +1934,8 @@ def _validate_cell(file: str, column: str, value: str, currency: str) -> str:
         return str(number)
     if column == "day_count":
         return DayCount(value).value
+    if column == "actual_365_payment_mode":
+        return Actual365PaymentMode(value or Actual365PaymentMode.LEGACY).value
     if column == "overpayment_mode":
         return OverpaymentMode(value).value if value else ""
     if column == "overpayment_strategy":
@@ -2664,6 +2669,8 @@ def required_columns(version: str) -> dict[str, set[str]]:
     if major == 2 and minor < 3:
         for name in M3_CSV_FILES:
             columns.pop(name, None)
+    if major == 2 and minor >= 7:
+        columns["loans.csv"].add("actual_365_payment_mode")
     if major == 1:
         for name in M3_CSV_FILES:
             columns.pop(name, None)
@@ -4521,6 +4528,9 @@ def _read_rows(
                 row["overpayment_amount"],
                 row["overpayment_strategy"],
                 row["archived_at"] or None,
+                actual_365_payment_mode=row.get(
+                    "actual_365_payment_mode", Actual365PaymentMode.LEGACY.value
+                ),
             )
             for row in loans
         ),

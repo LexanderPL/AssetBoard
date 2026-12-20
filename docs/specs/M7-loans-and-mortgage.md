@@ -204,9 +204,24 @@ Service layer calls build_schedule(); templates only render. Tests: service retu
 ### As built (M7.F7.3)
 
 - `loans.day_count` was added by `0052_f73_loan_day_count` (String(16), not null, server
-  default `monthly`, check `monthly|actual_365`). Create keeps the monthly default; the edit
-  terms page exposes **Monthly (12 equal periods)** and **Actual/365**. `update_loan_terms`
-  accepts `day_count=None` to keep the stored value.
+  default `monthly`, check `monthly|actual_365`). The wizard and Edit terms offer
+  **Monthly (12 equal periods)** and **Actual/365**. `update_loan_terms` accepts
+  `day_count=None` to keep the stored value.
+- **Actual/365 annuities (#485).** The wizard and Edit terms distinguish day count from the
+  installment calculation. New Actual/365 annuities default to a currency-rounded monthly PMT
+  held until a rate or transfer changes or an overpayment lowers the installment. The engine
+  subtracts rounded Actual/365 interest from the held amount. With the variable option it uses
+  the rounded principal based on the monthly rate and adds the daily interest. Both options
+  apply to full payouts and tranches. An explicit override subtracts actual interest from the
+  entered installment. Interest-only rows and the final balance settlement follow the same
+  rules as before.
+- Migration `0075_actual_365_payment_mode` and archive v2.7 preserve pre-existing loans under
+  `legacy` until the user explicitly selects a new calculation. Existing full payouts use
+  monthly principal plus actual interest. Existing tranches use the monthly annuity recalculated
+  per period, subject to the existing overpayment strategy, minus actual interest. A matching
+  checkpoint carries the held fixed payment forward. Schedule and Upcoming amounts come from
+  the same projection. Independent NumPy Financial and calendar oracles cover 28–31-day
+  periods, leap years and final payments.
 - `LoanView` now carries `reference_rate_values` and `day_count`; the schedule service maps the
   view to `LoanTerms`, fixed or variable `RatePeriod`s, `CostPeriod`s, one-off overpayments and
   checkpoints. It builds the configured schedule and a no-overpayment baseline, then calls

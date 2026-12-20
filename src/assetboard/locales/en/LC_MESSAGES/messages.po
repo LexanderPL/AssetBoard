@@ -3279,8 +3279,8 @@ msgid "A year can have only one saving override."
 msgstr ""
 
 msgid ""
-"A saving override starts in the next year; the current year uses the "
-"starting portfolio."
+"A saving override starts in the next year. This year uses the remaining "
+"income and expenses."
 msgstr ""
 
 msgid ""
@@ -4352,6 +4352,9 @@ msgid "Enter the amount in the workspace currency."
 msgstr ""
 
 msgid "Choose a valid interest calculation."
+msgstr ""
+
+msgid "Choose a valid Actual/365 installment."
 msgstr ""
 
 msgid "Choose how the loan is paid out."
@@ -7181,10 +7184,11 @@ msgid "Live loan data as of %(date)s"
 msgstr ""
 
 msgid ""
-"Include loan payments in your annual expenses. We multiply the next "
-"installment by 12, including regular extras and excluding one-off "
-"overpayments. Included loans drop out in their payoff year. Ignored loans"
-" stay in the forecast."
+"Enter annual expenses that include your loan payments. We multiply the "
+"next installment by 12, including regular extras and excluding one-off "
+"overpayments. An included loan adds a fixed nominal payment through the "
+"year before its payoff, while the rest of your expenses inflates; an "
+"ignored loan stays in your entered expenses and inflates with them."
 msgstr ""
 
 msgid ""
@@ -7283,10 +7287,9 @@ msgid ""
 msgstr ""
 
 msgid ""
-"The nominal expenses in the FIRE year divided by the rate the "
-"independence rule uses: the withdrawal rate, or the return above "
-"inflation when returns must cover expenses. This is the portfolio the "
-"plan needs in that year."
+"Annual nominal expenses in the FIRE year divided by the rule's rate. This"
+" uses the withdrawal rate or the return above inflation, depending on the"
+" rule."
 msgstr ""
 
 msgid "Not defined for this rule: it does not use a withdrawal rate."
@@ -7603,10 +7606,10 @@ msgid ""
 "inflation."
 msgstr ""
 
+#, python-format
 msgid ""
-"The first row is the starting point: today's portfolio earns one year's "
-"gain, and the current year's income and expenses are shown, but that "
-"row's net saving is the starting portfolio."
+"The first row starts with your portfolio on %(day)s. Income, expenses and"
+" investment gain cover that date through December 31."
 msgstr ""
 
 msgid "Year-by-year projection"
@@ -9708,6 +9711,38 @@ msgstr ""
 msgid "Equal principal"
 msgstr ""
 
+msgid "Actual/365"
+msgstr ""
+
+msgid "Monthly (12 equal periods)"
+msgstr ""
+
+msgid "Fixed installment"
+msgstr ""
+
+msgid "Variable installment"
+msgstr ""
+
+msgid "Keep existing calculation"
+msgstr ""
+
+msgid "Interest calculation"
+msgstr ""
+
+msgid ""
+"Monthly uses one twelfth of the annual rate each month. Actual/365 uses "
+"the real days in each period."
+msgstr ""
+
+msgid "Actual/365 installment"
+msgstr ""
+
+msgid ""
+"For annuities using Actual/365. A fixed installment adjusts principal to "
+"cover daily interest. A variable installment adds daily interest to the "
+"monthly principal."
+msgstr ""
+
 msgid "Repaid principal"
 msgstr ""
 
@@ -10176,20 +10211,6 @@ msgid "Full amount at origination"
 msgstr ""
 
 msgid "Paid out in tranches"
-msgstr ""
-
-msgid "Interest calculation"
-msgstr ""
-
-msgid "Monthly (12 equal periods)"
-msgstr ""
-
-msgid "Actual/365"
-msgstr ""
-
-msgid ""
-"Monthly uses one twelfth of the annual rate each month. Actual/365 uses "
-"the real days in each period."
 msgstr ""
 
 #, python-format

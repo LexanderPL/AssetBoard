@@ -125,9 +125,9 @@ expenses_minor, portfolio_minor, currency, needs_review)`
 - `FireContribution` is removed; existing rows become `saving_override` events during
   migration.
 - Cash, income-change and expense-change events may start in the current year and run through
-  the horizon year. A saving override starts in `current_year + 1` because the current row
-  uses the starting portfolio as its net saving. Past events are archived, not validation
-  errors.
+  the horizon year. A saving override starts in `current_year + 1`. The current row uses the
+  income and expenses remaining in the year. Past events are archived and excluded from the
+  projection.
 
 ### 4.3 Suggested values
 
@@ -160,8 +160,9 @@ months with data stays blocked instead of showing a zero.
 
 ### 5.1 Inputs and horizon
 
-- `current_year` = the year of `ctx.clock.today(workspace.timezone)`.
-- The first row is `current_year`. The last row is `birth_year + horizon_age`.
+- `valuation_date = ctx.clock.today(workspace.timezone)`. The first row covers that date
+  through December 31 in `current_year = valuation_date.year`. The last row includes all of
+  `birth_year + horizon_age`.
 - `age_at_start = current_year - birth_year`; it is recalculated whenever the plan is
   viewed. `horizon_age` remains the age at the last projected year.
 - `stop_working_age` remains the age at which base income stops. Base income is paid while
@@ -172,30 +173,50 @@ months with data stays blocked instead of showing a zero.
 
 ### 5.2 Yearly model (nominal only)
 
-For each year from `current_year` to the last year:
+Let `E0` be the entered annual expenses, which include loan payments. Let `S` be the sum of the
+recurring annual payments of every included loan. The signed living baseline is
+`B0 = E0 - S`, unclamped: it may be negative when included loan payments exceed the entered
+expenses, and the projection reports that rather than silently clamping it.
+
+For each year `y` from `current_year` to the last year (`t = y - current_year`):
 
 ```
-age        = year - birth_year
-income     = base income grown while age < stop_working_age, plus active income_change events
-expenses   = base expenses inflated, plus active expense_change events
-loan_drop  = sum of included loans whose projected payoff year <= year
-             (their recurring annual payment; §7)
-net        = saving_override if present else income - (expenses - loan_drop)
-gain       = opening net worth * ((1 + inflation) * (1 + real return) - 1), rounded once
-net worth  = opening + net + gain + cash
+age             = year - birth_year
+portion         = days from valuation_date through December 31 inclusive / days in year for t = 0
+                  1 for every later year
+annual_income   = base income grown while age < stop_working_age, plus active income_change events
+living          = B0 inflated t years with inflation (one closed-form rounding)
+expense_changes = active expense_change events, each inflated from the start year and rounded once
+loan_component  = sum of included loans' fixed nominal annual payment where y < payoff_year
+annual_expenses = living + expense_changes + loan_component
+income          = round_half_up(annual_income * portion)
+expenses        = round_half_up(annual_expenses * portion)
+loan_payment    = round_half_up((loan_component + ignored loans' annual payments) * portion)
+net             = saving_override if present else income - expenses
+gain            = round_half_up(opening * ((1 + inflation) * (1 + real return) - 1) * portion)
+net worth       = opening + net + gain + cash
 ```
 
 The nominal gain compounds inflation and the return above inflation exactly; it is not the
-additive `inflation + return above inflation`. The effective expense line after `loan_drop`
-must be non-negative: a negative line is a projection error naming its year, not a FIRE row.
+additive `inflation + return above inflation`. The effective expense line must be non-negative:
+a negative line is a projection error naming its year and the section that can own the cause
+(`loans` when the base line before expense changes is negative, `events` when an expense change
+drives it negative), not a FIRE row.
 
-The base expenses already include the loan payments because the suggested expenses are the
-actual ledger expenses. `loan_drop` removes the included loan's recurring annual payment from
-the payoff year onward; it is not added on top. An ignored loan has no drop.
+The entered expenses already include the loan payments because the suggested expenses are the
+actual ledger expenses. The living baseline subtracts every included loan's recurring annual
+payment before inflating it; each included loan's fixed nominal payment is added separately only
+through the year before its payoff (`y < payoff_year`). A payoff in the current year therefore
+disappears from the first row and no payment ever inflates. From the payoff year onward only the
+inflated living baseline and expense changes remain. An ignored loan is not subtracted and has no
+fixed component or payoff drop; it stays entirely in the entered inflating baseline.
+`loan_payment` reports the part of the expense line attributable to loans (included before
+payoff and ignored throughout); it is not subtracted twice and does not change `expenses`.
 
-- `t = 0` (the current year) uses the starting portfolio as its net saving, earns that
-  year's gain, then adds a current-year cash event. This convention is retained from the
-  existing projection but is described only in plain language in the UI.
+- The first opening balance is the saved starting portfolio, treated as its value on the
+  valuation date. Each later opening balance is the preceding row's closing balance. The
+  first gain prorates the exact annual nominal rate linearly. One-off cash adjustments enter
+  the closing balance in full after gain, and only in their event year.
 - Income changes inflate with income growth from the current year and stay active from their
   event year onward. Expense changes inflate with inflation from the current year and stay
   active from their event year onward.
@@ -208,9 +229,10 @@ the payoff year onward; it is not added on top. An ignored loan has no drop.
 
 - **FIRE age/year:** the first row that satisfies the selected rule, using nominal values.
   Under **Returns cover expenses** the row's opening net worth times the **return above
-  inflation** must strictly exceed that year's nominal expenses (`opening * real_return_bp >
-  expenses * 10000`), so the portfolio's real capital is preserved; the nominal gain does not
-  enter this test. The withdrawal-rate rule is unchanged.
+  inflation** must strictly exceed that year's annual nominal expenses
+  (`opening * real_return_bp > annual_expenses * 10000`). Under **Withdrawal rate**, opening
+  net worth times the SWR must cover annual nominal expenses inclusively. Both tests use the
+  annual expense line when the first row covers a partial year.
 - **Years to FIRE:** `fire_age - age_at_start`; the current year is year 0.
 - **FIRE number (at FIRE):** the nominal annual expenses at the FIRE row divided by the
   selected rule's rate (the SWR, or the return above inflation for
@@ -218,7 +240,7 @@ the payoff year onward; it is not added on top. An ignored loan has no drop.
   `—` when FIRE is never reached or the rate is not positive. This replaces the v1 "today's
   money" FIRE number.
 - **Plan progress:** starting portfolio divided by the rate-based FIRE number threshold at the
-  FIRE row (that row's nominal expenses divided by the rule's rate), rounded once, shown as a
+  FIRE row (that row's annual nominal expenses divided by the rule's rate), rounded once, shown as a
   percentage with the definition; projected net worth at FIRE is shown separately. `—` when FIRE
   is never reached, the FIRE number is not positive, or the rule has no rate-based FIRE number
   (`lasts_to_horizon`). **Today's-money progress** is removed.
@@ -309,29 +331,35 @@ For each active loan in the plan currency:
   components (interest + principal + costs + regular overpayment) and excluding one-off
   overpayments, which can affect the payoff date and later installments.
 - **Include in plan** (default on): the loan payment is part of the expenses the plan
-  already contains; from the projected payoff year onward the projection removes that
-  annual payment. This is the expense drop.
-- **Ignore in plan:** the loan is shown but produces no expense drop; its payment stays in
-  the plan through the horizon. This is the explicit way to say "I do not want this loan to
-  change the projection."
+  already contains. The projection subtracts its annual payment from the entered expenses to
+  form the living baseline that inflates, then adds the fixed nominal annual payment only
+  through the year before the projected payoff; from the payoff year onward the payment is
+  gone. This is the expense drop.
+- **Ignore in plan:** the loan is shown and stays entirely in the entered inflating
+  expenses baseline, with no subtraction, fixed component or expense drop. Its payment stays
+  in the plan through the horizon and inflates with the entered expenses. This is the explicit
+  way to say "I do not want this loan to change the projection."
 - Changing the loan's overpayment plan, rate, term or payoff date changes the FIRE plan on
   the next view/edit calculation. No saved event is created and no button is needed.
 - **Regular overpayments are included** in the annual payment. One-off overpayments affect
   the projected payoff date but are not part of the recurring annual payment. This fixes
   the v1 bug where the suggested drop excluded regular overpayments while the expense
   baseline included them.
-- Multiple loans are summed; each has its own payoff year.
+- Multiple loans are summed; each has its own payoff year and fixed nominal payment.
 - Loans in another currency, archived/paid-off loans, and loans with invalid schedules are
   shown with a reason and excluded from the adjustment. They never silently become zero.
-- The loan payment is part of the expenses baseline. The UI must state this and show the
-  loan portion so a user who enters expenses without loan payments can correct it. The
-  suggested expenses include the loan payments found in the ledger.
+- The entered expenses include the loan payments. The UI must state the fixed-nominal
+  convention and show the loan portion so a user who enters expenses without loan payments can
+  correct it. The suggested expenses include the loan payments found in the ledger.
 
 Resolved in F8.12: use the first installment strictly after today. Multiply its recurring
 components by twelve. Exclude one-offs even between their planned date and the installment
 where M7 applies them. On the installment date, use the following row, which reflects any
-change in principal and any installment recalculation. The drop starts in the payoff year and
-is neither prorated nor inflated. The ignored-loan choice is persisted per plan and archived in format 2.1.
+change in principal and any installment recalculation. Included payments are fixed nominal
+through the year before payoff and disappear in the payoff year; a current-year payoff is absent
+from the first row. A payment drops out of the annual baseline from its whole payoff year.
+The remaining recurring payments are prorated with other current-year expenses. The ignored-loan
+choice is persisted per plan and archived in format 2.1.
 
 ---
 
@@ -762,7 +790,12 @@ UI. Remove the saved loan-payoff event action.
   `real_loan_payment` were added. `ProjectionRow.expenses` is the net line after included
   loans stop being paid; `loan_payment` is the part still attributable to included loans before
   payoff and ignored loans throughout. `net = income - expenses`. No-loan behaviour and the
-  independent oracle are unchanged; property tests cover the loan drop.
+  independent oracle are unchanged; property tests cover the loan drop. **Superseded by #489:**
+  included-loan expenses now follow the nominal-loan convention in §5.2 and ADR-0028: the
+  signed living baseline `B0 = E0 - included_loan_total` is inflated once per year, expense
+  changes are added unchanged, and included loans add their fixed nominal annual payment only
+  while `y < payoff_year`. Ignored loans stay entirely in the inflating baseline and
+  `loan_payment` remains reporting only.
 - **UI.** The view has a read-only Loans panel with name, annual/monthly payment, payoff,
   included/ignored badge, effect, totals, payoff badges and excluded reasons. The editor has
   native Included/Ignored radio cards inside the plan form; **Save changes** writes them with
@@ -784,7 +817,13 @@ UI. Remove the saved loan-payoff event action.
   annual payment, with payoff years fixed; a payoff inside a year removes the full annual
   payment from that year; a final balloon row is annualised as specified. These are documented
   in `docs/fire.md`. The shared loan view tolerates a missing loan start only for the FIRE
-  resolver; the loan pages keep their existing strict error.
+  resolver; the loan pages keep their existing strict error. **Superseded by #489:** the
+  entered expenses include the loan payments, so subtracting an included payment larger than
+  them makes the signed living baseline negative and blocks the negative expense line under the
+  convention in §5.2; the warning stays visible in saved results and preview error paths and is
+  never clamped. Sensitivity scales the living baseline, every expense change and every loan
+  payment with one rounding each while payoff years and include flags stay fixed, and keeps the
+  projection/sensitivity error behavior.
 - **Archive 2.1.** `FORMAT_VERSION` is 2.1. `required_files`/`required_columns` keep 2.0 archives
   readable and require the new file only for 2.1. Export writes ignored rows; restore maps loan
   lineage ids, skips a missing loan with a warning, accepts `included=true` as a no-op and
@@ -1288,7 +1327,7 @@ dependencies, projection math and loan math unchanged.
 - The current-year first row is unchanged and keeps a short hint next to the **Year by year**
   heading: the first row is the starting point, today's portfolio earns one year's gain, and
   the current-year income/expenses are shown while the row's net saving is the starting
-  portfolio. `docs/fire.md` and this as-built section carry the same explanation.
+  portfolio. Issue #491 supersedes this first-year convention (§5.2).
 - Every new string is translatable; the Polish catalog is complete with no fuzzy entries. No
   schema, migration, archive, dependency, loan-math or UI-layout change. Tests cover the exact
   compounding, real-return predicate and FIRE number, negative-expense errors in the domain,
@@ -1334,7 +1373,7 @@ dependencies, loan math and the UI layout unchanged.
   `data-fire-first-year-hint` next to **Year by year**: the first row is the starting point,
   today's portfolio earns one year's gain, the current year's income and expenses are shown, and
   that row's net saving is the starting portfolio. The old trailing footnotes stay removed
-  (F8.18). `docs/fire.md` carries the same explanation.
+  (F8.18). Issue #491 updated the first-year calculation and hint (§5.2).
 - **Tests and docs.** Unit tests cover the exact compounding, the real-return predicate and
   FIRE number, strict boundaries, negative-expense errors from both causes, the zero-portfolio
   case, exact sensitivity scaling of all expense components, the base cell and the negative
@@ -1504,6 +1543,56 @@ tests. Keep loan math, money/rounding rules, the other rules and dependencies un
   Web/browser tests assert the labels, hooks and accessible text, including separate projected
   wealth. `docs/fire.md`, the earlier as-built notes, ADR-0027 and the `pl` catalog were updated.
   No schema, migration, archive, dependency, readiness-math or loan-math change.
+
+### Fix #489 — Separate fixed loan payments from inflation in FIRE projections
+
+- **Convention.** The entered annual expenses `E0` include loan payments. Let `S` be the sum of
+  included loans' recurring annual payments; the signed living baseline is `B0 = E0 - S`
+  (unclamped). Each year the projection inflates `B0` once (closed form), adds expense-change
+  events unchanged, and adds each included loan's fixed nominal annual payment only while
+  `y < payoff_year`. Ignored loans stay entirely in the inflating entered baseline with no
+  subtraction, fixed component or drop. A current-year payoff is absent from the first row and
+  never inflates. `ProjectionRow.expenses = B_y + A_y + L_y`; `ProjectionRow.loan_payment`
+  keeps reporting included-before-payoff plus ignored-throughout loans and is not subtracted
+  twice. Negative lines keep the structured `expenses_negative` error with the row year, and
+  attribute `loans` when the base line before expense changes is negative or `events` when an
+  expense change drives it below zero. This matches the regression from the issue: starting in
+  2025 with €36,000 expenses including a €12,000 fixed loan ending in 2035 and 3% inflation,
+  2034 still includes the fixed payment and 2035 is €32,253.99.
+- **Warnings, sensitivity and UI.** The understated-expenses warning stays visible in saved
+  results (including a blocked projection) and in preview error paths using the posted
+  expenses, without capping the line. Sensitivity scales the signed living baseline, each
+  expense change and each loan payment with one rounding each. It reconstructs starting
+  expenses from the scaled baseline and scaled included payments, preserving a zero living
+  baseline despite separate loan rounding. Payoff years and include/ignore flags stay fixed.
+  The base cell reuses the direct projection and scaled negative cells keep the visible
+  `SensitivityError`. Only the live-loan explanatory help copy and its EN/PL catalogs changed;
+  routes and templates contain no finance math.
+- **Tests and docs.** The independent Fraction oracle, golden metrics and property tests cover
+  the 2025 regression, multiple loans, ignored loans, current-year payoff, expense changes, zero
+  inflation, negative line attribution, the warning in saved/preview-error paths and
+  sensitivity scaling/errors. Service/web tests and Chromium assert the convention copy.
+  `docs/fire.md`, this section, §5.2, §7 and [ADR-0028](../adr/0028-fire-fixed-loan-payments.md)
+  were updated. No schema, migration, archive, dependency or public projection-signature
+  change; the superseded v1 `docs/specs/M8-fire-planner.md` stays historical.
+
+### Fix #491 — Start FIRE projections on the workspace-local valuation date
+
+- Saved results, edit previews and sensitivity share the first-year calculation in §5.2.
+  Live loan and portfolio suggestion reads in the editor use the same local date as the
+  displayed projection. The valuation date is computed for each request.
+- **Portfolio lasts to the horizon** uses the same cash flow recurrence for each candidate.
+  Retiring today keeps expense and income adjustments but stops base salary immediately.
+  Retiring next year keeps this year's prorated salary. Test balances from the candidate's
+  opening through the inclusive horizon, where zero is sufficient. The displayed table and
+  depletion metrics still follow the configured income-stop age, including the first row when
+  base income has already stopped.
+- Rate-based FIRE tests and metrics use the annual expense line. The first-year table reports
+  the actual modeled period and the valuation date.
+- The independent Fraction oracle tests the row recurrence and FIRE rules. Boundary tests cover
+  January 1, December 31, leap years, retiring now versus next year, zero closing balances,
+  whole current-year cash, archived events at rollover and matching saved, preview and
+  sensitivity results. The recalculation applies automatically to existing plans.
 
 ---
 

@@ -1,9 +1,8 @@
 # FIRE plan
 
 The FIRE planner keeps **one plan per workspace** and shows a year-by-year projection of when
-the plan reaches financial independence. A plan is a current-year view: it starts in the
-calendar year you open it, not in a saved start year. Every amount is nominal money in the plan
-currency.
+the plan reaches financial independence. The valuation date is today in the workspace time
+zone. Every amount is nominal money in the plan currency.
 
 Projections are illustrative and not financial advice. The starting rates are examples, not
 recommendations. The projection assumes constant rates. Income and expenses are the amounts
@@ -177,13 +176,17 @@ term or overpayment plan changes the next FIRE calculation.
   shorten the term or lower later installments. For example, a one-off planned for February 27
   and applied on March 15 never counts as a monthly expense. On March 15 the planner starts
   using the new April installment. The planner does not prorate a payoff inside a year.
-- **Included** loans are part of the expenses the plan already contains. From the projected
-  payoff year onward the planner removes their annual payment, so the expense line and the FIRE
-  metrics reflect the lower spending. A payoff in the current year removes the full annual
-  payment from that year.
-- **Ignored** loans are shown in the plan but produce no expense drop; their payment stays in the
-  baseline through the horizon. Ignore a loan only when its payment is not part of the expenses
-  you entered, or when you deliberately do not want its payoff to affect the forecast.
+- **Included** loans are part of the expenses the plan already contains. The planner subtracts
+  each included loan's annual payment from your entered expenses to form the living baseline
+  that inflates, then adds the loan's fixed nominal annual payment only through the year before
+  its projected payoff. From the payoff year onward the payment is gone, leaving the inflated
+  living baseline and expense changes. A payoff in the current year removes the payment from the
+  first projected row, and the payment never inflates. The FIRE metrics reflect the lower
+  spending after payoff.
+- **Ignored** loans are shown in the plan but stay entirely in the expenses you entered and
+  inflate with them: there is no subtraction, fixed payment or payoff drop. Ignore a loan when
+  its payment is not part of the expenses you entered, or when you deliberately do not want its
+  payoff or fixed-payment treatment to affect the forecast.
 - The loan choice is saved per plan with **Save changes**; **Discard changes** restores the saved
   choice and a preview never writes. Existing plans treat every loan as included until you
   change it. In edit mode the results summary at the top of the page is the live preview of the
@@ -198,14 +201,18 @@ term or overpayment plan changes the next FIRE calculation.
   choice; a request that tries to change an excluded loan's choice is rejected rather than
   silently rewriting that saved choice.
 - If the scheduled loan payments are larger than the entered annual expenses, the page warns
-  that the expenses may not include them. The planner does not cap the drop. If removing an
-  included loan payment (or an annual expense change) would make the expense line negative in
-  a year, the projection is blocked and names that year; the plan cannot declare FIRE from a
-  negative expense line.
-- Loan payments are fixed nominal amounts; the rest of the expense line inflates with the plan's
-  inflation rate. This is an approximation, especially for a loan whose rate or payment changes
-  in the future. Sensitivity scaling applies to the whole expense line, including the loan
-  component; payoff years stay as projected.
+  that the expenses may not include them. Because the planner subtracts included loan payments
+  from the entered expenses before inflating, a living baseline that would make the expense line
+  negative in a year blocks the projection and names that year; the warning stays visible and
+  the planner does not cap or clamp the line. An annual expense change that makes the line
+  negative is blocked the same way. The plan cannot declare FIRE from a negative expense line.
+- Included loan payments are fixed nominal amounts through the year before payoff; the living
+  baseline (entered expenses minus the included loan payments) inflates with the plan's inflation
+  rate, and expense changes inflate with it from the start year. Ignored loan payments stay in the
+  inflating entered expenses. This is an approximation, especially for a loan whose rate or
+  payment changes in the future. Sensitivity scales the living baseline, each annual expense
+  change and each recurring loan payment with one rounding per component. Payoff years and
+  include/ignore choices stay as projected.
 - A final contractual row that contains a balloon payment is annualised as the next scheduled
   payment times twelve, as specified; the page can therefore overstate the recurring payment in
   that final period.
@@ -234,7 +241,8 @@ check the values and save to clear the review banner.
 
 ## Plan fields
 
-- The projection always starts in the current calendar year. There is no first-year input field.
+- The starting portfolio is its value as of today in the workspace time zone. The projection
+  runs from that date through December 31 of the year you reach the horizon age.
 - The plan currency is the snapshot taken when the plan was created. It is not an input: edit
   mode shows no currency field, and a workspace base-currency change blocks the plan with a
   review notice instead of converting the saved amounts.
@@ -258,9 +266,10 @@ check the values and save to clear the review banner.
   shown as zero. Income and expenses are the amounts recorded in your ledger. Income may be
   gross; expenses should include the taxes you actually pay. The projection does not model taxes
   separately, including income-tax disappearance when income stops or capital-gains tax.
-- Expenses are expected to include your loan payments. The planner removes an included loan's
-  recurring annual payment from its projected payoff year onward; an ignored loan stays in the
-  forecast through the horizon.
+- Expenses are expected to include your loan payments. For an included loan, the planner
+  subtracts its recurring annual payment from the entered expenses before applying inflation,
+  then adds that payment as a fixed nominal amount through the year before its projected payoff;
+  an ignored loan stays in the entered expenses and inflates with them through the horizon.
 
 ## Rates
 
@@ -310,6 +319,29 @@ the configured **Income stops at age**.
   perpetual-withdrawal or longevity guarantee. Like the rest of the plan it uses the entered
   constant rates, not a set of market paths, so the result is one illustrative projection.
 
+The first row covers the valuation date through December 31, including both days. The planner
+prorates annual income, expenses (including active recurring loan payments), and the annual
+nominal gain by the share of the calendar year remaining. The year has 366 days in a leap year
+and 365 otherwise. Income and expenses are rounded once each after proration. The gain applies
+the same fraction to the annual nominal gain on the opening portfolio and rounds once. The closing
+balance includes the opening portfolio, income minus expenses, gain and the whole one-off cash
+amount entered for that year. Later rows apply full calendar-year rates and cash flows, including
+the final horizon year.
+
+For example, someone turning 40 this year with €50,000, €1,000 in annual expenses, €2,000 in
+annual income, zero growth and a horizon of 90 would need €50,000 for the full years from age 41
+through 90. Retiring today stops base income immediately and also requires funding the days left
+in the current year. Working until next year keeps the salary for those days and funds the full
+years from 41 through 90. A closing balance of exactly zero in the last year qualifies.
+
+The two rate-based rules compare the opening balance with the annual expense run rate, including
+when the table shows only the rest of the current year. They use that annual amount for the FIRE
+number and plan progress as well.
+
+Existing plans use this calculation automatically. Review the saved starting portfolio if its
+value has changed. FIRE age, projected balances, progress and sustainability can change because
+the first row now includes the remaining income, spending and gain.
+
 The FIRE number is defined for **Returns cover expenses** and **Withdrawal rate**. **Portfolio
 lasts to the horizon** has no rate-based FIRE number or threshold, so the FIRE-number and
 plan-progress cards explain that they are not defined for that rule; **Net worth at FIRE**
@@ -325,7 +357,7 @@ The plan's **Adjustments** list holds four kinds of event, stored as calendar ye
 - **Annual expense change** changes the expense series from that year onward and grows with
   inflation.
 - **Saving override** replaces that year's net saving. A year can have only one override, and a
-  new override starts in the next year because the current row uses the starting portfolio.
+  new override starts in the next year. The current row uses the remaining income and expenses.
 
 In edit mode, adjustments are a compact table and are added one row at a time and edited in
 place. There is no bulk-paste box. Rows of the same kind and year are added together. A zero
@@ -376,9 +408,9 @@ The plan page shows nominal values only:
 - a year-by-year schedule with income, expenses, net saving, investment gain, cash and net worth.
   Every amount is the actual money of that year, not adjusted for inflation. It sits directly in
   the page column and uses the same surface background as the Transactions tables, with the
-  table's own border and the FIRE, depleted and income-stopped row tints. The first row is the
-  starting point: today's portfolio earns one year's gain, and the current year's income and
-  expenses are shown, but that row's net saving is the starting portfolio;
+  table's own border and the FIRE, depleted and income-stopped row tints. The first row shows
+  the remaining calendar-year amounts and names the valuation date. Net saving means income
+  minus expenses unless a saving override applies;
 - a nominal net-worth chart and a nominal expenses-versus-gain chart, each with accessible
   plotted data;
 - for editors and owners, **Edit plan** and **Reset plan**. The plan page has no download action.
@@ -396,10 +428,12 @@ the reason and the year instead of a misleading FIRE cell. The editor additional
 **Refresh grid**, which re-fetches the grid from the saved plan; it is hidden without JavaScript
 because the grid is already rendered.
 
-Each expense level scales the whole expense line: the starting expenses, every annual expense
-change and every loan's recurring payment, with one rounding for each component. Income, cash
-flows and saving overrides keep their saved values. The saved plan's own expense level therefore
-matches the direct projection exactly.
+Each expense level scales the signed living baseline, each annual expense change and each loan's
+recurring payment, with one rounding per component. The scaled living baseline and scaled
+included payments determine the new starting expenses. Each loan's payoff year and include/ignore
+flag stay fixed. Income, cash flows and saving overrides
+keep their saved values. The saved plan's own expense level therefore matches the direct
+projection exactly.
 
 ## Archive and restore
 

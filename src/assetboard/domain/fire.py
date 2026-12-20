@@ -297,7 +297,9 @@ class ProjectionLoan:
 
     ``annual_payment`` is the next scheduled monthly payment times twelve, including its
     regular overpayment and costs. Future one-off overpayments change only ``payoff_year``.
-    An ignored loan keeps its payment in the plan through the horizon and has no drop.
+    An included loan adds this fixed nominal payment to expenses through the year before
+    ``payoff_year``. An ignored loan stays in the inflating expenses baseline through the
+    horizon and has no separate fixed component.
     """
 
     annual_payment: Money
@@ -307,7 +309,10 @@ class ProjectionLoan:
 
 @dataclass(frozen=True, slots=True)
 class ProjectionInputs:
-    """Everything the pure projection needs; every amount is in ``currency``."""
+    """Everything the pure projection needs; every amount is in ``currency``.
+
+    An omitted ``valuation_date`` represents January 1 of ``start_year``.
+    """
 
     currency: str
     birth_year: int
@@ -324,22 +329,25 @@ class ProjectionInputs:
     start_portfolio: Money
     events: tuple[ProjectionEvent, ...] = ()
     loans: tuple[ProjectionLoan, ...] = ()
+    valuation_date: date | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class ProjectionRow:
     """One plan year in nominal money.
 
-    ``expenses`` is the net expense line after included loans stop being paid: the gross
-    inflated expenses minus the recurring payment of every included loan whose payoff year has
-    arrived. It is never negative: a row that would be negative is a projection error.
-    ``loan_payment`` is the part of that net line still attributable to loans in this year:
-    included loans before their payoff and ignored loans for the whole horizon. ``gain`` is the
-    nominal investment gain on the opening net worth, using exact compounding of inflation and
-    the return above inflation. ``net`` at ``t = 0`` is the starting portfolio (the v1
-    projection reuses that column), so the first row's net worth is ``net + gain + cash``; later
-    rows add ``net`` and ``cash`` to the opening net worth. ``income_stopped`` marks the first
-    year whose base salary is zero, not event income.
+    ``expenses`` combines three components: the signed living baseline (entered annual expenses
+    minus every included loan's annual payment, inflated from the start year), the unchanged
+    inflated expense-change events, and the fixed nominal annual payment of every included loan
+    whose payoff year is still ahead. Ignored loans stay entirely in the inflated baseline. It is
+    never negative: a row that would be negative is a projection error.
+    ``loan_payment`` reports the loans currently in the plan: included loans before their payoff
+    and ignored loans for the whole horizon; it is part of ``expenses``, not subtracted twice.
+    ``gain`` is the nominal investment gain on the opening net worth, using exact compounding of
+    the annual inflation and real-return rates. In the first row, the recurring income,
+    expenses, reported loan payments and gain are prorated to the days remaining in the year.
+    Every row adds ``net`` (income minus expenses, or a saving override), ``gain`` and
+    ``cash`` to its opening net worth. ``income_stopped`` indicates that base salary has stopped.
     """
 
     year: int
@@ -361,13 +369,13 @@ class Projection:
 
     ``inputs`` is the validated input with its currency canonicalized to uppercase, so it
     matches the currency of every row's ``Money`` values. ``fire_number`` is the portfolio
-    needed at the FIRE row: that row's nominal expenses divided by the rule's rate (the
+    needed at the FIRE row: that row's annual nominal expenses divided by the rule's rate (the
     withdrawal rate, or the return above inflation under returns-cover-expenses). It is
     ``None`` when FIRE is never reached, the rate is not positive, or the rule has no
     rate-based target (``lasts_to_horizon``). ``plan_progress_bp`` is the starting portfolio
-    divided by the rate-based FIRE-number threshold at the FIRE row (that row's nominal expenses
-    divided by the rule's rate), rounded once; it is ``None`` when FIRE is never reached, the
-    threshold is not positive, or the rule has no rate-based threshold (``lasts_to_horizon``).
+    divided by the rate-based FIRE-number threshold at the FIRE row (that row's annual nominal
+    expenses divided by the rule's rate), rounded once. It is ``None`` when FIRE is never reached,
+    the threshold is not positive, or the rule has no rate-based threshold (``lasts_to_horizon``).
     """
 
     inputs: ProjectionInputs
@@ -431,6 +439,7 @@ class _ProjectionPlan:
     currency: str
     birth_year: int
     start_year: int
+    valuation_date: date
     horizon_age: int
     stop_working_age: int
     inflation_bp: int
@@ -439,7 +448,7 @@ class _ProjectionPlan:
     rule: Rule
     swr_bp: int | None
     start_income_minor: int
-    start_expenses_minor: int
+    living_baseline_minor: int
     start_portfolio_minor: int
     overrides: dict[int, int]
     cash_by_year: dict[int, int]
@@ -489,6 +498,11 @@ def _validate(inputs: ProjectionInputs) -> _ProjectionPlan:
         raise FireProjectionError("birth_year", "invalid_birth_year")
     if not MIN_YEAR <= start_year <= MAX_YEAR:
         raise FireProjectionError("start_year", "invalid_start_year")
+    valuation_date = inputs.valuation_date
+    if valuation_date is None:
+        valuation_date = date(start_year, 1, 1)
+    if type(valuation_date) is not date or valuation_date.year != start_year:
+        raise FireProjectionError("valuation_date", "invalid_valuation_date")
     if birth_year > start_year:
         raise FireProjectionError("birth_year", "invalid_birth_year")
     age = age_at_start(start_year, birth_year)
@@ -583,10 +597,15 @@ def _validate(inputs: ProjectionInputs) -> _ProjectionPlan:
     if included_total > MAX_AMOUNT_MINOR:
         raise FireProjectionError("loans", "invalid_amount")
 
+    # The living baseline is the entered expenses minus every included loan's annual payment,
+    # unclamped: it may be negative when the scheduled payments exceed the entered expenses, and
+    # the fixed active loan payments are added back separately each year until payoff.
+    living_baseline_minor = start_expenses_minor - included_total
     return _ProjectionPlan(
         currency=currency,
         birth_year=birth_year,
         start_year=start_year,
+        valuation_date=valuation_date,
         horizon_age=horizon_age,
         stop_working_age=stop_working_age,
         inflation_bp=inflation_bp,
@@ -595,7 +614,7 @@ def _validate(inputs: ProjectionInputs) -> _ProjectionPlan:
         rule=rule,
         swr_bp=swr_bp,
         start_income_minor=start_income_minor,
-        start_expenses_minor=start_expenses_minor,
+        living_baseline_minor=living_baseline_minor,
         start_portfolio_minor=start_portfolio_minor,
         overrides=overrides,
         cash_by_year=cash_by_year,
@@ -619,6 +638,23 @@ def _active_changes(changes: dict[int, int], rate_bp: int, years: int, year: int
     return total
 
 
+def _annual_expenses(plan: _ProjectionPlan, year: int, offset: int) -> int:
+    living = _inflate(plan.living_baseline_minor, plan.inflation_bp, offset)
+    fixed_loans = sum(
+        loan.annual_payment_minor
+        for loan in plan.loans
+        if loan.included and year < loan.payoff_year
+    )
+    base_expenses = living + fixed_loans
+    expenses = base_expenses + _active_changes(
+        plan.expense_changes, plan.inflation_bp, offset, year
+    )
+    if expenses < 0:
+        field = "loans" if base_expenses < 0 else "events"
+        raise FireProjectionError(field, "expenses_negative", year=year)
+    return expenses
+
+
 def _build_rows(
     plan: _ProjectionPlan, currency: str, *, stop_working_age: int
 ) -> list[ProjectionRow]:
@@ -631,52 +667,38 @@ def _build_rows(
         + plan.real_return_bp * 10_000
         + plan.inflation_bp * plan.real_return_bp
     )
+    next_january = date(plan.start_year + 1, 1, 1)
+    days_remaining = (next_january - plan.valuation_date).days
+    days_in_year = (next_january - date(plan.start_year, 1, 1)).days
     rows: list[ProjectionRow] = []
-    previous_net_worth = 0
+    opening = plan.start_portfolio_minor
     for offset in range(last_year - plan.start_year + 1):
         year = plan.start_year + offset
         row_age = year - plan.birth_year
-        if offset == 0:
-            base_income = plan.start_income_minor if row_age < stop_working_age else 0
-            base_expenses = plan.start_expenses_minor
-        else:
-            base_income = (
-                _inflate(plan.start_income_minor, plan.income_growth_bp, offset)
-                if row_age < stop_working_age
-                else 0
-            )
-            base_expenses = _inflate(plan.start_expenses_minor, plan.inflation_bp, offset)
+        income_stopped = row_age >= stop_working_age
+        base_income = (
+            0
+            if income_stopped
+            else _inflate(plan.start_income_minor, plan.income_growth_bp, offset)
+        )
         income = base_income + _active_changes(
             plan.income_changes, plan.income_growth_bp, offset, year
         )
-        gross_expenses = base_expenses + _active_changes(
-            plan.expense_changes, plan.inflation_bp, offset, year
-        )
-        loan_drop = sum(
-            loan.annual_payment_minor
-            for loan in plan.loans
-            if loan.included and loan.payoff_year <= year
-        )
+        expenses = _annual_expenses(plan, year, offset)
         loan_payment = sum(
             loan.annual_payment_minor
             for loan in plan.loans
-            if not loan.included or loan.payoff_year > year
+            if not loan.included or year < loan.payoff_year
         )
-        expenses = gross_expenses - loan_drop
-        if expenses < 0:
-            # A negative expense change made the gross line negative, or the included loan drop
-            # is larger than the expenses. Name the section that can own the cause.
-            field = "events" if gross_expenses < 0 else "loans"
-            raise FireProjectionError(field, "expenses_negative", year=year)
-        net = (
-            plan.start_portfolio_minor
-            if offset == 0
-            else plan.overrides.get(year, income - expenses)
-        )
+        days = days_remaining if offset == 0 else days_in_year
+        if offset == 0:
+            income = round_ratio(income * days, days_in_year)
+            expenses = round_ratio(expenses * days, days_in_year)
+            loan_payment = round_ratio(loan_payment * days, days_in_year)
+        net = plan.overrides.get(year, income - expenses)
         cash = plan.cash_by_year.get(year, 0)
-        opening = plan.start_portfolio_minor if offset == 0 else previous_net_worth
-        gain = round_ratio(opening * gain_numerator, 100_000_000)
-        net_worth = net + gain + cash if offset == 0 else opening + net + gain + cash
+        gain = round_ratio(opening * gain_numerator * days, 100_000_000 * days_in_year)
+        net_worth = opening + net + gain + cash
         rows.append(
             ProjectionRow(
                 year=year,
@@ -689,14 +711,16 @@ def _build_rows(
                 cash=Money(cash, currency),
                 net_worth=Money(net_worth, currency),
                 is_fire=False,
-                income_stopped=offset > 0 and row_age >= stop_working_age,
+                income_stopped=income_stopped,
             )
         )
-        previous_net_worth = net_worth
+        opening = net_worth
     return rows
 
 
-def _rate_fire_index(plan: _ProjectionPlan, rows: list[ProjectionRow]) -> int | None:
+def _rate_fire_index(
+    plan: _ProjectionPlan, rows: list[ProjectionRow], *, first_annual_expenses: int
+) -> int | None:
     """The first row where the rate-based rule fires; opening balances index the previous row."""
     for offset, row in enumerate(rows):
         opening = (
@@ -704,11 +728,12 @@ def _rate_fire_index(plan: _ProjectionPlan, rows: list[ProjectionRow]) -> int | 
         )
         if opening < 0:
             continue
+        expenses = first_annual_expenses if offset == 0 else row.expenses.amount_minor
         if plan.rule is Rule.SWR:
             assert plan.swr_bp is not None
-            if opening * plan.swr_bp >= row.expenses.amount_minor * 10_000:
+            if opening * plan.swr_bp >= expenses * 10_000:
                 return offset
-        elif opening * plan.real_return_bp > row.expenses.amount_minor * 10_000:
+        elif opening * plan.real_return_bp > expenses * 10_000:
             return offset
     return None
 
@@ -741,32 +766,40 @@ def _horizon_fire_index(plan: _ProjectionPlan, currency: str, *, age: int) -> in
 def project(inputs: ProjectionInputs) -> Projection:
     """Project one FIRE plan year by year from ``start_year`` through ``horizon_age``.
 
-    ``t = 0`` reuses the net column as the starting portfolio and earns one gain before the
-    row's cash flow; later rows add ``net`` and ``cash`` to the opening net worth. The nominal
-    gain compounds inflation and the return above inflation exactly:
+    The first opening balance is the portfolio as of the valuation date. The first row
+    includes that date through December 31. Multiply its recurring income, expenses and
+    annual nominal gain by the fraction of calendar days remaining, rounding each line
+    once. The closing balance adds net saving, gain and the whole one-time cash flow to the
+    opening balance. Following rows are full calendar years. The annual nominal gain
+    compounds inflation and the return above inflation exactly:
     ``(1 + inflation) * (1 + real return) - 1``. Base income grows with income growth while the
-    row's age is below the stop age; base expenses grow with inflation; event changes are
-    separate components inflated from the start year and active from their event year. Saving
-    overrides replace the net line for their year but leave the shown income, expenses and cash
-    untouched. All series continue to the horizon after FIRE and after income stops.
+    row's age is below the stop age. The entered expenses already include loan payments; the
+    projection subtracts every included loan's annual payment to form the signed living baseline
+    ``B0 = E0 - included_loan_total`` (unclamped), inflates that baseline once per year with
+    inflation, adds expense-change events unchanged (separate components inflated from the start
+    year and active from their event year), and adds each included loan's fixed nominal annual
+    payment only while ``year < payoff_year``. Saving overrides replace the net line for their
+    year but leave the shown income, expenses and cash untouched. All series continue to the
+    horizon after FIRE and after income stops.
 
-    A live loan is part of the expenses baseline. From an included loan's payoff year onward the
-    projection subtracts its recurring annual payment, so the expense line is net of payments
-    that have ended. A future one-off overpayment moves the payoff year but never enters the
-    annual payment. Ignored loans never produce a drop and keep their payment in the baseline for
-    the whole horizon. ``loan_payment`` reports the part of the net expense line still
-    attributable to loans; it is not an additional subtraction. A negative effective expense
-    line (an expense change, or an included loan drop, below zero) raises
-    :class:`FireProjectionError` with ``expenses_negative`` and the row's ``year``; a plan can
-    never declare FIRE on a negative expense line.
+    A future one-off overpayment moves the payoff year but never enters the annual payment. An
+    included loan's payment is fixed in nominal money, disappears from the first row when its
+    payoff is in the current year, and never inflates. Ignored loans stay entirely in the
+    inflating baseline (no subtraction, fixed component or drop). ``loan_payment`` reports the
+    part of the expense line still attributable to loans (included loans before their payoff and
+    ignored loans throughout); it is not an additional subtraction. A negative effective expense
+    line raises :class:`FireProjectionError` with ``expenses_negative`` and the row's ``year``:
+    ``field`` is ``loans`` when the loan-adjusted base before expense changes is negative and
+    ``events`` when an expense change drives the line below zero; a plan can never declare FIRE
+    on a negative expense line.
 
     Under ``returns_cover_expenses`` the first row whose non-negative opening net worth earns a
-    return above inflation that covers the year's nominal expenses is the FIRE row:
+    return above inflation that covers the year's annual nominal expenses is the FIRE row:
     ``opening * real_return_bp > expenses * 10_000``. That preserves real capital; the strict
     comparison and the opening balance mean the crossing is marked in the first row where the
     previous year's balance already earns enough. Under ``swr`` the first row with
-    ``opening net worth * swr >= expenses`` wins, and cash does not enter either predicate in its
-    own event year.
+    ``opening net worth * swr >= expenses`` wins. Both rules use the annual expense run rate
+    in the partial first year. Cash does not enter either predicate in its own event year.
 
     Under ``lasts_to_horizon`` the FIRE row is the earliest age from the current age through the
     earlier of the configured income-stop age and the year before the horizon where a candidate
@@ -777,17 +810,17 @@ def project(inputs: ProjectionInputs) -> Projection:
     The rule cannot choose an age later than the configured income-stop age or the last projected
     year; if base income has already stopped, the current age is the only candidate.
 
-    ``fire_number`` is the FIRE row's nominal expenses divided by the rule's rate (the
+    ``fire_number`` is the FIRE row's annual nominal expenses divided by the rule's rate (the
     withdrawal rate, or the return above inflation when returns must cover expenses), rounded
     once. It is ``None`` when FIRE is never reached or that rate is not positive.
     ``plan_progress_bp`` is the starting portfolio divided by the rate-based FIRE-number
-    threshold at the FIRE row (that row's nominal expenses divided by the same rate), rounded
+    threshold at the FIRE row (that row's annual nominal expenses divided by the same rate), rounded
     once; it is ``None`` when FIRE is never reached or that threshold is not positive.
     ``lasts_to_horizon`` has no rate-based FIRE number or threshold, so both are ``None`` even
     when FIRE is reached; ``networth_at_fire`` remains the projected closing net worth.
 
     ``depletion_age`` and ``min_networth_after_stop`` look at rows from
-    ``max(1, stop_working_age - age_at_start)`` onward, inclusive. Invalid inputs raise
+    ``max(0, stop_working_age - age_at_start)`` onward, inclusive. Invalid inputs raise
     :class:`FireProjectionError` with a form-friendly ``field`` and ``code``.
     """
     plan = _validate(inputs)
@@ -797,10 +830,11 @@ def project(inputs: ProjectionInputs) -> Projection:
     )
     age = age_at_start(plan.start_year, plan.birth_year)
     rows = _build_rows(plan, currency, stop_working_age=plan.stop_working_age)
+    first_annual_expenses = _annual_expenses(plan, plan.start_year, 0)
     fire_index = (
         _horizon_fire_index(plan, currency, age=age)
         if plan.rule is Rule.LASTS_TO_HORIZON
-        else _rate_fire_index(plan, rows)
+        else _rate_fire_index(plan, rows, first_annual_expenses=first_annual_expenses)
     )
     if fire_index is not None:
         rows[fire_index] = replace(rows[fire_index], is_fire=True)
@@ -809,29 +843,23 @@ def project(inputs: ProjectionInputs) -> Projection:
     fire_year = plan.start_year + fire_index if fire_index is not None else None
     fire_age = age + fire_index if fire_index is not None else None
 
+    fire_expenses = None
+    if fire_row is not None:
+        fire_expenses = first_annual_expenses if fire_index == 0 else fire_row.expenses.amount_minor
     rate_bp = plan.swr_bp if plan.rule is Rule.SWR else plan.real_return_bp
     fire_number: Money | None = None
-    if (
-        fire_row is not None
-        and plan.rule is not Rule.LASTS_TO_HORIZON
-        and rate_bp is not None
-        and rate_bp > 0
-    ):
-        fire_number = Money(round_ratio(fire_row.expenses.amount_minor * 10_000, rate_bp), currency)
-
     plan_progress_bp: int | None = None
     if (
-        fire_row is not None
-        and plan.rule is not Rule.LASTS_TO_HORIZON
+        plan.rule is not Rule.LASTS_TO_HORIZON
+        and fire_expenses is not None
         and rate_bp is not None
         and rate_bp > 0
-        and fire_row.expenses.amount_minor > 0
     ):
-        plan_progress_bp = round_ratio(
-            plan.start_portfolio_minor * rate_bp, fire_row.expenses.amount_minor
-        )
+        fire_number = Money(round_ratio(fire_expenses * 10_000, rate_bp), currency)
+        if fire_expenses > 0:
+            plan_progress_bp = round_ratio(plan.start_portfolio_minor * rate_bp, fire_expenses)
 
-    retirement_start = max(1, plan.stop_working_age - age)
+    retirement_start = max(0, plan.stop_working_age - age)
     retirement_rows = rows[retirement_start:]
     depletion_age = next(
         (row.age for row in retirement_rows if row.net_worth.amount_minor < 0), None
@@ -882,11 +910,12 @@ def sensitivity(
 ) -> SensitivityGrid:
     """Project the plan across return deltas and expense multipliers (F8.5).
 
-    Each cell changes only the real return (``base + delta``) and scales the whole expense line
-    by the factor: starting expenses, every ``expense_change`` event and every loan's recurring
-    annual payment are multiplied by ``factor / 10000`` and rounded half away from zero once per
-    component. Cash, income and saving overrides keep their saved values. A loan's payoff year
-    and included flag stay as projected. The axes must include the base cell (delta 0 and factor
+    Each cell changes only the real return (``base + delta``) and scales the signed living
+    baseline, every ``expense_change`` event and each loan's recurring annual payment by
+    ``factor / 10000``. Each component is rounded half away from zero once. The starting
+    expenses are reconstructed from the scaled baseline and the scaled included payments.
+    Cash, income and saving overrides keep their saved values. A loan's payoff year and included
+    flag stay as projected. The axes must include the base cell (delta 0 and factor
     10000), are otherwise free, and are validated before any projection: exact integers, unique,
     non-empty, at most nine values each and 81 cells, with every effective return inside the
     projection's hard rate bounds and every scaled expense component inside the projection
@@ -910,7 +939,9 @@ def sensitivity(
         raise SensitivityError("return_deltas_bp", "missing_base")
 
     base_return = inputs.real_return_bp
-    base_expenses = inputs.start_expenses.amount_minor
+    living_baseline = inputs.start_expenses.amount_minor - sum(
+        loan.annual_payment.amount_minor for loan in inputs.loans if loan.included
+    )
     currency = inputs.start_expenses.currency
     scaled_expenses: dict[int, int] = {}
     scaled_events: dict[int, tuple[ProjectionEvent, ...]] = {}
@@ -918,10 +949,6 @@ def sensitivity(
     for factor in factors:
         if not 0 <= factor <= 100_000:
             raise SensitivityError("expense_factors_bp", "expense_factor_out_of_range")
-        scaled = round_ratio(base_expenses * factor, 10_000)
-        if scaled > MAX_AMOUNT_MINOR:
-            raise SensitivityError("expense_factors_bp", "expense_too_large")
-        scaled_expenses[factor] = scaled
         events: list[ProjectionEvent] = []
         for event in inputs.events:
             if event.kind == EventKind.EXPENSE_CHANGE:
@@ -939,8 +966,8 @@ def sensitivity(
             if annual > MAX_AMOUNT_MINOR:
                 raise SensitivityError("expense_factors_bp", "expense_too_large")
             if annual <= 0:
-                # A zero factor (or an extremely small one) leaves no payment to drop; the
-                # projection's own validation requires a positive loan payment.
+                # A zero factor (or an extremely small one) leaves no payment to add or report;
+                # the projection's own validation requires a positive loan payment.
                 continue
             if loan.included:
                 included_total += annual
@@ -950,8 +977,12 @@ def sensitivity(
                     annual_payment=Money(annual, loan.annual_payment.currency),
                 )
             )
-        if included_total > MAX_AMOUNT_MINOR:
+        # Recombine rounded components so a zero living baseline stays zero even when
+        # individual fixed loan amounts round differently from their sum.
+        expenses = round_ratio(living_baseline * factor, 10_000) + included_total
+        if max(expenses, included_total) > MAX_AMOUNT_MINOR:
             raise SensitivityError("expense_factors_bp", "expense_too_large")
+        scaled_expenses[factor] = expenses
         scaled_loans[factor] = tuple(loans)
     for delta in deltas:
         if not RATE_HARD_MIN_BP <= base_return + delta <= RATE_HARD_MAX_BP:

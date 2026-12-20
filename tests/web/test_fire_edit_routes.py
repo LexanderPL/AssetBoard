@@ -570,6 +570,47 @@ def test_the_preview_response_updates_metrics_and_the_detail_with_oob(owner) -> 
     assert "data-fire-sensitivity" not in response.text
 
 
+def test_edit_preview_and_saved_view_apply_the_same_partial_first_year(owner) -> None:
+    with owner.db() as session, session.begin():
+        session.get_one(Workspace, owner.home_id).timezone = "America/New_York"
+    freeze_clock(owner, "2027-01-01T02:00:00+00:00")
+    plan_id = create_plan(owner)
+    posted = _form(
+        income_manual="730",
+        expenses_manual="365",
+        portfolio_manual="10000",
+        inflation="0",
+        real_return="3.65",
+        income_growth="0",
+        event_year_1="2026",
+        event_amount_1="6",
+        event_label_1="One-time adjustment",
+    )
+    before = _snapshot(owner, plan_id)
+    response = owner.post("/fire/edit/preview", posted, token_from="/fire/edit")
+    assert response.status_code == 200
+    assert _snapshot(owner, plan_id) == before
+    assert "Dec 31, 2026" in response.text
+    preview = re.search(r"data-fire-table>.*?<tbody>(.*?)</tr>", response.text, re.S)
+    assert preview is not None
+    assert re.findall(r">(€[^<]+)<", preview[1]) == [
+        "€2.00",
+        "€1.00",
+        "€1.00",
+        "€1.00",
+        "€6.00",
+        "€10,008.00",
+    ]
+
+    saved = owner.post("/fire/edit", posted, token_from="/fire/edit")
+    assert saved.status_code == 303
+    view = owner.client.get("/fire")
+    assert "Dec 31, 2026" in view.text
+    first_saved_row = re.search(r"data-fire-table>.*?<tbody>(.*?)</tr>", view.text, re.S)
+    assert first_saved_row is not None
+    assert first_saved_row[1] == preview[1]
+
+
 def test_a_blocked_preview_clears_the_detail_fragment(owner) -> None:
     plan_id = create_plan(owner)
     with owner.db() as session, session.begin():
@@ -2218,14 +2259,17 @@ def test_preview_loan_warning_uses_the_posted_expenses_and_writes_nothing(owner)
     assert page.status_code == 200
     assert "data-fire-loans-expense-warning" not in page.text
     assert _loan_settings(owner, plan_id) == []
-    # 26,000 is below the loan's annual payment but the inflated expense line still covers the
-    # payment when it is removed at payoff, so the preview stays valid and shows the warning.
+    # 26,000 is below the loan's annual payment, so the signed living baseline is negative and
+    # the preview projection errors at the payoff year; the error path must still show the
+    # understated-expenses warning for the posted expenses and write nothing.
     low = owner.post(
         "/fire/edit/preview",
         _form(expenses_manual="26000"),
         token_from="/fire/edit",
     )
     assert low.status_code == 200
+    assert "data-fire-preview-error" in low.text
+    assert 'data-fire-preview-error-field="loans"' in low.text
     assert "data-fire-loans-expense-warning" in low.text
     high = owner.post(
         "/fire/edit/preview",
@@ -2233,6 +2277,7 @@ def test_preview_loan_warning_uses_the_posted_expenses_and_writes_nothing(owner)
         token_from="/fire/edit",
     )
     assert high.status_code == 200
+    assert "data-fire-preview-error" not in high.text
     assert "data-fire-loans-expense-warning" not in high.text
     assert _loan_settings(owner, plan_id) == []
 

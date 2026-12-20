@@ -21,7 +21,8 @@ earlier retirement age; otherwise future salary would make an early retirement l
   **Income stops at age** and **horizon age − 1**, rebuild the projection with base income
   stopping at that candidate age. Keep every other input and event as entered.
 - The candidate is viable when its opening balance and every net worth from that row through the
-  horizon are non-negative. Zero at the horizon counts as lasting. The first viable candidate is
+  horizon are non-negative. Since #491, the first row uses the days from the valuation date
+  through December 31. Zero at the horizon counts as lasting. The first viable candidate is
   the FIRE row.
 - The cap is deliberate: the rule cannot choose an age later than the configured income-stop
   age, and a plan that only survives by working past that age is not independent under the plan

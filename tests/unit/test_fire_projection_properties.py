@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date, timedelta
 from fractions import Fraction
 from math import ceil, floor
 
@@ -161,40 +162,42 @@ def test_zero_return_and_inflation_equals_start_plus_cumulative_savings(
 ) -> None:
     result = project(inputs)
     start = inputs.start_portfolio.amount_minor
-    # The t=0 net column is the start value, not a saving, so it is not counted twice.
-    assert result.rows[0].net_worth.amount_minor == start
     running = start
-    for row in result.rows[1:]:
+    for row in result.rows:
         assert row.gain.amount_minor == 0
         running += row.net.amount_minor
         assert row.net_worth.amount_minor == running
 
 
 @settings(max_examples=50, deadline=None)
-@given(inputs=_projection_inputs(with_overrides=False, with_events=False))
+@given(
+    inputs=_projection_inputs(with_overrides=False, with_events=False),
+    elapsed_days=st.integers(0, 364),
+)
 def test_without_events_or_overrides_the_compounding_recurrence_holds(
-    inputs: ProjectionInputs,
+    inputs: ProjectionInputs, elapsed_days: int
 ) -> None:
-    result = project(inputs)
-    first = result.rows[0]
+    new_year = date(inputs.start_year, 1, 1)
+    year_length = (date(inputs.start_year + 1, 1, 1) - new_year).days
+    result = project(replace(inputs, valuation_date=new_year + timedelta(days=elapsed_days)))
     gain_rate = (
         Fraction(10_000 + inputs.inflation_bp, 10_000)
         * Fraction(10_000 + inputs.real_return_bp, 10_000)
         - 1
     )
-    assert first.net.amount_minor == inputs.start_portfolio.amount_minor
-    assert first.gain.amount_minor == _half_up(
-        Fraction(inputs.start_portfolio.amount_minor) * gain_rate
-    )
-    assert first.net_worth == inputs.start_portfolio + first.gain
-    previous = first
-    for row in result.rows[1:]:
+    opening = inputs.start_portfolio
+    for row in result.rows:
+        duration = (
+            Fraction(year_length - elapsed_days, year_length)
+            if row.year == inputs.start_year
+            else 1
+        )
         assert row.net == row.income - row.expenses
         assert row.gain.amount_minor == _half_up(
-            Fraction(previous.net_worth.amount_minor) * gain_rate
+            Fraction(opening.amount_minor) * gain_rate * duration
         )
-        assert row.net_worth == previous.net_worth + row.net + row.gain
-        previous = row
+        assert row.net_worth == opening + row.net + row.gain
+        opening = row.net_worth
 
 
 @settings(max_examples=50, deadline=None)
@@ -237,8 +240,8 @@ def test_an_included_loan_never_increases_expenses_and_drops_at_payoff(
 ) -> None:
     annual = 1_000_000
     payoff_year = inputs.start_year + 2
-    # Keep the expense line non-negative after the loan drop: hold inflation at zero so the
-    # base expenses cannot shrink below the fixed annual payment over a long horizon.
+    # Zero inflation keeps the living baseline flat, so an active included loan adds exactly its
+    # fixed payment before payoff and leaves only the reduced baseline after it.
     loaned = replace(
         inputs,
         inflation_bp=0,
@@ -254,3 +257,54 @@ def test_an_included_loan_never_increases_expenses_and_drops_at_payoff(
         else:
             assert with_loan.expenses.amount_minor == plain.expenses.amount_minor - annual
             assert with_loan.loan_payment == Money(0, "EUR")
+
+
+@settings(max_examples=50, deadline=None)
+@given(inputs=_projection_inputs(with_overrides=False, with_events=False))
+def test_a_fixed_loan_payment_is_a_constant_nominal_component_until_payoff(
+    inputs: ProjectionInputs,
+) -> None:
+    annual = 1_000_000
+    payoff_year = inputs.start_year + 2
+    entered = inputs.start_expenses.amount_minor + annual
+    loaned = replace(
+        inputs,
+        start_expenses=Money(entered, "EUR"),
+        loans=(ProjectionLoan(Money(annual, "EUR"), payoff_year, True),),
+    )
+    # The comparison is the same projection without the loan and with the living baseline the
+    # loan leaves behind; its inflation is arbitrary, including negative rates.
+    living_only = replace(
+        inputs,
+        start_expenses=Money(entered - annual, "EUR"),
+        loans=(),
+    )
+    with_loan_result = project(loaned)
+    living_result = project(living_only)
+    for row, living in zip(with_loan_result.rows, living_result.rows, strict=True):
+        if row.year < payoff_year:
+            assert row.expenses == living.expenses + Money(annual, "EUR")
+            assert row.loan_payment == Money(annual, "EUR")
+        else:
+            assert row.expenses == living.expenses
+            assert row.loan_payment == Money(0, "EUR")
+
+
+@settings(max_examples=50, deadline=None)
+@given(inputs=_projection_inputs())
+def test_an_ignored_loan_only_changes_loan_payment_reporting(
+    inputs: ProjectionInputs,
+) -> None:
+    annual = 1_000_000
+    payoff_year = inputs.start_year + 2
+    ignored = replace(
+        inputs,
+        loans=(ProjectionLoan(Money(annual, "EUR"), payoff_year, False),),
+    )
+    plain = project(inputs)
+    result = project(ignored)
+    for base_row, row in zip(plain.rows, result.rows, strict=True):
+        assert row.expenses == base_row.expenses
+        assert row.net == base_row.net
+        assert row.net_worth == base_row.net_worth
+        assert row.loan_payment == Money(annual, "EUR")
