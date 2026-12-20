@@ -7284,9 +7284,9 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Annual nominal expenses in the FIRE year divided by the rule's rate. "
-"This uses the withdrawal rate or the return above inflation, depending "
-"on the rule."
+"Annual nominal expenses in the FIRE year divided by the rule's rate. This"
+" uses the withdrawal rate or the return above inflation, depending on the"
+" rule."
 msgstr ""
 
 msgid "Not defined for this rule: it does not use a withdrawal rate."
@@ -7605,8 +7605,8 @@ msgstr ""
 
 #, python-format
 msgid ""
-"The first row starts with your portfolio on %(day)s. Income, expenses "
-"and investment gain cover that date through December 31."
+"The first row starts with your portfolio on %(day)s. Income, expenses and"
+" investment gain cover that date through December 31."
 msgstr ""
 
 msgid "Year-by-year projection"
