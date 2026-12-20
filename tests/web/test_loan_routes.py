@@ -209,7 +209,8 @@ def test_wizard_saves_actual_365_payment_mode(
     data = _wizard_data(
         entry_path=entry_path,
         day_count="actual_365",
-        principal_original="120,000.00",
+        principal_original="150,000.00" if entry_path == "current" else "120,000.00",
+        origination_date="" if entry_path == "current" else "2026-01-01",
         current_balance="120,000.00" if entry_path == "current" else "",
         balance_date="2026-01-01" if entry_path == "current" else "",
         fixed_rate_percent="6",
@@ -221,7 +222,7 @@ def test_wizard_saves_actual_365_payment_mode(
     assert "data-review-day-count>Actual/365<" in review.text
     assert f"data-review-first-installment>{installment}<" in review.text
     saved = _step(owner, data, 4)
-    assert saved.status_code == 303
+    assert saved.status_code == 303, saved.text
     with owner.db() as session:
         loan = session.scalars(select(Loan).where(Loan.workspace_id == owner.home_id)).one()
         assert loan.day_count == "actual_365"
