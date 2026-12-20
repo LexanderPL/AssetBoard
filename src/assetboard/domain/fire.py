@@ -667,9 +667,9 @@ def _build_rows(
         + plan.real_return_bp * 10_000
         + plan.inflation_bp * plan.real_return_bp
     )
-    year_end = date(plan.start_year + 1, 1, 1)
-    days_remaining = (year_end - plan.valuation_date).days
-    days_in_year = (year_end - date(plan.start_year, 1, 1)).days
+    next_january = date(plan.start_year + 1, 1, 1)
+    days_remaining = (next_january - plan.valuation_date).days
+    days_in_year = (next_january - date(plan.start_year, 1, 1)).days
     rows: list[ProjectionRow] = []
     opening = plan.start_portfolio_minor
     for offset in range(last_year - plan.start_year + 1):

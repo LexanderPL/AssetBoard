@@ -32,10 +32,11 @@ has to be fixed, documented and testable against an independent oracle.
   that is what the source spreadsheet's formulas said. The gain was
   `round_ratio(opening * (i + r), 10000)`, where the opening is the previous row's net worth (or
   the starting portfolio at `t = 0`).
-- **Superseded by #491.** The original `t = 0` convention matched the spreadsheet: the net column holds the starting portfolio,
-  `gain_0` is computed on it, and `net_worth_0 = net_0 + gain_0 + cash_0`. From `t >= 1`,
-  `net_worth_t = net_worth_{t-1} + net_t + gain_t + cash_t`. Cash in a year is added **after**
-  that year's gain and therefore earns only from the following year.
+- **Superseded by #491.** The original `t = 0` convention matched the spreadsheet. The net
+  column held the starting portfolio, `gain_0` was computed on it and
+  `net_worth_0 = net_0 + gain_0 + cash_0`. For `t >= 1`,
+  `net_worth_t = net_worth_{t-1} + net_t + gain_t + cash_t`. Cash in a year enters after that
+  year's gain and therefore earns from the following year.
 - Events are separate components of the annual series. `income_change` amounts are inflated with
   income growth, `expense_change` amounts with inflation, both from the scenario's start year
   (today's money), and are active from their event year onward. Events of the same kind and year

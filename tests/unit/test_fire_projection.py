@@ -1620,6 +1620,10 @@ def test_max_year_is_the_last_supported_horizon_year() -> None:
         birth_year=2100,
         horizon_age=99,
         stop_working_age=99,
+        valuation_date=date(2179, 12, 31),
+        start_expenses=_eur(36_500),
     )
     result = project(inputs)
+    assert result.rows[0].expenses == _eur(100)
     assert result.rows[-1].year == MAX_YEAR
+    assert result.rows[-1].expenses == _eur(36_500)

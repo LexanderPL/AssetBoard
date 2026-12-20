@@ -188,9 +188,11 @@ def test_workspace_date_keeps_preview_loans_suggestions_and_sensitivity_in_sync(
     assert saved.projection is not None
     assert saved.projection.rows == preview.projection.rows
     assert saved.projection.inputs.valuation_date == stamp
-    grid = sensitivity(saved.projection.inputs, (0,), (10_000,))
+    grid = sensitivity(saved.projection.inputs, (0,), (9_999, 10_000))
     assert grid.base_cell.fire_age == saved.projection.fire_age == preview.projection.fire_age == 42
     assert grid.base_cell.fire_year == saved.projection.fire_year == 2027
+    # Reducing the annual expense line by four cents makes retiring this year viable.
+    assert grid.rows[0].cells[0].fire_age == 41
 
     rolled = fire_projection.scenario_results(team.factory, january)
     assert rolled.projection is not None
