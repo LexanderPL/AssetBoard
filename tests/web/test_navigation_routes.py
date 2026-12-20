@@ -80,7 +80,8 @@ def _recurring(app: OwnerApp, category: UUID, name: str = "Rent") -> None:
 def test_home_without_data_renders_empty_states(nav: OwnerApp) -> None:
     html = nav.client.get("/").text
     assert ">Home</h1>" in html
-    assert '<p class="text-sm font-medium text-primary-ink" data-home-month>March 2026</p>' in html
+    header = html.split("<header", 1)[1].split("</header>", 1)[0]
+    assert "data-home-month>March 2026</p>" in header
     assert "data-customise-link" in html
     assert html.count('data-widget="') == len(WIDGET_KEYS)
     assert "data-open-month" not in html and "Open month" not in html
@@ -323,6 +324,9 @@ def test_month_category_links_go_to_the_transactions_page(nav: OwnerApp) -> None
     food = _category(nav, "Food")
     response = nav.client.get(f"{MONTH}?category={food}&edit=x", follow_redirects=False)
     assert response.status_code == 302 and response.headers["location"] == f"{PAGE}?category={food}"
+    filtered = nav.client.get(response.headers["location"]).text
+    assert "data-ledger-filter-bar" in filtered
+    assert "data-transactions-filter" not in filtered
     bogus = nav.client.get(f"{MONTH}?category=https://evil.example", follow_redirects=False)
     assert bogus.status_code == 302 and bogus.headers["location"] == PAGE
     assert nav.client.get(MONTH, follow_redirects=False).status_code == 200

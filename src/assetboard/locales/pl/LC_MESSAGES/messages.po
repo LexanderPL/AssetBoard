@@ -1529,6 +1529,9 @@ msgstr "źródło wyceny"
 msgid "investment cost basis"
 msgstr "metoda kosztu inwestycji"
 
+msgid "workspace accent"
+msgstr "akcent kolorystyczny obszaru roboczego"
+
 msgid "transaction type"
 msgstr "typ transakcji"
 
@@ -6231,6 +6234,24 @@ msgstr "Podaj liczbę dni od 1 do 365 albo pozostaw pole puste."
 msgid "Choose average cost or FIFO."
 msgstr "Wybierz koszt średni lub FIFO."
 
+msgid "Choose a workspace accent from the list."
+msgstr "Wybierz akcent kolorystyczny obszaru roboczego z listy."
+
+msgid "Default"
+msgstr "Domyślny"
+
+msgid "Blue"
+msgstr "Niebieski"
+
+msgid "Indigo"
+msgstr "Indygo"
+
+msgid "Teal"
+msgstr "Morski"
+
+msgid "Berry"
+msgstr "Jagodowy"
+
 msgid "A workspace needs at least one owner. Make another member an owner first."
 msgstr ""
 "Obszar roboczy musi mieć co najmniej jednego właściciela. Najpierw nadaj "
@@ -7399,6 +7420,9 @@ msgstr "Importy oczekujące na zastosowanie"
 msgid "Add an expense category and an entry to see this chart."
 msgstr "Dodaj kategorię wydatków i wpis, aby zobaczyć ten wykres."
 
+msgid "This month"
+msgstr "Ten miesiąc"
+
 msgid "Add an income category and an entry to see this chart."
 msgstr "Dodaj kategorię przychodów i wpis, aby zobaczyć ten wykres."
 
@@ -8417,9 +8441,6 @@ msgstr ""
 "Wybrany plan zostanie przekształcony w format jednego planu i oznaczony "
 "do sprawdzenia. Powiązane wartości są wyliczane jednorazowo podczas tej "
 "konwersji."
-
-msgid "Default"
-msgstr "Domyślny"
 
 msgid "Needs attention"
 msgstr "Wymaga uwagi"
@@ -13973,9 +13994,6 @@ msgstr "Najbliższy termin"
 msgid "Create an expense category first."
 msgstr "Najpierw dodaj kategorię wydatków."
 
-msgid "Add entry"
-msgstr "Dodaj wpis"
-
 msgid "Reopen it on the month page."
 msgstr "Można go ponownie otworzyć na stronie miesiąca."
 
@@ -14646,6 +14664,14 @@ msgstr ""
 msgid "Formatting default"
 msgstr "Domyślne formatowanie"
 
+msgid "Workspace accent"
+msgstr "Akcent kolorystyczny obszaru roboczego"
+
+msgid "Changes the accent and browser tab icon for everyone in this workspace."
+msgstr ""
+"Zmienia akcent kolorystyczny i ikonę karty przeglądarki dla wszystkich "
+"członków tego obszaru roboczego."
+
 msgid "Upcoming window (days)"
 msgstr "Okno nadchodzących płatności (dni)"
 
@@ -14755,32 +14781,6 @@ msgstr ""
 
 msgid "Delete workspace…"
 msgstr "Usuń obszar roboczy…"
-
-msgid "Choose a workspace accent from the list."
-msgstr "Wybierz akcent kolorystyczny obszaru roboczego z listy."
-
-msgid "Blue"
-msgstr "Niebieski"
-
-msgid "Indigo"
-msgstr "Indygo"
-
-msgid "Teal"
-msgstr "Morski"
-
-msgid "Berry"
-msgstr "Jagodowy"
-
-msgid "Workspace accent"
-msgstr "Akcent kolorystyczny obszaru roboczego"
-
-msgid "workspace accent"
-msgstr "akcent kolorystyczny obszaru roboczego"
-
-msgid "Changes the accent and browser tab icon for everyone in this workspace."
-msgstr ""
-"Zmienia akcent kolorystyczny i ikonę karty przeglądarki dla wszystkich członków "
-"tego obszaru roboczego."
 
 #~ msgid "Enter a display name of at most 120 characters."
 #~ msgstr "Podaj wyświetlaną nazwę o długości najwyżej 120 znaków."
@@ -16923,4 +16923,7 @@ msgstr ""
 
 #~ msgid "Price source"
 #~ msgstr "Źródło ceny"
+
+#~ msgid "Add entry"
+#~ msgstr "Dodaj wpis"
 

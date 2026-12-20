@@ -6,8 +6,7 @@ the same month navigation as the [month page](months.md) (Previous, Next, Today 
 picker); "Month" in the main navigation opens that month's summary (on another page it opens
 the current month). The page is only for entries: the flow bar and planned values are on the month page. The page has two tables,
 **Expenses** and **Income**, with one row per entry, ordered by date and then by the order you
-entered them. The page header has **Add entry** and **Add income** actions that jump to the
-matching entry row (without JavaScript they are ordinary anchors). The heading is **Transactions**
+entered them. Add entries in the final row of the relevant table. The heading is **Transactions**
 with the viewed month as its subtitle.
 
 On a phone (below the `sm` breakpoint) each entry is a square stacked row instead of a wide

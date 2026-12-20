@@ -281,7 +281,9 @@ def test_home_shell_lists_the_default_widgets_in_order(owner: OwnerApp) -> None:
     assert html.index("data-customise-link") < html.index("data-home-widgets")
     header = html.split("data-header-actions")[1].split("</header>")[0]
     assert "data-customise-link" in header
-    assert "data-home-month" in html and "March 2026" in html
+    assert html.count("data-home-month") == 1
+    assert html.index("data-home-month") < html.index("data-header-actions")
+    assert "March 2026" in html
     assert "data-summary-kpis" not in html  # the shell has no widget data
     assert 'hx-trigger="load"' in html and 'hx-swap="outerHTML"' in html
     assert "js/charts.js" in html and "vendor/echarts.min.js" in html

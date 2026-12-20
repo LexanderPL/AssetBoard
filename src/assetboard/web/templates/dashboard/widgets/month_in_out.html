@@ -1,5 +1,10 @@
 {% from "months/_plan.html" import home_flow with context %}
-<section class="panel p-4 sm:p-6" data-home-widget="month-in-out" aria-labelledby="widget-month-in-out-heading">
-  <h2 id="widget-month-in-out-heading" class="text-base font-semibold"><a href="{{ module_url }}" class="underline-offset-2 hover:underline">{{ widget_title }}</a></h2>
+<section class="panel home-month-summary p-4 sm:p-6" data-home-widget="month-in-out" aria-labelledby="widget-month-in-out-heading">
+  <div class="home-month-header flex flex-wrap items-center justify-between gap-2">
+    <h2 id="widget-month-in-out-heading" class="text-base font-semibold"><a href="{{ module_url }}" class="home-month-link inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline">
+      {{ _("This month") }}
+      <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+    </a></h2>
+  </div>
   {{ home_flow() }}
 </section>

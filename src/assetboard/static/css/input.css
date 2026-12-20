@@ -144,6 +144,25 @@
     --color-primary-soft: 68 34 56;
   }
 
+  :root:not(.dark)[data-design-draft] {
+    --color-canvas: 248 246 241;
+    --color-surface: 255 253 249;
+    --color-subtle: 240 236 229;
+    --color-field: 255 254 252;
+    --color-line: 224 220 213;
+    --color-line-strong: 119 111 123;
+    --color-ink: 38 36 52;
+    --color-muted: 98 94 109;
+    --color-sidebar-ink: 79 74 94;
+  }
+
+  :root:not(.dark)[data-design-draft][data-workspace-accent="default"] {
+    --color-primary: 78 63 177;
+    --color-primary-hover: 63 48 154;
+    --color-primary-ink: 73 55 163;
+    --color-primary-soft: 236 230 255;
+  }
+
   body {
     @apply bg-canvas text-ink antialiased;
   }
@@ -701,6 +720,88 @@ dialog.popup[data-dialog-modal][open] {
   margin: auto;
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
+}
+
+/* Preview only. The ledger keeps its square grid and semantic row colours. */
+.draft-page-header h1 {
+  @apply text-3xl font-semibold sm:text-4xl;
+}
+
+.draft-page-header [data-header-actions]:empty {
+  display: none;
+}
+
+.draft-page-header [data-customise-link] {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle;
+}
+
+.home-month-summary {
+  @apply rounded-none border-line bg-surface px-5 py-5 sm:px-7 sm:py-6;
+}
+
+.home-month-header {
+  @apply flex flex-wrap items-center justify-between gap-3;
+}
+
+.home-month-header h2 {
+  @apply text-lg font-semibold tracking-tight;
+}
+
+.home-month-header a {
+  @apply inline-flex min-h-11 items-center gap-2 text-lg font-semibold underline-offset-4 hover:text-primary-ink;
+}
+
+.home-month-content {
+  @apply mt-4 grid items-center gap-5 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-8;
+}
+
+.home-month-balance {
+  @apply min-w-0;
+}
+
+.home-month-balance-label {
+  @apply text-sm font-semibold text-muted;
+}
+
+.home-month-balance-amount {
+  @apply mt-1 break-words text-4xl font-semibold tabular-nums tracking-tight sm:text-5xl;
+}
+
+.home-month-balance-amount[data-tone='unfavourable'] {
+  @apply text-danger-strong;
+}
+
+.home-month-flow, .home-month-metrics {
+  @apply min-w-0;
+}
+
+.home-month-note {
+  @apply mt-3 text-sm text-muted;
+}
+
+[data-transactions-page] [data-month-nav] {
+  @apply gap-x-1 gap-y-2 sm:gap-x-2;
+}
+
+[data-transactions-page] [data-month-nav] > :is(a, span),
+[data-transactions-page] [data-month-picker-toggle] {
+  @apply min-h-11 min-w-11 justify-center rounded-lg px-2.5;
+}
+
+[data-transactions-page] [data-month-picker] {
+  @apply ml-auto lg:ml-0;
+}
+
+[data-transactions-page] [data-month-nav] > a {
+  @apply border-transparent bg-primary-soft text-primary-ink hover:bg-subtle;
+}
+
+[data-transactions-page] [data-month-nav] [aria-current="date"] {
+  @apply bg-primary font-semibold text-on-primary hover:bg-primary-hover;
+}
+
+[data-transactions-page] [data-month-picker-toggle]:focus-visible {
+  @apply outline outline-2 outline-offset-2 outline-primary-ink;
 }
 
 /* Two widgets sharing a row on Home keep the row's height, including the panel inside the

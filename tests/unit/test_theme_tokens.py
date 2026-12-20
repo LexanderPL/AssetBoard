@@ -142,6 +142,36 @@ def test_control_borders_and_focus_meet_non_text_contrast(theme: str, fg: str, b
     assert ratio >= NON_TEXT, f"{theme}: {fg} on {bg} is {ratio:.2f}"
 
 
+@pytest.mark.parametrize("preset", list(WorkspaceAccent))
+def test_warm_surfaces_and_workspace_accents_have_contrast(preset: WorkspaceAccent) -> None:
+    base = ":root:not(.dark)[data-design-draft]"
+    colours = _theme(":root") | _theme(base)
+    if preset == WorkspaceAccent.DEFAULT:
+        colours |= _theme(f'{base}[data-workspace-accent="default"]')
+    else:
+        colours |= _theme(f':root[data-workspace-accent="{preset}"]')
+    for foreground, background in (
+        ("on-primary", "primary"),
+        ("on-primary", "primary-hover"),
+        ("primary-ink", "primary-soft"),
+        ("sidebar-ink", "surface"),
+        ("muted", "canvas"),
+        ("muted", "surface"),
+        ("ink", "surface"),
+    ):
+        assert contrast(colours[foreground], colours[background]) >= 4.5, (
+            preset,
+            foreground,
+            background,
+        )
+    for foreground, background in NON_TEXT_PAIRS:
+        assert contrast(colours[foreground], colours[background]) >= NON_TEXT, (
+            preset,
+            foreground,
+            background,
+        )
+
+
 def test_palette_matches_the_approved_values() -> None:
     light, dark = _theme(":root"), _theme(":root.dark")
     assert light["canvas"] == (0xF1, 0xF3, 0xF4) and dark["canvas"] == (0x11, 0x11, 0x11)
