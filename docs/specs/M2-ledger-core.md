@@ -750,9 +750,9 @@ Add an index review note to the PR (EXPLAIN for the main filters).
 ## F2.7 Navigation restructure: Home, Month, Transactions, History
 
 **Transactions prototype (#501, pending owner review).** The month appears under the title.
-One toolbar holds the month picker and the existing category filter. Add transaction is the
-primary action and Add income remains a separate action. The square desktop spreadsheet and
-stacked phone rows use the same ledger and editing controls.
+Previous, Next and Today have highlighted buttons. The category filter sits below month
+navigation. Entries are added in the last row of the corresponding table. The square desktop
+spreadsheet and stacked phone rows use the same ledger and editing controls.
 
 **Story:** I open the app and see how this month is going. I enter transactions in one place,
 read the month's summary in another, and search all of my history in a third.
@@ -924,8 +924,7 @@ Move the existing route and template tests with the pages; add redirect and no-o
   localized month as its subtitle (`data-month-subtitle`); the document title stays
   `Transactions: <Month> · <app>`. The shared header's account summary is compact below `sm`
   (44 × 44 px avatar button; the profile name stays visually hidden as the accessible name and
-  the menu is unchanged), and the **Add entry**/**Add income** actions keep 44 px targets in the
-  first viewport without horizontal overflow.
+  the menu is unchanged). The entry form remains at the end of each table.
 - Below `sm` the transaction tables stack as square spreadsheet rows while keeping real
   `<table>/<tr>/<td>` markup: full localized date and amount, wrapping description and
   category (with archived label and badges), then Edit/Delete (or pending Confirm/Delete/Skip

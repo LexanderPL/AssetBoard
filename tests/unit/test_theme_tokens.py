@@ -122,17 +122,17 @@ def test_control_borders_and_focus_meet_non_text_contrast(theme: str, fg: str, b
 @pytest.mark.parametrize("theme", sorted(THEMES))
 def test_draft_controls_and_featured_summary_contrast(theme: str) -> None:
     selector = THEMES[theme]
-    colours = _theme(selector) | _theme(f"{selector}[data-design-draft]")
+    colours = _theme(selector)
+    if theme == "light":
+        colours |= _theme(":root:not(.dark)[data-design-draft]")
     for foreground, background in (
         ("on-primary", "primary"),
         ("on-primary", "primary-hover"),
         ("primary-ink", "primary-soft"),
         ("sidebar-ink", "surface"),
         ("muted", "canvas"),
-        ("muted", "draft-feature"),
-        ("muted", "draft-feature-end"),
-        ("ink", "draft-feature"),
-        ("ink", "draft-feature-end"),
+        ("muted", "surface"),
+        ("ink", "surface"),
     ):
         assert contrast(colours[foreground], colours[background]) >= 4.5, (
             theme,

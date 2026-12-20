@@ -206,25 +206,18 @@ def test_f119_mobile_tables_and_page_identity(tmp_path: Path) -> None:
             expect(taxes.locator("[data-difference-phone]")).to_contain_text("vs plan")
             expect(page.get_by_role("columnheader", name="Difference", exact=True)).to_be_hidden()
 
-            # Transactions: the header Add entry is in the first viewport and focuses the Day
-            # field of the existing chronological row, at both widths.
+            # Transactions entry controls remain in the final row of each table.
             for width, height in ((390, 844), (1440, 900)):
                 page.set_viewport_size({"width": width, "height": height})
                 page.goto(f"{base}/transactions/{MONTH}", wait_until="networkidle")
-                add = page.locator("[data-add-entry='expense']")
-                expect(add).to_be_visible()
-                add_box = add.bounding_box()
-                assert add_box is not None and add_box["y"] < height
-                add.click()
-                expect(page.locator("#entry-expense-day")).to_be_focused()
-                row = page.locator("#entry-expense-row").bounding_box()
-                assert row is not None and 0 <= row["y"] < height, (width, row)
-                expect(page.locator("[data-add-entry='income']")).to_be_visible()
-                if width == 390:
-                    page.locator("[data-add-entry='income']").click()
-                    expect(page.locator("#entry-income-day")).to_be_focused()
-                else:
-                    expect(page.locator("#ledger-expense [data-table-scroll-hint]")).to_be_hidden()
+                expect(page.locator("[data-add-entry]")).to_have_count(0)
+                for direction in ("expense", "income"):
+                    expect(
+                        page.locator(f"#ledger-{direction} tbody > tr:last-child")
+                    ).to_have_attribute("id", f"entry-{direction}-row")
+                    field = page.locator(f"#entry-{direction}-day")
+                    field.click()
+                    expect(field).to_be_focused()
 
             # Transactions on a phone stack their rows: no sideways scroll and no scroll hint.
             # Other wide tables keep the opt-in-off scroll region (History and Reports below).

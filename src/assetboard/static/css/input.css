@@ -94,7 +94,7 @@
     --color-inverse-link: 3 169 244; /* #03a9f4 */
   }
 
-  :root[data-design-draft] {
+  :root:not(.dark)[data-design-draft] {
     --color-canvas: 248 246 241;
     --color-surface: 255 253 249;
     --color-subtle: 240 236 229;
@@ -108,28 +108,6 @@
     --color-primary-hover: 63 48 154;
     --color-primary-ink: 73 55 163;
     --color-primary-soft: 236 230 255;
-    --color-draft-feature: 241 234 255;
-    --color-draft-feature-end: 255 239 223;
-    --color-draft-feature-line: 219 205 241;
-  }
-
-  :root.dark[data-design-draft] {
-    --color-canvas: 22 28 43;
-    --color-surface: 31 39 57;
-    --color-subtle: 45 53 73;
-    --color-field: 24 31 47;
-    --color-line: 59 69 92;
-    --color-line-strong: 126 137 164;
-    --color-ink: 244 242 252;
-    --color-muted: 182 187 207;
-    --color-sidebar-ink: 203 207 224;
-    --color-primary: 103 83 200;
-    --color-primary-hover: 86 66 178;
-    --color-primary-ink: 199 186 255;
-    --color-primary-soft: 57 53 95;
-    --color-draft-feature: 45 46 84;
-    --color-draft-feature-end: 34 47 67;
-    --color-draft-feature-line: 78 77 122;
   }
 
   body {
@@ -696,28 +674,17 @@ dialog.popup[data-dialog-modal][open] {
   @apply text-3xl font-semibold sm:text-4xl;
 }
 
-.draft-page-header [data-customise-link],
-.draft-action {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold;
+.draft-page-header [data-header-actions]:empty {
+  display: none;
 }
 
 .draft-page-header [data-customise-link],
-.draft-action-secondary {
-  @apply border border-line bg-surface text-ink hover:bg-subtle;
-}
-
-.draft-action-primary {
-  @apply bg-primary text-on-primary shadow-sm hover:bg-primary-hover;
-}
-
-header:has([data-customise-link]) {
-  @apply flex-row flex-wrap items-center justify-between;
+.draft-button {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle;
 }
 
 .home-month-summary {
-  @apply rounded-none border px-5 py-5 sm:px-7 sm:py-6;
-  border-color: rgb(var(--color-draft-feature-line));
-  background: linear-gradient(115deg, rgb(var(--color-draft-feature)), rgb(var(--color-draft-feature-end)));
+  @apply rounded-none border-line bg-surface px-5 py-5 sm:px-7 sm:py-6;
 }
 
 .home-month-header {
@@ -760,50 +727,41 @@ header:has([data-customise-link]) {
   @apply mt-3 text-sm text-muted;
 }
 
-.transactions-toolbar {
-  @apply flex flex-wrap items-center gap-x-4 gap-y-2 border border-line bg-surface p-2.5;
+[data-transactions-page] [data-month-nav] {
+  @apply gap-x-1 gap-y-2 sm:gap-x-2;
 }
 
-.transactions-toolbar [data-month-nav] {
-  @apply w-full gap-x-1 gap-y-2 sm:w-auto;
+[data-transactions-page] [data-month-nav] > :is(a, span),
+[data-transactions-page] [data-month-picker-toggle] {
+  @apply min-h-11 min-w-11 justify-center rounded-lg px-2.5;
 }
 
-.transactions-toolbar [data-month-nav] > :is(a, span),
-.transactions-toolbar [data-month-picker-toggle] {
-  @apply min-h-11 min-w-11 justify-center rounded-lg border-transparent bg-transparent px-2;
-}
-
-.transactions-toolbar [data-month-picker] {
+[data-transactions-page] [data-month-picker] {
   @apply ml-auto lg:ml-0;
 }
 
-.transactions-toolbar [data-month-nav] > a:hover,
-.transactions-toolbar [data-month-picker-toggle]:hover,
-.transactions-toolbar [data-month-nav] [aria-current="date"] {
-  @apply bg-primary-soft text-primary-ink;
+[data-transactions-page] [data-month-nav] > a {
+  @apply border-transparent bg-primary-soft text-primary-ink hover:bg-subtle;
 }
 
-.transactions-toolbar [data-month-picker-toggle]:focus-visible {
+[data-transactions-page] [data-month-nav] [aria-current="date"] {
+  @apply bg-primary font-semibold text-on-primary hover:bg-primary-hover;
+}
+
+[data-transactions-page] [data-month-picker-toggle]:focus-visible {
   @apply outline outline-2 outline-offset-2 outline-primary-ink;
 }
 
-.transactions-toolbar form {
-  @apply flex min-w-0 flex-1 items-center justify-end gap-2;
+.transactions-category-filter {
+  @apply flex max-w-sm items-center gap-2;
 }
 
-.transactions-toolbar select {
-  @apply min-h-11 min-w-0 flex-1 sm:max-w-56;
+.transactions-category-filter select {
+  @apply min-h-11 min-w-0 flex-1;
 }
 
-.transactions-toolbar form button {
+.transactions-category-filter button {
   @apply shrink-0;
-}
-
-@media (min-width: 40rem) and (max-width: 63.99rem) {
-  .transactions-toolbar [data-month-picker] .popup {
-    left: 0;
-    right: auto;
-  }
 }
 
 /* Two widgets sharing a row on Home keep the row's height, including the panel inside the

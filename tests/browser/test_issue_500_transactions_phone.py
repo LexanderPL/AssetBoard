@@ -52,7 +52,6 @@ EXPECTED = {
         "h1": "Transactions",
         "subtitle": "November 2026",
         "month": "November 2026",
-        "actions": ["Add transaction", "Add income"],
         "archived": "archived",
         "auto": "Automatically posted",
         "investment": "from investment income",
@@ -64,7 +63,6 @@ EXPECTED = {
         "h1": "Transakcje",
         "subtitle": "Listopad 2026",
         "month": "Listopad 2026",
-        "actions": ["Dodaj transakcję", "Dodaj przychód"],
         "archived": "zarchiwizowana",
         "auto": "Automatycznie zaksięgowano",
         "investment": "z przychodu inwestycyjnego",
@@ -404,19 +402,13 @@ def _phone_matrix(tmp_path: Path) -> None:
                             expect(panel).to_be_hidden()
                             expect(summary).to_be_focused()
 
-                            # First-viewport 44px actions without overflow.
-                            actions = page.locator("[data-header-actions] > a")
-                            expect(actions).to_have_count(2)
-                            assert [
-                                actions.nth(i).inner_text().strip() for i in range(2)
-                            ] == expected["actions"]
-                            for index in range(2):
-                                action = actions.nth(index)
-                                expect(action).to_be_visible()
-                                action_box = action.bounding_box()
-                                assert action_box is not None
-                                _inside(action_box, width, height, f"{label} action {index}")
-                                assert action_box["height"] >= 43.5
+                            expect(page.locator("[data-add-entry]")).to_have_count(0)
+                            for control in ("prev", "next", "today"):
+                                button = page.locator(f"[data-month-{control}]")
+                                box = button.bounding_box()
+                                assert box is not None
+                                _inside(box, width, height, f"{label} {control}")
+                                assert box["height"] >= 43.5
 
                             # The table is stacked, square and has no sideways scroller or hint.
                             expense = page.locator("#ledger-expense")
@@ -641,11 +633,7 @@ def test_issue_500_desktop_layout_regression(tmp_path: Path) -> None:
                         expect(summary.locator("[data-user-name]")).to_be_visible()
                         expect(summary.locator("[data-user-name]")).to_have_text("Browser Admin")
                         assert "Browser Admin" in summary.aria_snapshot()
-                        actions = page.locator("[data-header-actions] > a")
-                        expect(actions).to_have_count(2)
-                        for index in range(2):
-                            box = actions.nth(index).bounding_box()
-                            assert box is not None and box["height"] >= 43.5
+                        expect(page.locator("[data-add-entry]")).to_have_count(0)
 
                         expense = page.locator("#ledger-expense")
                         expect(expense.locator("[data-table-scroll-hint]")).to_be_hidden()

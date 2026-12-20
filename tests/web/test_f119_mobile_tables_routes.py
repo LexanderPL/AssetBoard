@@ -43,19 +43,13 @@ def _category(app: OwnerApp, name: str) -> UUID:
         ).one()
 
 
-def test_transactions_has_a_first_viewport_add_action(owner: OwnerApp) -> None:
+def test_transactions_entry_forms_live_in_the_tables(owner: OwnerApp) -> None:
     html = _page(owner, f"/transactions/{MONTH}")
-    header = _header(html)
-    assert 'data-add-entry="expense"' in header and 'href="#entry-expense-row"' in header
-    assert 'data-add-entry="income"' in header and 'href="#entry-income-row"' in header
-    assert ">Add entry<" in header and ">Add income<" in header
-    # The chronological entry rows stay where they were.
+    assert "data-add-entry" not in _header(html)
     assert 'id="entry-expense-row"' in html and 'id="entry-income-row"' in html
-    assert html.index("data-add-entry") < html.index('id="entry-expense-row"')
 
     owner.set_admin_role("viewer")
     viewer = _page(owner, f"/transactions/{MONTH}")
-    assert "data-add-entry" not in _header(viewer)
     assert "data-entry-row" not in viewer
 
 
