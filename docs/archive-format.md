@@ -1243,7 +1243,7 @@ deflate, duplicate names, more than 64 members, a member over 100 MiB or a total
 uncompressed, or a member (1 MiB or larger) compressed more than 200:1. Unknown member names are
 listed as warnings and ignored. A file may hold at most 1 000 000 data rows and 64 columns.
 
-## Not in the archive (format 2.7)
+## Not in the archive
 
 Members, invitations, users and their sessions, the audit log, import batches and saved
 mappings, and who created or closed what. Notification channels are exported only inside the
