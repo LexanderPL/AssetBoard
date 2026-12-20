@@ -3279,8 +3279,8 @@ msgid "A year can have only one saving override."
 msgstr ""
 
 msgid ""
-"A saving override starts in the next year; the current year uses the "
-"starting portfolio."
+"A saving override starts in the next year. This year uses the remaining "
+"income and expenses."
 msgstr ""
 
 msgid ""
@@ -7284,10 +7284,9 @@ msgid ""
 msgstr ""
 
 msgid ""
-"The nominal expenses in the FIRE year divided by the rate the "
-"independence rule uses: the withdrawal rate, or the return above "
-"inflation when returns must cover expenses. This is the portfolio the "
-"plan needs in that year."
+"Annual nominal expenses in the FIRE year divided by the rule's rate. This"
+" uses the withdrawal rate or the return above inflation, depending on the"
+" rule."
 msgstr ""
 
 msgid "Not defined for this rule: it does not use a withdrawal rate."
@@ -7604,10 +7603,10 @@ msgid ""
 "inflation."
 msgstr ""
 
+#, python-format
 msgid ""
-"The first row is the starting point: today's portfolio earns one year's "
-"gain, and the current year's income and expenses are shown, but that "
-"row's net saving is the starting portfolio."
+"The first row starts with your portfolio on %(day)s. Income, expenses and"
+" investment gain cover that date through December 31."
 msgstr ""
 
 msgid "Year-by-year projection"

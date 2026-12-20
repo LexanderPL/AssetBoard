@@ -177,7 +177,7 @@ def test_the_year_by_year_section_has_no_panel_frame(owner) -> None:
     assert "Year by year" in text
     assert "data-fire-table" in text
     assert "data-fire-first-year-hint" in text
-    assert "the first row is the starting point" in text.lower()
+    assert "Income, expenses and investment gain cover that date through December 31." in text
     assert "data-fire-zero-note" not in text
 
 
@@ -357,6 +357,7 @@ def test_fire_templates_have_no_real_money_or_spreadsheet_wording() -> None:
 
 
 def test_the_metrics_show_fire_number_with_year_and_plan_progress(owner) -> None:
+    freeze_clock(owner, "2026-01-01T12:00:00+00:00")
     _create(owner)
     page = owner.client.get("/fire")
     assert 'data-fire-number-value="' in page.text
@@ -382,10 +383,10 @@ def test_the_metrics_show_fire_number_with_year_and_plan_progress(owner) -> None
     assert 'width="100"' in page.text
     assert "data-fire-progress-starting>€1,000,000.00<" in page.text
     assert "data-fire-progress-target>€600,000.00<" in page.text
-    assert "data-fire-progress-wealth>€1,076,250.00<" in page.text
+    assert "data-fire-progress-wealth>€1,096,250.00<" in page.text
     assert "Bar capped at 100%" not in page.text
     assert "FIRE number" in page.text
-    assert "return above inflation when returns must cover expenses" in page.text
+    assert "Annual nominal expenses in the FIRE year" in page.text
     assert "Plan progress" in page.text
     assert "Starting portfolio divided by the FIRE number" in page.text
     assert "Check Years to FIRE for timing." in page.text
@@ -425,6 +426,7 @@ def test_plan_progress_without_a_positive_target_is_muted_and_explained(owner) -
 
 
 def test_plan_progress_shows_the_exact_percentage_and_caps_the_bar(owner) -> None:
+    freeze_clock(owner, "2026-01-01T12:00:00+00:00")
     plan_id = _create(
         owner,
         income_manual="0",
@@ -439,7 +441,7 @@ def test_plan_progress_shows_the_exact_percentage_and_caps_the_bar(owner) -> Non
                     scenario_id=plan_id,
                     year=2027,
                     kind="cash",
-                    amount_minor=-800_000_000,
+                    amount_minor=-692_375_000,
                     label="Large one-off expense",
                 ),
                 FireEvent(
@@ -469,7 +471,8 @@ def test_plan_progress_shows_the_exact_percentage_and_caps_the_bar(owner) -> Non
 def test_swr_progress_uses_the_threshold_and_matches_accessible_text(owner) -> None:
     # Issue #492: €900,000 starting wealth, €36,000 expenses, 4% SWR, 3% inflation and 4% real
     # return reach FIRE now. Progress must be 100% against the €900,000 FIRE number, while the
-    # projected closing net worth of €964,080.00 stays visible separately.
+    # projected closing net worth of €928,080.00 stays visible separately.
+    freeze_clock(owner, "2026-01-01T12:00:00+00:00")
     _create(
         owner,
         income_manual="0",
@@ -488,7 +491,7 @@ def test_swr_progress_uses_the_threshold_and_matches_accessible_text(owner) -> N
     assert 'width="100"' in page.text
     assert "data-fire-progress-starting>€900,000.00<" in page.text
     assert "data-fire-progress-target>€900,000.00<" in page.text
-    assert "data-fire-progress-wealth>€964,080.00<" in page.text
+    assert "data-fire-progress-wealth>€928,080.00<" in page.text
     assert "data-fire-progress-note" not in page.text
     assert "93.35%" not in page.text
     assert "Starting portfolio divided by the FIRE number" in page.text
@@ -496,6 +499,7 @@ def test_swr_progress_uses_the_threshold_and_matches_accessible_text(owner) -> N
 
 
 def test_swr_progress_overshoot_keeps_exact_accessible_value(owner) -> None:
+    freeze_clock(owner, "2026-01-01T12:00:00+00:00")
     _create(
         owner,
         income_manual="0",
@@ -513,16 +517,18 @@ def test_swr_progress_overshoot_keeps_exact_accessible_value(owner) -> None:
     assert 'aria-valuetext="111.11%"' in page.text
     assert 'width="100"' in page.text
     assert "data-fire-progress-target>€900,000.00<" in page.text
-    assert "data-fire-progress-wealth>€1,071,200.00<" in page.text
+    assert "data-fire-progress-wealth>€1,035,200.00<" in page.text
 
 
 def test_strict_returns_cover_equality_does_not_fire_now(owner) -> None:
     # €30,000 expenses at a 5% real return need a €600,000 threshold; a €600,000 starting
     # portfolio equals it, so the strict returns-cover rule does not fire at t=0. It fires one
-    # year later from the first row's gain, and progress uses that FIRE row's threshold.
+    # year later after earning another €1,000 in the first year.
+    freeze_clock(owner, "2026-01-01T12:00:00+00:00")
     _create(
         owner,
-        income_manual="0",
+        income_manual="1000",
+        stop_working_age="42",
         expenses_manual="30000",
         portfolio_manual="600000",
         inflation="0",
@@ -537,7 +543,7 @@ def test_strict_returns_cover_equality_does_not_fire_now(owner) -> None:
     assert 'aria-valuetext="100%"' in page.text
     assert "data-fire-progress-starting>€600,000.00<" in page.text
     assert "data-fire-progress-target>€600,000.00<" in page.text
-    assert "data-fire-progress-wealth>€631,500.00<" in page.text
+    assert "data-fire-progress-wealth>€601,050.00<" in page.text
     assert "the portfolio must exceed the threshold" in page.text
     assert "100% alone does not establish readiness" in page.text
     assert "data-fire-progress-fill" in page.text
@@ -577,7 +583,7 @@ def test_the_metrics_and_progress_are_translated(owner) -> None:
     assert "Kwota FIRE" in page.text
     assert "Postęp planu" in page.text
     assert "Wartości planu, korekty i kredyty" in page.text
-    assert "Pierwszy wiersz to punkt startowy" in page.text
+    assert "Pierwszy wiersz zaczyna się od wartości portfela" in page.text
     assert "Sheet progress" not in page.text
     assert "Postęp arkusza" not in page.text
 

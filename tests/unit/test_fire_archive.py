@@ -9,7 +9,7 @@ import json
 import zipfile
 from collections.abc import Iterator
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
@@ -228,6 +228,7 @@ def test_2_0_round_trip_keeps_plan_events_and_projection(db: WorkspaceDb, data_d
             currency="EUR",
             birth_year=1985,
             start_year=2026,
+            valuation_date=date(2026, 3, 1),
             horizon_age=90,
             stop_working_age=55,
             inflation_bp=250,
