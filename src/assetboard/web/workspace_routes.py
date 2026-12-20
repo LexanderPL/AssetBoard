@@ -136,6 +136,11 @@ WORKSPACE_ACCENT_LABELS = {
     WorkspaceAccent.INDIGO: _("Indigo"),
     WorkspaceAccent.TEAL: _("Teal"),
     WorkspaceAccent.BERRY: _("Berry"),
+    WorkspaceAccent.CORAL: _("Coral"),
+    WorkspaceAccent.AMBER: _("Amber"),
+    WorkspaceAccent.LEAF: _("Leaf green"),
+    WorkspaceAccent.SKY: _("Sky blue"),
+    WorkspaceAccent.SLATE: _("Slate"),
 }
 MEMBER_ERRORS = {
     "last_owner": _("A workspace needs at least one owner. Make another member an owner first."),

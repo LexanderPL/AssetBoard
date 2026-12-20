@@ -5755,6 +5755,21 @@ msgstr ""
 msgid "Berry"
 msgstr ""
 
+msgid "Coral"
+msgstr ""
+
+msgid "Amber"
+msgstr ""
+
+msgid "Leaf green"
+msgstr ""
+
+msgid "Sky blue"
+msgstr ""
+
+msgid "Slate"
+msgstr ""
+
 msgid "A workspace needs at least one owner. Make another member an owner first."
 msgstr ""
 

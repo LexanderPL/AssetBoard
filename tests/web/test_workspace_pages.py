@@ -233,7 +233,8 @@ def test_workspace_accent_follows_the_selected_workspace_and_member_theme(owner:
     assert response.status_code == 303
     page = owner.client.get(response.headers["location"]).text
     assert 'data-workspace-accent="teal"' in page
-    assert 'value="teal" selected' in page
+    assert 'name="accent" value="teal" class="sr-only" checked' in page
+    assert 'data-swatch-accent="coral"' in page and 'data-swatch-accent="sky"' in page
     assert "/static/img/favicon-teal.svg?" in page
     icon = owner.client.get("/static/img/favicon-teal.svg")
     assert icon.headers["content-type"] == "image/svg+xml"

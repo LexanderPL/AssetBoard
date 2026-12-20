@@ -9,3 +9,8 @@ class WorkspaceAccent(StrEnum):
     INDIGO = "indigo"
     TEAL = "teal"
     BERRY = "berry"
+    CORAL = "coral"
+    AMBER = "amber"
+    LEAF = "leaf"
+    SKY = "sky"
+    SLATE = "slate"

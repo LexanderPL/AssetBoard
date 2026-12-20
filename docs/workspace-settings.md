@@ -10,8 +10,9 @@ Owners open "Workspace settings" from the workspace menu. The page has:
 - **Formatting default**: the language used for numbers and dates where no personal preference
   applies. Each member's interface language follows their account and browser.
 - **Workspace accent** controls primary buttons, links, active navigation, the sidebar logo,
-  and the browser tab icon for every member. Choose **Default**, **Blue**, **Indigo**, **Teal**,
-  or **Berry**. The setting works with each member's light or dark theme. Workspace ZIP
+  and the browser tab icon for every member. The color swatches show **Default**, **Blue**,
+  **Indigo**, **Teal**, **Berry**, **Coral**, **Amber**, **Leaf green**, **Sky blue**, and **Slate**.
+  The setting works with each member's light or dark theme. Workspace ZIP
   restores and merges keep the destination workspace's accent. Full database backups retain it.
 - **Copy the previous month's plan when a month is opened for the first time** (off by
   default): when an editor or owner opens the current month or a later one that has never had

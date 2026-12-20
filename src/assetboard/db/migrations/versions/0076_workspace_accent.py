@@ -19,7 +19,9 @@ def upgrade() -> None:
             sa.Column("accent", sa.String(8), nullable=False, server_default="default")
         )
         batch.create_check_constraint(
-            op.f(CHECK), "accent IN ('default', 'blue', 'indigo', 'teal', 'berry')"
+            op.f(CHECK),
+            "accent IN ('default', 'blue', 'indigo', 'teal', 'berry', "
+            "'coral', 'amber', 'leaf', 'sky', 'slate')",
         )
 
 

@@ -67,7 +67,7 @@ In the plan, list each acceptance criterion with the test that will prove it, an
   members** link. Workspace members page (owner): list, change role, remove (cannot remove the
   last owner), invitations and the **Invite** dialog.
 - Invitations: owner creates an invite link (role, expiry, email lock); invitee registers or logs in and accepts; token stored hashed, single use. (Changed in pre-release A: the email lock was optional except for owner invitations; it is now required for every role.)
-- Workspace owners can choose **Default**, **Blue**, **Indigo**, **Teal**, or **Berry** in
+- Workspace owners can choose a labeled accent swatch in
   Workspace settings. The selected workspace supplies the primary interface colors and browser
   tab icon to all members. Each member still controls their light or dark theme. Existing and
   new workspaces start on Default. Presets meet WCAG AA text contrast in both themes. Workspace

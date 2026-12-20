@@ -475,19 +475,20 @@ def test_current_workspace_repository_touches_only_its_workspace(
     assert b_repo.get().id == ctx_b.workspace.id
     before_b = raw_row(db_session, Workspace, ctx_b.workspace.id)
 
-    a_repo.update(name="Renamed A", base_currency="PLN", require_two_factor=True)
+    a_repo.update(name="Renamed A", base_currency="PLN", require_two_factor=True, accent="coral")
     db_session.expire_all()
     after_a = raw_row(db_session, Workspace, ctx_a.workspace.id)
     assert after_a is not None and (after_a["name"], after_a["base_currency"]) == (
         "Renamed A",
         "PLN",
     )
+    assert after_a["accent"] == "coral"
     assert raw_row(db_session, Workspace, ctx_b.workspace.id) == before_b
 
     assert {
         "name", "base_currency", "country_code", "timezone", "locale", "auto_copy_plan",
         "require_two_factor", "taxes_enabled", "upcoming_days", "investment_cost_basis",
-        "auto_link_portfolio"
+        "auto_link_portfolio", "accent"
     } == UPDATABLE_FIELDS  # fmt: skip
     for forbidden in ("id", "created_at", "updated_at", "unknown"):
         with pytest.raises(ValueError):

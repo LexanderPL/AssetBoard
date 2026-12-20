@@ -125,7 +125,7 @@ def test_accent_favicon_matches_the_built_palette(preset: WorkspaceAccent) -> No
     css = APP_CSS.read_text(encoding="utf-8")
     # Tailwind removes the quotes around the attribute value.
     selector = f"[data-workspace-accent={preset}]"
-    assert f":root{selector}{{" in css
+    assert re.search(re.escape(f":root{selector}") + r"[,\{]", css)
     assert f":root.dark{selector}{{" in css
     primary = _theme(f':root[data-workspace-accent="{preset}"]')["primary"]
     fill = "#" + "".join(f"{channel:02x}" for channel in primary)

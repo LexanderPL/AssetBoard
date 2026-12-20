@@ -6252,6 +6252,21 @@ msgstr "Morski"
 msgid "Berry"
 msgstr "Jagodowy"
 
+msgid "Coral"
+msgstr "Koralowy"
+
+msgid "Amber"
+msgstr "Bursztynowy"
+
+msgid "Leaf green"
+msgstr "Zielony liściasty"
+
+msgid "Sky blue"
+msgstr "Błękitny"
+
+msgid "Slate"
+msgstr "Łupkowy"
+
 msgid "A workspace needs at least one owner. Make another member an owner first."
 msgstr ""
 "Obszar roboczy musi mieć co najmniej jednego właściciela. Najpierw nadaj "
