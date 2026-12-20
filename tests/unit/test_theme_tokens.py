@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from assetboard.domain.workspace_appearance import WorkspaceAccent
+
 ROOT = Path(__file__).parents[2]
 INPUT_CSS = ROOT / "src/assetboard/static/css/input.css"
 APP_CSS = ROOT / "src/assetboard/static/css/app.css"
@@ -84,6 +86,7 @@ def contrast(a: tuple[int, int, int], b: tuple[int, int, int]) -> float:
 
 
 THEMES = {"light": ":root", "dark": ":root.dark"}
+ACCENT_PRESETS = tuple(preset for preset in WorkspaceAccent if preset != WorkspaceAccent.DEFAULT)
 
 
 def test_contrast_formula_matches_known_values() -> None:
@@ -99,8 +102,14 @@ def test_both_themes_define_the_same_tokens() -> None:
 
 
 @pytest.mark.parametrize("theme", sorted(THEMES))
-def test_text_pairs_meet_wcag_aa(theme: str) -> None:
+@pytest.mark.parametrize("preset", list(WorkspaceAccent))
+def test_text_pairs_meet_wcag_aa(theme: str, preset: WorkspaceAccent) -> None:
     tokens = _theme(THEMES[theme])
+    if preset != WorkspaceAccent.DEFAULT:
+        selector = f'[data-workspace-accent="{preset}"]'
+        tokens.update(_theme(f":root{selector}"))
+        if theme == "dark":
+            tokens.update(_theme(f":root.dark{selector}"))
     pairs = template_text_pairs() | CSS_TEXT_PAIRS
     assert ("warning-strong", "surface") in pairs  # derived, not listed by hand
     failures = [
@@ -108,7 +117,21 @@ def test_text_pairs_meet_wcag_aa(theme: str) -> None:
         for fg, bg in sorted(pairs)
         if contrast(tokens[fg], tokens[bg]) < TEXT_AA
     ]
-    assert not failures, f"{theme}: {failures}"
+    assert not failures, f"{theme}/{preset}: {failures}"
+
+
+@pytest.mark.parametrize("preset", ACCENT_PRESETS)
+def test_accent_favicon_matches_the_built_palette(preset: WorkspaceAccent) -> None:
+    css = APP_CSS.read_text(encoding="utf-8")
+    # Tailwind removes the quotes around the attribute value.
+    selector = f"[data-workspace-accent={preset}]"
+    assert f":root{selector}{{" in css
+    assert f":root.dark{selector}{{" in css
+    primary = _theme(f':root[data-workspace-accent="{preset}"]')["primary"]
+    fill = "#" + "".join(f"{channel:02x}" for channel in primary)
+    name = "favicon.svg" if preset == WorkspaceAccent.BLUE else f"favicon-{preset}.svg"
+    favicon = INPUT_CSS.parent.parent / "img" / name
+    assert f'fill="{fill}"' in favicon.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("theme", sorted(THEMES))

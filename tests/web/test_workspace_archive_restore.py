@@ -157,6 +157,11 @@ def _batch_url(response: Any) -> str:
 
 
 def test_owner_can_restore_and_roll_back_over_the_suggested_set(owner: OwnerApp) -> None:
+    workspace_id = owner.home_id
+    with owner.db() as session, session.begin():
+        workspace = session.get(Workspace, workspace_id)
+        assert workspace is not None
+        workspace.accent = "indigo"
     page = owner.client.get("/workspace/data")
     assert "Restore into this workspace" in page.text
     assert "Replaces settings, categories, transactions" in page.text
@@ -171,7 +176,6 @@ def test_owner_can_restore_and_roll_back_over_the_suggested_set(owner: OwnerApp)
     assert "Months that will be restored as closed" in report.text
     assert "Settings the restore will replace" in report.text
 
-    workspace_id = owner.home_id
     applied = owner.post(f"/workspace/data/import/{batch_id}/apply", token_from="/workspace/data")
     assert applied.status_code == 303
     with owner.db() as session:
@@ -180,6 +184,7 @@ def test_owner_can_restore_and_roll_back_over_the_suggested_set(owner: OwnerApp)
         assert workspace.name == "Archive Home"
         assert workspace.taxes_enabled is True
         assert workspace.upcoming_days == 14
+        assert workspace.accent == "indigo"
         names = {row.name for row in session.scalars(select(Category)).all()}
         assert names == {"Food", "Car", "Salary"}
         actions = {row.action for row in session.scalars(select(AuditEvent)).all()}
@@ -201,6 +206,7 @@ def test_owner_can_restore_and_roll_back_over_the_suggested_set(owner: OwnerApp)
         assert session.scalars(select(Category)).all() == []
         workspace = session.get(Workspace, owner.home_id)
         assert workspace is not None and workspace.name == "Home"
+        assert workspace.accent == "indigo"
 
 
 @pytest.mark.parametrize(

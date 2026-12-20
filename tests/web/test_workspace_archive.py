@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from assetboard.db.models.identity import AuditEvent
+from assetboard.db.models.identity import AuditEvent, Workspace
 from assetboard.db.models.import_batch import ImportBatch
 from assetboard.db.models.investments import AssetClass, Instrument, InvestmentTransaction
 from assetboard.db.models.ledger import BudgetLine, Category, MonthState, Transaction
@@ -331,6 +331,11 @@ def test_owner_can_include_an_encrypted_secrets_member(owner: OwnerApp) -> None:
 
 
 def test_editor_can_download_and_audit_workspace_archive(owner: OwnerApp) -> None:
+    workspace_id = owner.home_id
+    with owner.db() as session, session.begin():
+        workspace = session.get(Workspace, workspace_id)
+        assert workspace is not None
+        workspace.accent = "berry"
     page = owner.client.get("/workspace/data")
     assert page.status_code == 200
     assert "data-workspace-data-link" in owner.client.get("/").text
@@ -342,6 +347,7 @@ def test_editor_can_download_and_audit_workspace_archive(owner: OwnerApp) -> Non
     assert "assetboard-home-" in response.headers["content-disposition"]
     parsed, errors = parse_archive(response.content)
     assert errors == () and parsed is not None
+    assert "accent" not in parsed.rows.workspace
     with ZipFile(BytesIO(response.content)) as archive:
         assert archive.namelist() == [
             "manifest.json",

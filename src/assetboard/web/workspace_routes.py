@@ -25,6 +25,7 @@ from assetboard.db.engine import run_immediate
 from assetboard.domain.identity import MAX_EMAIL_LENGTH
 from assetboard.domain.import_csv import TEMPLATE_FILES
 from assetboard.domain.instruments import TYPE_LABELS, InstrumentType
+from assetboard.domain.workspace_appearance import WorkspaceAccent
 from assetboard.i18n import gettext, ngettext
 from assetboard.i18n.dates import format_day
 from assetboard.services import taxes
@@ -127,6 +128,14 @@ SETTINGS_ERRORS = {
     ),
     "invalid_upcoming_days": _("Enter a number of days from 1 to 365, or leave it empty."),
     "invalid_cost_basis": _("Choose average cost or FIFO."),
+    "invalid_workspace_accent": _("Choose a workspace accent from the list."),
+}
+WORKSPACE_ACCENT_LABELS = {
+    WorkspaceAccent.DEFAULT: _("Default"),
+    WorkspaceAccent.BLUE: _("Blue"),
+    WorkspaceAccent.INDIGO: _("Indigo"),
+    WorkspaceAccent.TEAL: _("Teal"),
+    WorkspaceAccent.BERRY: _("Berry"),
 }
 MEMBER_ERRORS = {
     "last_owner": _("A workspace needs at least one owner. Make another member an owner first."),
@@ -797,6 +806,9 @@ def _settings_page(
             "taxes_in_use": taxes_in_use,
             "errors": {field: _t(request, message) for field, message in (errors or {}).items()},
             "notice": notice,
+            "accent_options": tuple(
+                (preset, _t(request, label)) for preset, label in WORKSPACE_ACCENT_LABELS.items()
+            ),
             **workspace_form_options(request.state.locale),
             "max_name_length": MAX_WORKSPACE_NAME_LENGTH,
             "instance_upcoming_days": request.app.state.settings.upcoming_days,
@@ -837,6 +849,7 @@ async def settings_submit(
     upcoming_days: FormStr = "",
     investment_cost_basis: FormStr = "average",
     auto_link_portfolio: FormStr = "",
+    accent: Annotated[str | None, Form()] = None,
 ) -> Response:
     copy_plan = auto_copy_plan == "1"  # an unchecked box sends nothing
     days_text = upcoming_days.strip()
@@ -856,6 +869,7 @@ async def settings_submit(
         require_two_factor=require_two_factor == "1",
         investment_cost_basis=investment_cost_basis,
         auto_link_portfolio=auto_link_portfolio == "1",
+        accent=ctx.workspace.accent if accent is None else accent,
     )
     try:
         await run_in_threadpool(
@@ -873,6 +887,7 @@ async def settings_submit(
                 upcoming_days=days,
                 investment_cost_basis=investment_cost_basis,
                 auto_link_portfolio=auto_link_portfolio == "1",
+                accent=accent,
             )
         )
     except InvalidWorkspaceSettings as exc:
@@ -885,6 +900,8 @@ async def settings_submit(
             submitted = replace(
                 submitted, base_currency=current.base_currency, base_currency_locked=True
             )
+        if exc.field == "accent":
+            submitted = replace(submitted, accent=current.accent)
         return _settings_page(
             request,
             submitted,

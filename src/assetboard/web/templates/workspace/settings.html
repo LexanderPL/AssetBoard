@@ -25,6 +25,7 @@
     {{ select("country_code", _("Country"), country_options, selected=values.country_code or "", error=errors.get("country_code"), blank=_("Not set")) }}
     {{ select("timezone", _("Time zone"), timezone_options, selected=values.timezone, error=errors.get("timezone")) }}
     {{ select("locale", _("Formatting default"), locales, selected=values.locale, error=errors.get("locale")) }}
+    {{ select("accent", _("Workspace accent"), accent_options, selected=values.accent, error=errors.get("accent"), help=_("Changes the accent and browser tab icon for everyone in this workspace.")) }}
     <div class="space-y-1.5" data-upcoming-days>
       <label for="upcoming_days" class="block text-sm font-medium text-ink">{{ _("Upcoming window (days)") }}</label>
       <input id="upcoming_days" name="upcoming_days" type="number" min="1" max="365" step="1" inputmode="numeric" value="{{ upcoming_days_text }}" placeholder="{{ instance_upcoming_days }}" aria-describedby="upcoming_days-help{% if errors.get('upcoming_days') %} upcoming_days-error{% endif %}"{% if errors.get('upcoming_days') %} aria-invalid="true"{% endif %} class="form-control w-full">

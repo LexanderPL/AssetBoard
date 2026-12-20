@@ -43,6 +43,7 @@ UPDATABLE_FIELDS = frozenset(
         "upcoming_days",
         "investment_cost_basis",
         "auto_link_portfolio",
+        "accent",
     }
 )
 

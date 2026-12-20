@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 
-from assetboard.db.models.identity import Invitation, Membership, UserSession, Workspace
+from assetboard.db.models.identity import Invitation, Membership, User, UserSession, Workspace
 from assetboard.db.models.ledger import BudgetLine, Category, Transaction
 from assetboard.services.auth import session_id_hash
 from assetboard.services.workspaces import WorkspaceError
@@ -212,6 +212,58 @@ def test_owner_updates_workspace_settings(owner: OwnerApp) -> None:
         )
 
 
+def test_workspace_accent_follows_the_selected_workspace_and_member_theme(owner: OwnerApp) -> None:
+    default = owner.client.get("/")
+    assert 'data-workspace-accent="default"' in default.text
+    assert "/static/img/favicon.svg?" in default.text
+
+    reader = owner.add_user("bea")
+    other_workspace = owner.add_workspace("Other")
+    owner.join(reader, owner.home_id, "viewer")
+    owner.join(reader, other_workspace, "viewer")
+    with owner.db() as session, session.begin():
+        member = session.get(User, reader)
+        assert member is not None
+        member.theme = "dark"
+
+    form = {"name": "Home", "base_currency": "EUR", "timezone": "UTC", "locale": "en"}
+    response = owner.post(
+        "/workspace/settings", form | {"accent": "teal"}, token_from="/workspace/settings"
+    )
+    assert response.status_code == 303
+    page = owner.client.get(response.headers["location"]).text
+    assert 'data-workspace-accent="teal"' in page
+    assert 'value="teal" selected' in page
+    assert "/static/img/favicon-teal.svg?" in page
+    icon = owner.client.get("/static/img/favicon-teal.svg")
+    assert icon.headers["content-type"] == "image/svg+xml"
+    assert 'fill="#097569"' in icon.text
+    polish = owner.client.get("/workspace/settings", headers={"Accept-Language": "pl"}).text
+    assert "Akcent kolorystyczny obszaru roboczego" in polish
+
+    with TestClient(owner.app) as client:
+        assert owner.web.sign_in(client, email="bea@example.com").status_code == 303
+        home = client.get("/").text
+        assert 'class="h-full dark" data-theme="dark"' in home
+        assert 'data-workspace-accent="teal"' in home
+        assert "/static/img/favicon-teal.svg?" in home
+        switched = client.post(
+            "/workspace/switch",
+            data={"workspace_id": str(other_workspace), "csrf_token": owner.web.csrf(home)},
+        )
+        assert 'class="h-full dark" data-theme="dark"' in switched.text
+        assert 'data-workspace-accent="default"' in switched.text
+        assert "/static/img/favicon.svg?" in switched.text
+
+    assert (
+        owner.post(
+            "/workspace/settings", form | {"accent": "default"}, token_from="/workspace/settings"
+        ).status_code
+        == 303
+    )
+    assert 'data-workspace-accent="default"' in owner.client.get("/").text
+
+
 @pytest.mark.parametrize(
     ("field", "value", "message"),
     [
@@ -219,6 +271,7 @@ def test_owner_updates_workspace_settings(owner: OwnerApp) -> None:
         ("country_code", "ZZ", "Choose a country from the list."),
         ("timezone", "Mars/Base", "Choose a time zone from the list."),
         ("locale", "xx", "Choose a supported language."),
+        ("accent", "../../other.svg", "Choose a workspace accent from the list."),
     ],
 )
 def test_settings_option_errors_name_the_field(
@@ -376,7 +429,7 @@ def test_settings_and_members_require_owner(owner: OwnerApp, role: str) -> None:
     owner.set_admin_role(role)
     for method, path, data in (
         ("get", "/workspace/settings", None),
-        ("post", "/workspace/settings", {"name": "X", "base_currency": "EUR"}),
+        ("post", "/workspace/settings", {"name": "X", "base_currency": "EUR", "accent": "teal"}),
         ("get", "/workspace/members", None),
         ("post", f"/workspace/members/{uuid4()}/role", {"role": "owner"}),
         ("post", f"/workspace/members/{uuid4()}/remove", {}),

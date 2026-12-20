@@ -652,6 +652,7 @@ FIELD_LABELS: dict[str, str] = {
     "unit_label": _("unit"),
     "valuation_source": _("valuation source"),
     "investment_cost_basis": _("investment cost basis"),
+    "accent": _("workspace accent"),
     "risk_tier": _("risk tier"),
     "risk_tier_override": _("risk tier override"),
     "mode": _("mode"),

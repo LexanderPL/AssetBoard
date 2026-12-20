@@ -94,6 +94,56 @@
     --color-inverse-link: 3 169 244; /* #03a9f4 */
   }
 
+  /* The selected workspace overrides the primary tokens in either personal theme.
+     The solid color also fills the tab icon, so the workspace is easy to recognize. */
+  :root[data-workspace-accent="blue"] {
+    --color-primary: 2 119 189;
+    --color-primary-hover: 1 87 155;
+    --color-primary-ink: 2 106 167;
+    --color-primary-soft: 215 239 252;
+  }
+
+  :root.dark[data-workspace-accent="blue"] {
+    --color-primary-ink: 3 169 244;
+    --color-primary-soft: 13 42 58;
+  }
+
+  :root[data-workspace-accent="indigo"] {
+    --color-primary: 92 82 184;
+    --color-primary-hover: 69 57 150;
+    --color-primary-ink: 73 60 156;
+    --color-primary-soft: 236 234 255;
+  }
+
+  :root.dark[data-workspace-accent="indigo"] {
+    --color-primary-ink: 173 166 255;
+    --color-primary-soft: 41 36 65;
+  }
+
+  :root[data-workspace-accent="teal"] {
+    --color-primary: 9 117 105;
+    --color-primary-hover: 6 86 77;
+    --color-primary-ink: 7 96 82;
+    --color-primary-soft: 209 244 236;
+  }
+
+  :root.dark[data-workspace-accent="teal"] {
+    --color-primary-ink: 118 220 204;
+    --color-primary-soft: 20 58 53;
+  }
+
+  :root[data-workspace-accent="berry"] {
+    --color-primary: 163 55 113;
+    --color-primary-hover: 131 36 86;
+    --color-primary-ink: 134 41 86;
+    --color-primary-soft: 251 228 239;
+  }
+
+  :root.dark[data-workspace-accent="berry"] {
+    --color-primary-ink: 245 161 203;
+    --color-primary-soft: 68 34 56;
+  }
+
   body {
     @apply bg-canvas text-ink antialiased;
   }

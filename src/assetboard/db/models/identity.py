@@ -119,6 +119,10 @@ class Workspace(IdMixin, TimestampMixin, Base):
             "investment_cost_basis IN ('average', 'fifo')",
             name="investment_cost_basis_valid",
         ),
+        CheckConstraint(
+            "accent IN ('default', 'blue', 'indigo', 'teal', 'berry')",
+            name="accent_valid",
+        ),
         # Only the public demo workspace may carry the flag (F9.11b).
         Index(
             "uq_workspaces_is_demo",
@@ -137,6 +141,9 @@ class Workspace(IdMixin, TimestampMixin, Base):
     locale: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC")
     country_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    accent: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="default", server_default="default"
+    )
     # F2.3: copy the previous month's plan when a month is first opened (off by default).
     auto_copy_plan: Mapped[bool] = mapped_column(
         Boolean(), nullable=False, default=False, server_default=false()

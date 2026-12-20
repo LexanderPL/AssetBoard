@@ -13361,6 +13361,30 @@ msgstr ""
 msgid "Delete workspace…"
 msgstr ""
 
+msgid "Choose a workspace accent from the list."
+msgstr ""
+
+msgid "Blue"
+msgstr ""
+
+msgid "Indigo"
+msgstr ""
+
+msgid "Teal"
+msgstr ""
+
+msgid "Berry"
+msgstr ""
+
+msgid "Workspace accent"
+msgstr ""
+
+msgid "workspace accent"
+msgstr ""
+
+msgid "Changes the accent and browser tab icon for everyone in this workspace."
+msgstr ""
+
 #~ msgid "AssetBoard home"
 #~ msgstr ""
 

@@ -14756,6 +14756,32 @@ msgstr ""
 msgid "Delete workspace…"
 msgstr "Usuń obszar roboczy…"
 
+msgid "Choose a workspace accent from the list."
+msgstr "Wybierz akcent kolorystyczny obszaru roboczego z listy."
+
+msgid "Blue"
+msgstr "Niebieski"
+
+msgid "Indigo"
+msgstr "Indygo"
+
+msgid "Teal"
+msgstr "Morski"
+
+msgid "Berry"
+msgstr "Jagodowy"
+
+msgid "Workspace accent"
+msgstr "Akcent kolorystyczny obszaru roboczego"
+
+msgid "workspace accent"
+msgstr "akcent kolorystyczny obszaru roboczego"
+
+msgid "Changes the accent and browser tab icon for everyone in this workspace."
+msgstr ""
+"Zmienia akcent kolorystyczny i ikonę karty przeglądarki dla wszystkich członków "
+"tego obszaru roboczego."
+
 #~ msgid "Enter a display name of at most 120 characters."
 #~ msgstr "Podaj wyświetlaną nazwę o długości najwyżej 120 znaków."
 

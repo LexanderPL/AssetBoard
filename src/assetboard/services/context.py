@@ -20,6 +20,7 @@ from assetboard.db.models.identity import UserSession
 from assetboard.db.repositories.scheduled import ScheduledOccurrenceRepository
 from assetboard.db.repositories.user_memberships import UserMembershipReader
 from assetboard.domain.navigation import DEFAULT_SIDEBAR, SidebarItem, normalize_sidebar
+from assetboard.domain.workspace_appearance import WorkspaceAccent
 
 if TYPE_CHECKING:
     from assetboard.services.auth import WebSession
@@ -61,6 +62,7 @@ class WorkspaceRef:
     # The public demo workspace (F9.11b); every write that changes the instance or calls out
     # is refused with ``DemoRestricted``.
     is_demo: bool = False
+    accent: WorkspaceAccent = WorkspaceAccent.DEFAULT
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,6 +187,7 @@ def build_context(session: Session, web_session: WebSession, *, clock: Clock) ->
             taxes_enabled=membership.taxes_enabled,
             upcoming_days=membership.upcoming_days,
             is_demo=membership.is_demo,
+            accent=membership.accent,
         ),
         role=Role(membership.role),
         clock=clock,
