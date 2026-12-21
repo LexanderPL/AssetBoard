@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.2](https://github.com/LexanderPL/AssetBoard/compare/v0.9.1...v0.9.2) (2026-12-21)
+
+
+### Features
+
+* **ui:** refresh Home and Transactions visual style ([#535](https://github.com/LexanderPL/AssetBoard/issues/535)) ([249dd01](https://github.com/LexanderPL/AssetBoard/commit/249dd012b8e085a4c5e5ce817dcaf5d566ef2e8a))
+* **workspaces:** add customizable accent colors ([#543](https://github.com/LexanderPL/AssetBoard/issues/543)) ([9b881e4](https://github.com/LexanderPL/AssetBoard/commit/9b881e4b76efbbcf0956ed6626a8326b905dc3d0))
+
+
+### Bug Fixes
+
+* **fire:** prorate the first projection year from today ([#539](https://github.com/LexanderPL/AssetBoard/issues/539)) ([b34438e](https://github.com/LexanderPL/AssetBoard/commit/b34438efc53cc0e9518150e51d5567ac5d1738f6))
+* **loans:** support fixed and variable Actual/365 installments ([#540](https://github.com/LexanderPL/AssetBoard/issues/540)) ([cd43459](https://github.com/LexanderPL/AssetBoard/commit/cd43459a212c4aa673681616da4e2172168d8656))
+
 ## [0.9.1](https://github.com/LexanderPL/AssetBoard/compare/v0.9.0...v0.9.1) (2026-12-19)
 
 
