@@ -14,6 +14,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from assetboard.db.models.identity import Membership, Workspace
+from assetboard.domain.workspace_appearance import WorkspaceAccent
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,7 @@ class MembershipView:
     taxes_enabled: bool = False
     upcoming_days: int | None = None
     is_demo: bool = False
+    accent: WorkspaceAccent = WorkspaceAccent.DEFAULT
 
 
 class UserMembershipReader:
@@ -79,4 +81,5 @@ def _view(membership: Membership, workspace: Workspace) -> MembershipView:
         taxes_enabled=workspace.taxes_enabled,
         upcoming_days=workspace.upcoming_days,
         is_demo=workspace.is_demo,
+        accent=WorkspaceAccent(workspace.accent),
     )

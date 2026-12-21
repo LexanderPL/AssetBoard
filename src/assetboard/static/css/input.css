@@ -94,6 +94,126 @@
     --color-inverse-link: 3 169 244; /* #03a9f4 */
   }
 
+  /* The selected workspace overrides the primary tokens in either personal theme.
+     The solid color also fills the tab icon, so the workspace is easy to recognize. */
+  [data-swatch-accent="default"],
+  [data-swatch-accent="blue"],
+  :root[data-workspace-accent="blue"] {
+    --color-primary: 2 119 189;
+    --color-primary-hover: 1 87 155;
+    --color-primary-ink: 2 106 167;
+    --color-primary-soft: 215 239 252;
+  }
+
+  :root.dark[data-workspace-accent="blue"] {
+    --color-primary-ink: 3 169 244;
+    --color-primary-soft: 13 42 58;
+  }
+
+  [data-swatch-accent="indigo"],
+  :root[data-workspace-accent="indigo"] {
+    --color-primary: 92 82 184;
+    --color-primary-hover: 69 57 150;
+    --color-primary-ink: 73 60 156;
+    --color-primary-soft: 236 234 255;
+  }
+
+  :root.dark[data-workspace-accent="indigo"] {
+    --color-primary-ink: 173 166 255;
+    --color-primary-soft: 41 36 65;
+  }
+
+  [data-swatch-accent="teal"],
+  :root[data-workspace-accent="teal"] {
+    --color-primary: 9 117 105;
+    --color-primary-hover: 6 86 77;
+    --color-primary-ink: 7 96 82;
+    --color-primary-soft: 209 244 236;
+  }
+
+  :root.dark[data-workspace-accent="teal"] {
+    --color-primary-ink: 118 220 204;
+    --color-primary-soft: 20 58 53;
+  }
+
+  [data-swatch-accent="berry"],
+  :root[data-workspace-accent="berry"] {
+    --color-primary: 163 55 113;
+    --color-primary-hover: 131 36 86;
+    --color-primary-ink: 134 41 86;
+    --color-primary-soft: 251 228 239;
+  }
+
+  :root.dark[data-workspace-accent="berry"] {
+    --color-primary-ink: 245 161 203;
+    --color-primary-soft: 68 34 56;
+  }
+
+  [data-swatch-accent="coral"],
+  :root[data-workspace-accent="coral"] {
+    --color-primary: 174 62 80;
+    --color-primary-hover: 144 45 63;
+    --color-primary-ink: 145 45 61;
+    --color-primary-soft: 255 230 234;
+  }
+
+  :root.dark[data-workspace-accent="coral"] {
+    --color-primary-ink: 255 169 178;
+    --color-primary-soft: 67 31 39;
+  }
+
+  [data-swatch-accent="amber"],
+  :root[data-workspace-accent="amber"] {
+    --color-primary: 157 87 13;
+    --color-primary-hover: 126 63 8;
+    --color-primary-ink: 135 67 11;
+    --color-primary-soft: 255 241 213;
+  }
+
+  :root.dark[data-workspace-accent="amber"] {
+    --color-primary-ink: 255 189 112;
+    --color-primary-soft: 64 43 23;
+  }
+
+  [data-swatch-accent="leaf"],
+  :root[data-workspace-accent="leaf"] {
+    --color-primary: 65 118 32;
+    --color-primary-hover: 45 91 19;
+    --color-primary-ink: 47 93 23;
+    --color-primary-soft: 231 246 218;
+  }
+
+  :root.dark[data-workspace-accent="leaf"] {
+    --color-primary-ink: 160 223 122;
+    --color-primary-soft: 35 56 26;
+  }
+
+  [data-swatch-accent="sky"],
+  :root[data-workspace-accent="sky"] {
+    --color-primary: 23 104 148;
+    --color-primary-hover: 15 77 113;
+    --color-primary-ink: 22 85 121;
+    --color-primary-soft: 222 243 255;
+  }
+
+  :root.dark[data-workspace-accent="sky"] {
+    --color-primary-ink: 139 208 246;
+    --color-primary-soft: 23 46 62;
+  }
+
+  [data-swatch-accent="slate"],
+  :root[data-workspace-accent="slate"] {
+    --color-primary: 82 94 109;
+    --color-primary-hover: 63 73 86;
+    --color-primary-ink: 64 75 91;
+    --color-primary-soft: 232 237 244;
+  }
+
+  :root.dark[data-workspace-accent="slate"] {
+    --color-primary-ink: 190 204 222;
+    --color-primary-soft: 42 50 62;
+  }
+
   :root:not(.dark)[data-design-draft] {
     --color-canvas: 248 246 241;
     --color-surface: 255 253 249;
@@ -104,6 +224,9 @@
     --color-ink: 38 36 52;
     --color-muted: 98 94 109;
     --color-sidebar-ink: 79 74 94;
+  }
+
+  :root:not(.dark)[data-design-draft][data-workspace-accent="default"] {
     --color-primary: 78 63 177;
     --color-primary-hover: 63 48 154;
     --color-primary-ink: 73 55 163;
@@ -789,4 +912,34 @@ dialog.popup[data-dialog-modal][open] {
 .js [data-widget-failed] [data-widget-fallback],
 .js [data-widget-failed] [data-widget-error-text] {
   display: block;
+}
+
+/* The radio group previews the accent without changing the saved workspace. */
+.workspace-accent-options {
+  @apply grid gap-x-2 gap-y-3;
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+}
+
+.workspace-accent-option {
+  @apply flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-lg px-1 py-2 text-center text-xs font-medium text-ink hover:bg-subtle;
+}
+
+.workspace-accent-swatch {
+  @apply flex h-10 w-10 items-center justify-center rounded-full bg-primary text-on-primary;
+}
+
+[data-swatch-accent="default"] .workspace-accent-swatch {
+  background-image: linear-gradient(135deg, rgb(var(--color-primary)) 50%, #4e3fb1 50%);
+}
+
+.workspace-accent-option input:not(:checked) + .workspace-accent-swatch svg {
+  visibility: hidden;
+}
+
+.workspace-accent-option input:checked + .workspace-accent-swatch {
+  @apply outline outline-2 outline-offset-2 outline-ink;
+}
+
+.workspace-accent-option:focus-within {
+  @apply outline outline-2 outline-offset-2 outline-ink;
 }

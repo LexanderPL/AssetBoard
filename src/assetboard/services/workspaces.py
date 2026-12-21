@@ -52,6 +52,7 @@ from assetboard.db.repositories import (
     create_owned_workspace,
 )
 from assetboard.domain.identity import InvalidEmail, normalize_email
+from assetboard.domain.workspace_appearance import WorkspaceAccent
 from assetboard.services import categories, investment_transactions, investments, loans, networth
 from assetboard.services.auth import record_auth_event
 from assetboard.services.budget import workspace_has_budget_lines
@@ -205,6 +206,7 @@ class WorkspaceSettings:
     investment_cost_basis: str = "average"
     # F6.8: keep a linked net-worth item per active asset class with a value.
     auto_link_portfolio: bool = False
+    accent: str = WorkspaceAccent.DEFAULT
 
 
 def _checkpoint(_name: str) -> None:
@@ -244,6 +246,7 @@ def workspace_settings(factory: sessionmaker[Session], ctx: Context) -> Workspac
             upcoming_days=workspace.upcoming_days,
             investment_cost_basis=workspace.investment_cost_basis,
             auto_link_portfolio=workspace.auto_link_portfolio,
+            accent=workspace.accent,
         )
 
 
@@ -278,6 +281,7 @@ def update_settings(
     upcoming_days: int | None = None,
     investment_cost_basis: str = "average",
     auto_link_portfolio: bool = False,
+    accent: str | None = None,
 ) -> WorkspaceSettings:
     """Change the workspace's settings; the audit event lists changed fields, not values.
 
@@ -294,6 +298,8 @@ def update_settings(
         raise InvalidWorkspaceSettings("upcoming_days", "invalid_upcoming_days")
     if investment_cost_basis not in {"average", "fifo"}:
         raise InvalidWorkspaceSettings("investment_cost_basis", "invalid_cost_basis")
+    if accent is not None and accent not in WorkspaceAccent:
+        raise InvalidWorkspaceSettings("accent", "invalid_workspace_accent")
     try:
         options = validate_workspace_options(
             base_currency=base_currency,
@@ -340,6 +346,7 @@ def update_settings(
                 ("upcoming_days", wanted.upcoming_days),
                 ("investment_cost_basis", wanted.investment_cost_basis),
                 ("auto_link_portfolio", wanted.auto_link_portfolio),
+                ("accent", workspace.accent if accent is None else accent),
             )
             if getattr(workspace, field) != value
         }
@@ -367,7 +374,11 @@ def update_settings(
                 ts=ctx.clock.now(),
                 data={"fields": ",".join(sorted(changes))},
             )
-        return replace(wanted, base_currency_locked=_base_currency_locked(session, ctx))
+        return replace(
+            wanted,
+            accent=workspace.accent,
+            base_currency_locked=_base_currency_locked(session, ctx),
+        )
 
     return run_immediate(factory, write)
 

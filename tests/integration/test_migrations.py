@@ -2768,6 +2768,42 @@ def test_loan_migrations_preserve_existing_terms_and_payments_through_downgrade(
         engine.dispose()
 
 
+def test_0076_workspace_accent_defaults_existing_workspaces_and_downgrades(tmp_path: Path) -> None:
+    settings = Settings(
+        _env_file=None,
+        data_dir=tmp_path,
+        database_url=f"sqlite:///{tmp_path / 'workspace_accent.db'}",
+    )
+    previous = "0075_actual_365_payment_mode"
+    config = alembic_config(settings)
+    command.upgrade(config, previous)
+    engine = create_database_engine(settings.database_url or "")
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO workspaces "
+                "(id, name, base_currency, locale, timezone, created_at, updated_at) VALUES "
+                "('11111111111141118111111111111111', 'Home', 'EUR', 'en', 'UTC', "
+                "'2026-01-01 00:00:00', '2026-01-01 00:00:00')"
+            )
+        command.upgrade(config, "0076_workspace_accent")
+        with engine.connect() as connection:
+            assert connection.exec_driver_sql("SELECT accent FROM workspaces").scalar_one() == (
+                "default"
+            )
+            with pytest.raises(IntegrityError):
+                connection.exec_driver_sql("UPDATE workspaces SET accent = 'unknown'")
+            assert not connection.exec_driver_sql("PRAGMA foreign_key_check").all()
+        command.downgrade(config, previous)
+        assert "accent" not in {
+            column["name"] for column in inspect(engine).get_columns("workspaces")
+        }
+        with engine.connect() as connection:
+            assert connection.exec_driver_sql("SELECT name FROM workspaces").scalar_one() == "Home"
+    finally:
+        engine.dispose()
+
+
 def test_0073_income_click_units_migration_is_reversible(tmp_path: Path) -> None:
     settings = Settings(
         _env_file=None,

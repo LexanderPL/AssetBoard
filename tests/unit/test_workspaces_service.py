@@ -195,6 +195,19 @@ def test_update_settings_changes_the_workspace_and_audits_field_names(team: Work
     assert len(_events(team)) == 1
 
 
+def test_workspace_accent_is_audited_and_omitting_it_preserves_the_saved_preset(
+    team: WorkspaceDb,
+) -> None:
+    owner = team.ctx("olga", "owner")
+    assert workspace_settings(team.factory, owner).accent == "default"
+    update_settings(team.factory, owner, **SETTINGS)
+    assert update_settings(team.factory, owner, **_settings(accent="berry")).accent == "berry"
+    assert _events(team)[-1] == ("workspace.settings_updated", {"fields": "accent"})
+    assert update_settings(team.factory, owner, **SETTINGS).accent == "berry"
+    assert workspace_settings(team.factory, owner).accent == "berry"
+    assert len(_events(team)) == 2
+
+
 def test_auto_link_portfolio_is_off_for_existing_workspaces_and_owners_change_it(
     team: WorkspaceDb,
 ) -> None:

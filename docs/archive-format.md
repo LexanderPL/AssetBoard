@@ -221,6 +221,9 @@ ignores the member and reports `secrets_restore_only`.
 | `investment_cost_basis` | 1.4 | no (absent = `average`) | `average` \| `fifo` |
 | `risk_target_policy` | 1.4 | no (absent = defaults) | object; see below |
 
+Workspace ZIPs omit the workspace accent. Restore and merge keep the destination workspace's
+accent, which starts on Default for a newly created workspace. Database backups include it.
+
 `risk_target_policy` is the workspace's saved target allocation (F6.11). It is absent when the
 workspace never saved one, in which case the defaults apply. All five keys are required when
 the object is present:

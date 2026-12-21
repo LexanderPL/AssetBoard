@@ -1511,6 +1511,9 @@ msgstr ""
 msgid "investment cost basis"
 msgstr ""
 
+msgid "workspace accent"
+msgstr ""
+
 msgid "transaction type"
 msgstr ""
 
@@ -5734,6 +5737,39 @@ msgstr ""
 msgid "Choose average cost or FIFO."
 msgstr ""
 
+msgid "Choose a workspace accent from the list."
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "Blue"
+msgstr ""
+
+msgid "Indigo"
+msgstr ""
+
+msgid "Teal"
+msgstr ""
+
+msgid "Berry"
+msgstr ""
+
+msgid "Coral"
+msgstr ""
+
+msgid "Amber"
+msgstr ""
+
+msgid "Leaf green"
+msgstr ""
+
+msgid "Sky blue"
+msgstr ""
+
+msgid "Slate"
+msgstr ""
+
 msgid "A workspace needs at least one owner. Make another member an owner first."
 msgstr ""
 
@@ -7660,9 +7696,6 @@ msgstr ""
 msgid ""
 "The chosen plan will be converted to the one-plan format and marked for "
 "review. Linked values are resolved once during this conversion."
-msgstr ""
-
-msgid "Default"
 msgstr ""
 
 msgid "Needs attention"
@@ -13274,6 +13307,12 @@ msgid ""
 msgstr ""
 
 msgid "Formatting default"
+msgstr ""
+
+msgid "Workspace accent"
+msgstr ""
+
+msgid "Changes the accent and browser tab icon for everyone in this workspace."
 msgstr ""
 
 msgid "Upcoming window (days)"

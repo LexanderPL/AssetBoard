@@ -2,7 +2,8 @@
 {# The saved profile theme is the server-rendered default; theme.js (in <head>, before the body
    paints) applies this device's toggle override, if any. #}
 {% set saved_theme = web_session.theme if web_session else "system" %}
-<html lang="{{ locale }}" class="h-full{% if saved_theme == 'dark' %} dark{% endif %}"{% if saved_theme != 'system' %} data-theme="{{ saved_theme }}"{% endif %}{% if compact_title is defined %} data-design-draft{% endif %} data-pwa-root="{{ scoped_url(request, 'home') }}" data-pwa-version="{{ app_version }}">
+{% set workspace_accent = workspace_nav.current.accent if workspace_nav else "default" %}
+<html lang="{{ locale }}" class="h-full{% if saved_theme == 'dark' %} dark{% endif %}"{% if saved_theme != 'system' %} data-theme="{{ saved_theme }}"{% endif %}{% if compact_title is defined %} data-design-draft{% endif %} data-workspace-accent="{{ workspace_accent }}" data-pwa-root="{{ scoped_url(request, 'home') }}" data-pwa-version="{{ app_version }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,7 +18,8 @@
      policy stays same-origin so form POSTs keep their Origin. Every page links the icon, so the
      browser makes no implicit /favicon.ico request. The manifest and the apple-touch-icon let a
      phone install the app (F9.10); app.js registers the service worker. #}
-  <link rel="icon" type="image/svg+xml" href="{{ static_url(request, 'img/favicon.svg') }}" referrerpolicy="no-referrer">
+  {% set favicon = "img/favicon.svg" if workspace_accent in ("default", "blue") else "img/favicon-" ~ workspace_accent ~ ".svg" %}
+  <link rel="icon" type="image/svg+xml" href="{{ static_url(request, favicon) }}" referrerpolicy="no-referrer">
   <link rel="apple-touch-icon" sizes="180x180" href="{{ static_url(request, 'img/apple-touch-icon.png') }}" referrerpolicy="no-referrer">
   <link rel="manifest" href="{{ scoped_url(request, 'manifest') }}" referrerpolicy="no-referrer">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
