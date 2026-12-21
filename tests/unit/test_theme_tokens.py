@@ -119,6 +119,34 @@ def test_control_borders_and_focus_meet_non_text_contrast(theme: str, fg: str, b
     assert ratio >= NON_TEXT, f"{theme}: {fg} on {bg} is {ratio:.2f}"
 
 
+@pytest.mark.parametrize("theme", sorted(THEMES))
+def test_draft_controls_and_featured_summary_contrast(theme: str) -> None:
+    selector = THEMES[theme]
+    colours = _theme(selector)
+    if theme == "light":
+        colours |= _theme(":root:not(.dark)[data-design-draft]")
+    for foreground, background in (
+        ("on-primary", "primary"),
+        ("on-primary", "primary-hover"),
+        ("primary-ink", "primary-soft"),
+        ("sidebar-ink", "surface"),
+        ("muted", "canvas"),
+        ("muted", "surface"),
+        ("ink", "surface"),
+    ):
+        assert contrast(colours[foreground], colours[background]) >= 4.5, (
+            theme,
+            foreground,
+            background,
+        )
+    for foreground, background in NON_TEXT_PAIRS:
+        assert contrast(colours[foreground], colours[background]) >= NON_TEXT, (
+            theme,
+            foreground,
+            background,
+        )
+
+
 def test_palette_matches_the_approved_values() -> None:
     light, dark = _theme(":root"), _theme(":root.dark")
     assert light["canvas"] == (0xF1, 0xF3, 0xF4) and dark["canvas"] == (0x11, 0x11, 0x11)

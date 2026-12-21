@@ -6791,6 +6791,9 @@ msgstr ""
 msgid "Add an expense category and an entry to see this chart."
 msgstr ""
 
+msgid "This month"
+msgstr ""
+
 msgid "Add an income category and an entry to see this chart."
 msgstr ""
 
@@ -12670,9 +12673,6 @@ msgstr ""
 msgid "Create an expense category first."
 msgstr ""
 
-msgid "Add entry"
-msgstr ""
-
 msgid "Reopen it on the month page."
 msgstr ""
 
@@ -15900,5 +15900,8 @@ msgstr ""
 #~ msgstr ""
 
 #~ msgid "Price source"
+#~ msgstr ""
+
+#~ msgid "Add entry"
 #~ msgstr ""
 

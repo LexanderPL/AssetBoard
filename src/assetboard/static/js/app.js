@@ -83,18 +83,6 @@ document.addEventListener("click", (event) => {
   const sidebarToggle = target.closest("[data-sidebar-toggle]");
   if (sidebarToggle) setSidebarOpen(sidebarToggle.getAttribute("aria-expanded") !== "true");
 
-  // F11.9/UX-01: the header's "Add entry" / "Add income" link jumps to the chronological entry
-  // row without JavaScript. With it, centre the row and put the keyboard focus in its Day field.
-  const addEntry = target.closest("[data-add-entry]");
-  if (addEntry instanceof HTMLElement) {
-    event.preventDefault();
-    const direction = addEntry.dataset.addEntry;
-    const row = document.getElementById(`entry-${direction}-row`);
-    const field = document.getElementById(`entry-${direction}-day`);
-    if (field instanceof HTMLElement) field.focus({ preventScroll: true });
-    if (row instanceof HTMLElement) row.scrollIntoView({ block: "center" });
-  }
-
   const themeReset = target.closest("[data-theme-reset]");
   if (themeReset) {
     // Drop this device's override: the saved profile theme (or the system setting) applies.
