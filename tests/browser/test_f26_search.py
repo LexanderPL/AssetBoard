@@ -142,7 +142,7 @@ def test_f26_search_export_and_bulk_change_in_a_browser(tmp_path: Path) -> None:
                 page.locator("[data-results] table").evaluate(
                     "el => getComputedStyle(el).backgroundColor"
                 )
-                == "rgb(255, 255, 255)"
+                == "rgb(255, 253, 249)"
             )
             expect(page.locator("[data-page-number]")).to_have_text("Page 1 of 2")
             page.locator("[data-next]").click()

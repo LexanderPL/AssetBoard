@@ -14,11 +14,10 @@ Every agent prompt starts with: *"Follow the standard workflow in docs/specs/00-
 
 ## F9.1 Dashboard
 
-**Home prototype (#501, pending owner review).** The current month sits under the page
+**Home visual refresh (#501).** The current month sits under the page
 title. Customise stays in the header. The month cash-flow widget features the current balance,
 with the underlying income, expenses and savings context alongside it. Widget selection and
-order still follow the saved Home layout. The Home and Transactions draft uses warm light surfaces
-and indigo actions in light mode. Dark mode uses the existing palette. The summary uses a solid
+order still follow the saved Home layout. The shared light theme uses warm surfaces and indigo actions by default. Dark mode uses the existing palette. The summary uses a solid
 surface and charts continue to use their assigned category colours.
 
 **After F2.7 (owner, 2026-10-25):** the dashboard is the Home page (`/`) built in F2.7, which

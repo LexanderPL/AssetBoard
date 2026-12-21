@@ -2,8 +2,8 @@
    Today and the month picker. ``nav_route`` names the page route (``month`` or
    ``transactions_month``), ``picker_route`` the route that takes ``?month=`` (``month_current``
    or ``transactions``). #}
-{% set nav_link = "inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3.5 py-2 text-sm font-medium hover:bg-subtle" %}
-{% set nav_off = "inline-flex items-center gap-1 rounded-full border border-line px-3.5 py-2 text-sm font-medium opacity-50" %}
+{% set nav_link = "inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium hover:bg-subtle" %}
+{% set nav_off = "inline-flex items-center gap-1 rounded-lg border border-line px-3.5 py-2 text-sm font-medium opacity-50" %}
   <nav class="flex flex-wrap items-center gap-3" aria-label="{{ _('Months') }}" data-month-nav>
     {% if view.prev %}
     <a href="{{ scoped_url(request, nav_route, month=view.prev|string) }}" rel="prev" class="{{ nav_link }}" data-month-prev aria-label="{{ _('Previous month: %(month)s', month=prev_name) }}"><span aria-hidden="true">‹</span>{{ _("Previous") }}</a>

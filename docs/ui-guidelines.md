@@ -81,7 +81,8 @@ belongs to the tab currently shown.
 
 | Role | Style |
 | --- | --- |
-| Page title | `text-2xl sm:text-3xl font-semibold tracking-tight` |
+| Page title | `text-3xl sm:text-4xl font-semibold tracking-tight` |
+| Sign-in and offline title | `text-2xl sm:text-3xl font-semibold tracking-tight` |
 | Panel title | `text-base font-semibold` |
 | Subsection | `text-sm font-semibold` |
 | Body | `text-sm` |
@@ -102,6 +103,10 @@ belongs to the tab currently shown.
   Successful writes use the bottom-right toast instead.
 
 ## 4. Components
+
+The shared light palette uses warm surfaces and an indigo default accent. Dark mode uses the
+existing charcoal surfaces and blue default accent. A workspace accent supplies the primary
+tokens in either theme. Use the same tokens on every page, including sign-in and offline.
 
 ### Buttons
 

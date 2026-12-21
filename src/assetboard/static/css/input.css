@@ -8,19 +8,19 @@
 @layer base {
   :root {
     color-scheme: light;
-    --color-canvas: 241 243 244; /* #f1f3f4 page */
-    --color-surface: 255 255 255; /* #ffffff cards, sidebar */
-    --color-subtle: 232 234 237; /* #e8eaed hover and quiet fills */
-    --color-field: 255 255 255; /* #ffffff form controls */
-    --color-line: 218 220 224; /* #dadce0 decorative borders */
-    --color-line-strong: 128 134 139; /* #80868b form-control borders (3:1) */
-    --color-ink: 32 33 36; /* #202124 */
-    --color-muted: 95 99 104; /* #5f6368 */
-    --color-sidebar-ink: 60 64 67; /* #3c4043 sidebar navigation and footer text */
-    --color-primary: 2 119 189; /* #0277bd button backgrounds */
-    --color-primary-hover: 1 87 155; /* #01579b */
-    --color-primary-ink: 2 106 167; /* #026aa7 links, active navigation */
-    --color-primary-soft: 215 239 252; /* #d7effc active navigation and quiet primary fills */
+    --color-canvas: 248 246 241;
+    --color-surface: 255 253 249;
+    --color-subtle: 240 236 229;
+    --color-field: 255 254 252;
+    --color-line: 224 220 213;
+    --color-line-strong: 119 111 123;
+    --color-ink: 38 36 52;
+    --color-muted: 98 94 109;
+    --color-sidebar-ink: 79 74 94;
+    --color-primary: 78 63 177;
+    --color-primary-hover: 63 48 154;
+    --color-primary-ink: 73 55 163;
+    --color-primary-soft: 236 230 255;
     --color-on-primary: 255 255 255;
     --color-accent: 255 152 0; /* #ff9800 backgrounds only, never text */
     --color-on-accent: 33 33 33;
@@ -214,25 +214,6 @@
     --color-primary-soft: 42 50 62;
   }
 
-  :root:not(.dark)[data-design-draft] {
-    --color-canvas: 248 246 241;
-    --color-surface: 255 253 249;
-    --color-subtle: 240 236 229;
-    --color-field: 255 254 252;
-    --color-line: 224 220 213;
-    --color-line-strong: 119 111 123;
-    --color-ink: 38 36 52;
-    --color-muted: 98 94 109;
-    --color-sidebar-ink: 79 74 94;
-  }
-
-  :root:not(.dark)[data-design-draft][data-workspace-accent="default"] {
-    --color-primary: 78 63 177;
-    --color-primary-hover: 63 48 154;
-    --color-primary-ink: 73 55 163;
-    --color-primary-soft: 236 230 255;
-  }
-
   body {
     @apply bg-canvas text-ink antialiased;
   }
@@ -311,7 +292,7 @@
   .btn-danger,
   .btn-sm,
   .btn-icon {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn,
@@ -792,17 +773,8 @@ dialog.popup[data-dialog-modal][open] {
   overflow-y: auto;
 }
 
-/* Preview only. The ledger keeps its square grid and semantic row colours. */
-.draft-page-header h1 {
-  @apply text-3xl font-semibold sm:text-4xl;
-}
-
-.draft-page-header [data-header-actions]:empty {
+.page-header [data-header-actions]:empty {
   display: none;
-}
-
-.draft-page-header [data-customise-link] {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle;
 }
 
 .home-month-summary {
@@ -849,28 +821,28 @@ dialog.popup[data-dialog-modal][open] {
   @apply mt-3 text-sm text-muted;
 }
 
-[data-transactions-page] [data-month-nav] {
+[data-month-nav] {
   @apply gap-x-1 gap-y-2 sm:gap-x-2;
 }
 
-[data-transactions-page] [data-month-nav] > :is(a, span),
-[data-transactions-page] [data-month-picker-toggle] {
+[data-month-nav] > :is(a, span),
+[data-month-picker-toggle] {
   @apply min-h-11 min-w-11 justify-center rounded-lg px-2.5;
 }
 
-[data-transactions-page] [data-month-picker] {
+[data-month-picker] {
   @apply ml-auto lg:ml-0;
 }
 
-[data-transactions-page] [data-month-nav] > a {
+[data-month-nav] > a {
   @apply border-transparent bg-primary-soft text-primary-ink hover:bg-subtle;
 }
 
-[data-transactions-page] [data-month-nav] [aria-current="date"] {
+[data-month-nav] [aria-current="date"] {
   @apply bg-primary font-semibold text-on-primary hover:bg-primary-hover;
 }
 
-[data-transactions-page] [data-month-picker-toggle]:focus-visible {
+[data-month-picker-toggle]:focus-visible {
   @apply outline outline-2 outline-offset-2 outline-primary-ink;
 }
 
