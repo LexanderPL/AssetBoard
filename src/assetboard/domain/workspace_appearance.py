@@ -14,3 +14,5 @@ class WorkspaceAccent(StrEnum):
     LEAF = "leaf"
     SKY = "sky"
     SLATE = "slate"
+    ORANGE = "orange"
+    WHITE = "white"

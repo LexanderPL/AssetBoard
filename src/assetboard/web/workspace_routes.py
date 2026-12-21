@@ -132,15 +132,17 @@ SETTINGS_ERRORS = {
 }
 WORKSPACE_ACCENT_LABELS = {
     WorkspaceAccent.DEFAULT: _("Default"),
-    WorkspaceAccent.BLUE: _("Blue"),
-    WorkspaceAccent.INDIGO: _("Indigo"),
-    WorkspaceAccent.TEAL: _("Teal"),
-    WorkspaceAccent.BERRY: _("Berry"),
+    WorkspaceAccent.WHITE: _("White"),
+    WorkspaceAccent.SLATE: _("Gray"),
     WorkspaceAccent.CORAL: _("Coral"),
-    WorkspaceAccent.AMBER: _("Amber"),
+    WorkspaceAccent.ORANGE: _("Orange"),
+    WorkspaceAccent.AMBER: _("Gold"),
     WorkspaceAccent.LEAF: _("Leaf green"),
     WorkspaceAccent.SKY: _("Sky blue"),
-    WorkspaceAccent.SLATE: _("Slate"),
+    WorkspaceAccent.INDIGO: _("Lavender"),
+    WorkspaceAccent.BERRY: _("Orchid"),
+    WorkspaceAccent.TEAL: _("Aqua"),
+    WorkspaceAccent.BLUE: _("Blue"),
 }
 MEMBER_ERRORS = {
     "last_owner": _("A workspace needs at least one owner. Make another member an owner first."),

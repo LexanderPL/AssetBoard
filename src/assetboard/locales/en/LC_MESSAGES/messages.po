@@ -5743,23 +5743,17 @@ msgstr ""
 msgid "Default"
 msgstr ""
 
-msgid "Blue"
-msgstr ""
+msgid "White"
+msgstr "White"
 
-msgid "Indigo"
-msgstr ""
-
-msgid "Teal"
-msgstr ""
-
-msgid "Berry"
-msgstr ""
+msgid "Gray"
+msgstr "Gray"
 
 msgid "Coral"
 msgstr ""
 
-msgid "Amber"
-msgstr ""
+msgid "Orange"
+msgstr "Orange"
 
 msgid "Leaf green"
 msgstr ""
@@ -5767,7 +5761,16 @@ msgstr ""
 msgid "Sky blue"
 msgstr ""
 
-msgid "Slate"
+msgid "Lavender"
+msgstr "Lavender"
+
+msgid "Orchid"
+msgstr "Orchid"
+
+msgid "Aqua"
+msgstr "Aqua"
+
+msgid "Blue"
 msgstr ""
 
 msgid "A workspace needs at least one owner. Make another member an owner first."

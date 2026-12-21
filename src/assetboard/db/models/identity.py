@@ -121,7 +121,7 @@ class Workspace(IdMixin, TimestampMixin, Base):
         ),
         CheckConstraint(
             "accent IN ('default', 'blue', 'indigo', 'teal', 'berry', "
-            "'coral', 'amber', 'leaf', 'sky', 'slate')",
+            "'coral', 'amber', 'leaf', 'sky', 'slate', 'orange', 'white')",
             name="accent_valid",
         ),
         # Only the public demo workspace may carry the flag (F9.11b).

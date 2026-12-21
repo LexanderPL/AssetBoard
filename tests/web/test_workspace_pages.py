@@ -234,11 +234,12 @@ def test_workspace_accent_follows_the_selected_workspace_and_member_theme(owner:
     page = owner.client.get(response.headers["location"]).text
     assert 'data-workspace-accent="teal"' in page
     assert 'name="accent" value="teal" class="sr-only" checked' in page
-    assert 'data-swatch-accent="coral"' in page and 'data-swatch-accent="sky"' in page
+    assert page.index('data-swatch-accent="default"') < page.index('data-swatch-accent="white"')
+    assert page.index('data-swatch-accent="white"') < page.index('data-swatch-accent="slate"')
     assert "/static/img/favicon-teal.svg?" in page
     icon = owner.client.get("/static/img/favicon-teal.svg")
     assert icon.headers["content-type"] == "image/svg+xml"
-    assert 'fill="#097569"' in icon.text
+    assert 'fill="#00d6c9"' in icon.text
     polish = owner.client.get("/workspace/settings", headers={"Accept-Language": "pl"}).text
     assert "Akcent kolorystyczny obszaru roboczego" in polish
 

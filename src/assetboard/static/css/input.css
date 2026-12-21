@@ -112,106 +112,142 @@
 
   [data-swatch-accent="indigo"],
   :root[data-workspace-accent="indigo"] {
-    --color-primary: 92 82 184;
-    --color-primary-hover: 69 57 150;
-    --color-primary-ink: 73 60 156;
-    --color-primary-soft: 236 234 255;
+    --color-primary: 187 165 249;
+    --color-primary-hover: 173 148 244;
+    --color-primary-ink: 73 52 125;
+    --color-primary-soft: 239 233 255;
+    --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="indigo"] {
-    --color-primary-ink: 173 166 255;
-    --color-primary-soft: 41 36 65;
+    --color-primary-ink: 211 196 255;
+    --color-primary-soft: 51 41 74;
   }
 
   [data-swatch-accent="teal"],
   :root[data-workspace-accent="teal"] {
-    --color-primary: 9 117 105;
-    --color-primary-hover: 6 86 77;
-    --color-primary-ink: 7 96 82;
-    --color-primary-soft: 209 244 236;
+    --color-primary: 0 214 201;
+    --color-primary-hover: 0 196 184;
+    --color-primary-ink: 0 103 95;
+    --color-primary-soft: 212 247 243;
+    --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="teal"] {
-    --color-primary-ink: 118 220 204;
-    --color-primary-soft: 20 58 53;
+    --color-primary-ink: 120 237 228;
+    --color-primary-soft: 25 62 58;
   }
 
   [data-swatch-accent="berry"],
   :root[data-workspace-accent="berry"] {
-    --color-primary: 163 55 113;
-    --color-primary-hover: 131 36 86;
-    --color-primary-ink: 134 41 86;
-    --color-primary-soft: 251 228 239;
+    --color-primary: 255 152 250;
+    --color-primary-hover: 241 129 235;
+    --color-primary-ink: 129 36 116;
+    --color-primary-soft: 252 231 249;
+    --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="berry"] {
-    --color-primary-ink: 245 161 203;
-    --color-primary-soft: 68 34 56;
+    --color-primary-ink: 255 191 250;
+    --color-primary-soft: 82 38 71;
   }
 
   [data-swatch-accent="coral"],
   :root[data-workspace-accent="coral"] {
-    --color-primary: 174 62 80;
-    --color-primary-hover: 144 45 63;
-    --color-primary-ink: 145 45 61;
-    --color-primary-soft: 255 230 234;
+    --color-primary: 255 153 163;
+    --color-primary-hover: 240 132 145;
+    --color-primary-ink: 145 29 62;
+    --color-primary-soft: 255 234 237;
+    --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="coral"] {
-    --color-primary-ink: 255 169 178;
-    --color-primary-soft: 67 31 39;
+    --color-primary-ink: 255 184 191;
+    --color-primary-soft: 84 42 53;
   }
 
   [data-swatch-accent="amber"],
   :root[data-workspace-accent="amber"] {
-    --color-primary: 157 87 13;
-    --color-primary-hover: 126 63 8;
-    --color-primary-ink: 135 67 11;
-    --color-primary-soft: 255 241 213;
+    --color-primary: 255 198 39;
+    --color-primary-hover: 237 180 24;
+    --color-primary-ink: 117 73 0;
+    --color-primary-soft: 255 240 191;
+    --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="amber"] {
-    --color-primary-ink: 255 189 112;
-    --color-primary-soft: 64 43 23;
+    --color-primary-ink: 255 222 105;
+    --color-primary-soft: 77 57 25;
   }
 
   [data-swatch-accent="leaf"],
   :root[data-workspace-accent="leaf"] {
-    --color-primary: 65 118 32;
-    --color-primary-hover: 45 91 19;
-    --color-primary-ink: 47 93 23;
-    --color-primary-soft: 231 246 218;
+    --color-primary: 112 220 90;
+    --color-primary-hover: 91 203 69;
+    --color-primary-ink: 51 100 29;
+    --color-primary-soft: 228 247 220;
+    --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="leaf"] {
-    --color-primary-ink: 160 223 122;
-    --color-primary-soft: 35 56 26;
+    --color-primary-ink: 177 237 170;
+    --color-primary-soft: 46 71 37;
   }
 
   [data-swatch-accent="sky"],
   :root[data-workspace-accent="sky"] {
-    --color-primary: 23 104 148;
-    --color-primary-hover: 15 77 113;
-    --color-primary-ink: 22 85 121;
-    --color-primary-soft: 222 243 255;
+    --color-primary: 124 201 246;
+    --color-primary-hover: 101 186 235;
+    --color-primary-ink: 23 89 127;
+    --color-primary-soft: 223 242 255;
+    --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="sky"] {
-    --color-primary-ink: 139 208 246;
-    --color-primary-soft: 23 46 62;
+    --color-primary-ink: 169 222 251;
+    --color-primary-soft: 35 57 75;
   }
 
   [data-swatch-accent="slate"],
   :root[data-workspace-accent="slate"] {
-    --color-primary: 82 94 109;
-    --color-primary-hover: 63 73 86;
-    --color-primary-ink: 64 75 91;
-    --color-primary-soft: 232 237 244;
+    --color-primary: 181 181 181;
+    --color-primary-hover: 167 167 167;
+    --color-primary-ink: 78 80 86;
+    --color-primary-soft: 238 237 239;
+    --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="slate"] {
-    --color-primary-ink: 190 204 222;
-    --color-primary-soft: 42 50 62;
+    --color-primary-ink: 208 209 210;
+    --color-primary-soft: 51 53 59;
+  }
+
+  [data-swatch-accent="orange"],
+  :root[data-workspace-accent="orange"] {
+    --color-primary: 255 166 85;
+    --color-primary-hover: 238 148 68;
+    --color-primary-ink: 129 60 17;
+    --color-primary-soft: 255 234 216;
+    --color-on-primary: 36 34 50;
+  }
+
+  :root.dark[data-workspace-accent="orange"] {
+    --color-primary-ink: 255 193 140;
+    --color-primary-soft: 80 51 37;
+  }
+
+  [data-swatch-accent="white"],
+  :root[data-workspace-accent="white"] {
+    --color-primary: 255 255 255;
+    --color-primary-hover: 235 235 238;
+    --color-primary-ink: 65 65 76;
+    --color-primary-soft: 239 239 242;
+    --color-on-primary: 36 34 50;
+  }
+
+  :root.dark[data-workspace-accent="white"] {
+    --color-primary-ink: 236 236 242;
+    --color-primary-soft: 55 55 63;
   }
 
   body {
@@ -307,7 +343,7 @@
   }
 
   .btn-primary {
-    @apply border-primary bg-primary text-on-primary hover:border-primary-hover hover:bg-primary-hover;
+    @apply border-primary-ink bg-primary text-on-primary hover:bg-primary-hover;
   }
 
   /* Destructive text on a soft danger fill: #b71c1c on #ffebee in light, #ffcdd2 on #3b1416 in
@@ -323,7 +359,7 @@
   /* A compact row action can still be the primary or a destructive one. The two-class
      selectors outrank .btn-sm's quiet surface without changing the standalone .btn-sm look. */
   .btn-primary.btn-sm {
-    @apply border-primary bg-primary text-on-primary hover:border-primary-hover hover:bg-primary-hover;
+    @apply border-primary-ink bg-primary text-on-primary hover:bg-primary-hover;
   }
 
   .btn-danger.btn-sm {
@@ -897,7 +933,7 @@ dialog.popup[data-dialog-modal][open] {
 }
 
 .workspace-accent-swatch {
-  @apply flex h-10 w-10 items-center justify-center rounded-full bg-primary text-on-primary;
+  @apply flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-primary text-on-primary;
 }
 
 [data-swatch-accent="default"] .workspace-accent-swatch {

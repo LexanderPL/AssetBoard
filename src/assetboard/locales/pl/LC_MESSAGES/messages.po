@@ -6240,23 +6240,17 @@ msgstr "Wybierz akcent kolorystyczny obszaru roboczego z listy."
 msgid "Default"
 msgstr "Domyślny"
 
-msgid "Blue"
-msgstr "Niebieski"
+msgid "White"
+msgstr "Biały"
 
-msgid "Indigo"
-msgstr "Indygo"
-
-msgid "Teal"
-msgstr "Morski"
-
-msgid "Berry"
-msgstr "Jagodowy"
+msgid "Gray"
+msgstr "Szary"
 
 msgid "Coral"
 msgstr "Koralowy"
 
-msgid "Amber"
-msgstr "Bursztynowy"
+msgid "Orange"
+msgstr "Pomarańczowy"
 
 msgid "Leaf green"
 msgstr "Zielony liściasty"
@@ -6264,8 +6258,17 @@ msgstr "Zielony liściasty"
 msgid "Sky blue"
 msgstr "Błękitny"
 
-msgid "Slate"
-msgstr "Łupkowy"
+msgid "Lavender"
+msgstr "Lawendowy"
+
+msgid "Orchid"
+msgstr "Orchideowy"
+
+msgid "Aqua"
+msgstr "Akwamarynowy"
+
+msgid "Blue"
+msgstr "Niebieski"
 
 msgid "A workspace needs at least one owner. Make another member an owner first."
 msgstr ""
