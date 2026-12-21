@@ -3,7 +3,7 @@
    paints) applies this device's toggle override, if any. #}
 {% set saved_theme = web_session.theme if web_session else "system" %}
 {% set workspace_accent = workspace_nav.current.accent if workspace_nav else "default" %}
-<html lang="{{ locale }}" class="h-full{% if saved_theme == 'dark' %} dark{% endif %}"{% if saved_theme != 'system' %} data-theme="{{ saved_theme }}"{% endif %}{% if compact_title is defined %} data-design-draft{% endif %} data-workspace-accent="{{ workspace_accent }}" data-pwa-root="{{ scoped_url(request, 'home') }}" data-pwa-version="{{ app_version }}">
+<html lang="{{ locale }}" class="h-full{% if saved_theme == 'dark' %} dark{% endif %}"{% if saved_theme != 'system' %} data-theme="{{ saved_theme }}"{% endif %} data-workspace-accent="{{ workspace_accent }}" data-pwa-root="{{ scoped_url(request, 'home') }}" data-pwa-version="{{ app_version }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,7 +18,7 @@
      policy stays same-origin so form POSTs keep their Origin. Every page links the icon, so the
      browser makes no implicit /favicon.ico request. The manifest and the apple-touch-icon let a
      phone install the app (F9.10); app.js registers the service worker. #}
-  {% set favicon = "img/favicon.svg" if workspace_accent in ("default", "blue") else "img/favicon-" ~ workspace_accent ~ ".svg" %}
+  {% set favicon = "img/favicon.svg" if workspace_accent == "default" else "img/favicon-" ~ workspace_accent ~ ".svg" %}
   <link rel="icon" type="image/svg+xml" href="{{ static_url(request, favicon) }}" referrerpolicy="no-referrer">
   <link rel="apple-touch-icon" sizes="180x180" href="{{ static_url(request, 'img/apple-touch-icon.png') }}" referrerpolicy="no-referrer">
   <link rel="manifest" href="{{ scoped_url(request, 'manifest') }}" referrerpolicy="no-referrer">
@@ -81,13 +81,12 @@
           {{ _("Demo workspace: shared with other visitors and reset every day at %(time)s (%(timezone)s). Don't enter real data.", time=demo_banner.time, timezone=demo_banner.timezone) }}
         </section>
         {% endif %}
-        {% set compact = compact_title is defined %}
-        {% set repeat_workspace = compact and workspace_nav and workspace_nav.current.name == compact_title %}
-        <div class="{{ 'draft-page-header mb-6' if compact else 'mb-8' }} flex items-start gap-3 sm:gap-4">
+        {% set repeat_workspace = page_title is defined and workspace_nav and workspace_nav.current.name == page_title %}
+        <div class="page-header mb-6 flex items-start gap-3 sm:gap-4">
           <header class="flex min-w-0 flex-1 flex-col gap-4">
             <div class="min-w-0">
-              {% if workspace_nav %}<p class="{% if repeat_workspace %}sr-only{% elif compact %}truncate text-xs font-medium text-muted {% else %}truncate text-xs font-semibold uppercase tracking-[0.18em] text-primary-ink {% endif %}" data-current-workspace>{{ workspace_nav.current.name }}</p>{% endif %}
-              <h1 class="{% if workspace_nav and not repeat_workspace %}mt-2 {% endif %}text-2xl font-semibold tracking-tight sm:text-3xl">{% block heading %}{{ _("Your overview") }}{% endblock %}</h1>
+              {% if workspace_nav %}<p class="{% if repeat_workspace %}sr-only{% else %}truncate text-xs font-medium text-muted {% endif %}" data-current-workspace>{{ workspace_nav.current.name }}</p>{% endif %}
+              <h1 class="{% if workspace_nav and not repeat_workspace %}mt-2 {% endif %}text-3xl font-semibold tracking-tight sm:text-4xl">{% block heading %}{{ _("Your overview") }}{% endblock %}</h1>
               {% block subtitle %}{% endblock %}
             </div>
             {% if workspace_nav %}

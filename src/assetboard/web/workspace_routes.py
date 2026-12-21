@@ -131,16 +131,16 @@ SETTINGS_ERRORS = {
     "invalid_workspace_accent": _("Choose a workspace accent from the list."),
 }
 WORKSPACE_ACCENT_LABELS = {
-    WorkspaceAccent.DEFAULT: _("Default"),
-    WorkspaceAccent.BLUE: _("Blue"),
-    WorkspaceAccent.INDIGO: _("Indigo"),
-    WorkspaceAccent.TEAL: _("Teal"),
-    WorkspaceAccent.BERRY: _("Berry"),
+    WorkspaceAccent.DEFAULT: _("Blue (default)"),
+    WorkspaceAccent.SLATE: _("Gray"),
     WorkspaceAccent.CORAL: _("Coral"),
-    WorkspaceAccent.AMBER: _("Amber"),
+    WorkspaceAccent.ORANGE: _("Orange"),
+    WorkspaceAccent.AMBER: _("Gold"),
     WorkspaceAccent.LEAF: _("Leaf green"),
     WorkspaceAccent.SKY: _("Sky blue"),
-    WorkspaceAccent.SLATE: _("Slate"),
+    WorkspaceAccent.INDIGO: _("Lavender"),
+    WorkspaceAccent.BERRY: _("Orchid"),
+    WorkspaceAccent.TEAL: _("Aqua"),
 }
 MEMBER_ERRORS = {
     "last_owner": _("A workspace needs at least one owner. Make another member an owner first."),

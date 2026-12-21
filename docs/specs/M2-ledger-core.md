@@ -749,7 +749,7 @@ Add an index review note to the PR (EXPLAIN for the main filters).
 
 ## F2.7 Navigation restructure: Home, Month, Transactions, History
 
-**Transactions prototype (#501, pending owner review).** The month appears under the title.
+**Transactions visual refresh (#501).** The month appears under the title.
 Previous, Next and Today have highlighted buttons. Entries are added in the last row of the
 corresponding table. The square desktop
 spreadsheet and stacked phone rows use the same ledger and editing controls.

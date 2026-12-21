@@ -6237,26 +6237,17 @@ msgstr "Wybierz koszt średni lub FIFO."
 msgid "Choose a workspace accent from the list."
 msgstr "Wybierz akcent kolorystyczny obszaru roboczego z listy."
 
-msgid "Default"
-msgstr "Domyślny"
+msgid "Blue (default)"
+msgstr "Niebieski (domyślny)"
 
-msgid "Blue"
-msgstr "Niebieski"
-
-msgid "Indigo"
-msgstr "Indygo"
-
-msgid "Teal"
-msgstr "Morski"
-
-msgid "Berry"
-msgstr "Jagodowy"
+msgid "Gray"
+msgstr "Szary"
 
 msgid "Coral"
 msgstr "Koralowy"
 
-msgid "Amber"
-msgstr "Bursztynowy"
+msgid "Orange"
+msgstr "Pomarańczowy"
 
 msgid "Leaf green"
 msgstr "Zielony liściasty"
@@ -6264,8 +6255,14 @@ msgstr "Zielony liściasty"
 msgid "Sky blue"
 msgstr "Błękitny"
 
-msgid "Slate"
-msgstr "Łupkowy"
+msgid "Lavender"
+msgstr "Lawendowy"
+
+msgid "Orchid"
+msgstr "Orchideowy"
+
+msgid "Aqua"
+msgstr "Akwamarynowy"
 
 msgid "A workspace needs at least one owner. Make another member an owner first."
 msgstr ""
@@ -8456,6 +8453,9 @@ msgstr ""
 "Wybrany plan zostanie przekształcony w format jednego planu i oznaczony "
 "do sprawdzenia. Powiązane wartości są wyliczane jednorazowo podczas tej "
 "konwersji."
+
+msgid "Default"
+msgstr "Domyślny"
 
 msgid "Needs attention"
 msgstr "Wymaga uwagi"

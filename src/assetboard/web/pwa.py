@@ -17,7 +17,7 @@ OFFLINE_PATH = "/offline"
 # page canvas, which differs between light and dark.
 LIGHT_THEME_COLOR = "#0277bd"
 DARK_THEME_COLOR = "#0277bd"
-LIGHT_BACKGROUND_COLOR = "#f1f3f4"
+LIGHT_BACKGROUND_COLOR = "#f8f6f1"
 DARK_BACKGROUND_COLOR = "#111111"
 
 APPLE_TOUCH_ICON = "apple-touch-icon.png"
