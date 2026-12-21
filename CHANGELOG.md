@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.3](https://github.com/LexanderPL/AssetBoard/compare/v0.9.2...v0.9.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **ui:** apply the approved visual style across the app ([#545](https://github.com/LexanderPL/AssetBoard/issues/545)) ([5ba22fa](https://github.com/LexanderPL/AssetBoard/commit/5ba22fa6dae0ff2be7a5c3652b15b349c15b65a1))
+
 ## [0.9.2](https://github.com/LexanderPL/AssetBoard/compare/v0.9.1...v0.9.2) (2026-12-21)
 
 
