@@ -1,4 +1,4 @@
-"""Add orange and white to the workspace accent palette."""
+"""Add orange and combine the two blue workspace accent choices."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ branch_labels = None
 depends_on = None
 
 CHECK = "ck_workspaces_accent_valid"
-PREVIOUS = "'default', 'blue', 'indigo', 'teal', 'berry', 'coral', 'amber', 'leaf', 'sky', 'slate'"
+OTHER_PRESETS = "'indigo', 'teal', 'berry', 'coral', 'amber', 'leaf', 'sky', 'slate'"
 
 
 def _replace_constraint(options: str) -> None:
@@ -20,10 +20,10 @@ def _replace_constraint(options: str) -> None:
 
 
 def upgrade() -> None:
-    _replace_constraint(f"{PREVIOUS}, 'orange', 'white'")
+    op.execute("UPDATE workspaces SET accent = 'default' WHERE accent = 'blue'")
+    _replace_constraint(f"'default', {OTHER_PRESETS}, 'orange'")
 
 
 def downgrade() -> None:
     op.execute("UPDATE workspaces SET accent = 'amber' WHERE accent = 'orange'")
-    op.execute("UPDATE workspaces SET accent = 'slate' WHERE accent = 'white'")
-    _replace_constraint(PREVIOUS)
+    _replace_constraint(f"'default', 'blue', {OTHER_PRESETS}")

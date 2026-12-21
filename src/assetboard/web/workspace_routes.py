@@ -131,8 +131,7 @@ SETTINGS_ERRORS = {
     "invalid_workspace_accent": _("Choose a workspace accent from the list."),
 }
 WORKSPACE_ACCENT_LABELS = {
-    WorkspaceAccent.DEFAULT: _("Default"),
-    WorkspaceAccent.WHITE: _("White"),
+    WorkspaceAccent.DEFAULT: _("Blue (default)"),
     WorkspaceAccent.SLATE: _("Gray"),
     WorkspaceAccent.CORAL: _("Coral"),
     WorkspaceAccent.ORANGE: _("Orange"),
@@ -142,7 +141,6 @@ WORKSPACE_ACCENT_LABELS = {
     WorkspaceAccent.INDIGO: _("Lavender"),
     WorkspaceAccent.BERRY: _("Orchid"),
     WorkspaceAccent.TEAL: _("Aqua"),
-    WorkspaceAccent.BLUE: _("Blue"),
 }
 MEMBER_ERRORS = {
     "last_owner": _("A workspace needs at least one owner. Make another member an owner first."),

@@ -15,7 +15,7 @@ OFFLINE_PATH = "/offline"
 
 # Theme colour ("primary") is the same token in both themes; the launch background follows the
 # page canvas, which differs between light and dark.
-LIGHT_THEME_COLOR = "#4e3fb1"
+LIGHT_THEME_COLOR = "#0277bd"
 DARK_THEME_COLOR = "#0277bd"
 LIGHT_BACKGROUND_COLOR = "#f8f6f1"
 DARK_BACKGROUND_COLOR = "#111111"

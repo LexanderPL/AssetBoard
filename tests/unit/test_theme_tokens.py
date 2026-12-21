@@ -129,7 +129,7 @@ def test_accent_favicon_matches_the_built_palette(preset: WorkspaceAccent) -> No
     assert f":root.dark{selector}{{" in css
     primary = _theme(f':root[data-workspace-accent="{preset}"]')["primary"]
     fill = "#" + "".join(f"{channel:02x}" for channel in primary)
-    name = "favicon.svg" if preset == WorkspaceAccent.BLUE else f"favicon-{preset}.svg"
+    name = f"favicon-{preset}.svg"
     favicon = INPUT_CSS.parent.parent / "img" / name
     assert f'fill="{fill}"' in favicon.read_text(encoding="utf-8")
 
@@ -159,7 +159,7 @@ def test_palette_matches_the_approved_values() -> None:
     assert light["line"] == (224, 220, 213)
     assert light["sidebar-ink"] == (79, 74, 94)
     assert dark["sidebar-ink"] == dark["muted"]
-    assert light["primary"] == (78, 63, 177) and dark["primary"] == (2, 119, 189)
+    assert light["primary"] == dark["primary"] == (2, 119, 189)
     assert light["accent"] == dark["accent"] == (0xFF, 0x98, 0x00)
 
 

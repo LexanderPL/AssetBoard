@@ -5740,11 +5740,8 @@ msgstr ""
 msgid "Choose a workspace accent from the list."
 msgstr ""
 
-msgid "Default"
+msgid "Blue (default)"
 msgstr ""
-
-msgid "White"
-msgstr "White"
 
 msgid "Gray"
 msgstr "Gray"
@@ -5769,9 +5766,6 @@ msgstr "Orchid"
 
 msgid "Aqua"
 msgstr "Aqua"
-
-msgid "Blue"
-msgstr ""
 
 msgid "A workspace needs at least one owner. Make another member an owner first."
 msgstr ""
@@ -7699,6 +7693,9 @@ msgstr ""
 msgid ""
 "The chosen plan will be converted to the one-plan format and marked for "
 "review. Linked values are resolved once during this conversion."
+msgstr ""
+
+msgid "Default"
 msgstr ""
 
 msgid "Needs attention"

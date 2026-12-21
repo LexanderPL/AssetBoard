@@ -2794,21 +2794,19 @@ def test_0076_workspace_accent_defaults_existing_workspaces_and_downgrades(tmp_p
             with pytest.raises(IntegrityError):
                 connection.exec_driver_sql("UPDATE workspaces SET accent = 'unknown'")
             assert not connection.exec_driver_sql("PRAGMA foreign_key_check").all()
+        with engine.begin() as connection:
+            connection.exec_driver_sql("UPDATE workspaces SET accent = 'blue'")
         command.upgrade(config, "0077_accent_reference_palette")
         with engine.begin() as connection:
             assert connection.exec_driver_sql("SELECT accent FROM workspaces").scalar_one() == (
                 "default"
             )
-            for accent in ("orange", "white"):
-                connection.exec_driver_sql("UPDATE workspaces SET accent = ?", (accent,))
-                assert connection.exec_driver_sql("SELECT accent FROM workspaces").scalar_one() == (
-                    accent
-                )
+            connection.exec_driver_sql("UPDATE workspaces SET accent = 'orange'")
             assert not connection.exec_driver_sql("PRAGMA foreign_key_check").all()
         command.downgrade(config, "0076_workspace_accent")
         with engine.connect() as connection:
             assert connection.exec_driver_sql("SELECT accent FROM workspaces").scalar_one() == (
-                "slate"
+                "amber"
             )
         command.downgrade(config, previous)
         assert "accent" not in {

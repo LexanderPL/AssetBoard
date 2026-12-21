@@ -104,7 +104,7 @@ belongs to the tab currently shown.
 
 ## 4. Components
 
-The shared light palette uses warm surfaces and an indigo default accent. Dark mode uses the
+The shared light palette uses warm surfaces and a blue default accent. Dark mode uses the
 existing charcoal surfaces and blue default accent. A workspace accent supplies the primary
 tokens in either theme. Use the same tokens on every page, including sign-in and offline.
 

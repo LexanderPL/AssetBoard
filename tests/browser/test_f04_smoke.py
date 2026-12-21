@@ -220,7 +220,7 @@ def test_f04_browser_shell_smoke(tmp_path: Path) -> None:
             create_button = page.get_by_role("button", name="Create invitation link")
             assert (
                 create_button.evaluate("el => getComputedStyle(el).backgroundColor")
-                == "rgb(78, 63, 177)"
+                == "rgb(2, 119, 189)"
             )
             page.get_by_label("Email", exact=True).fill("admin@example.com")
             page.get_by_role("button", name="Create invitation link").click()

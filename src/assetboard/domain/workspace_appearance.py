@@ -5,7 +5,6 @@ from enum import StrEnum
 
 class WorkspaceAccent(StrEnum):
     DEFAULT = "default"
-    BLUE = "blue"
     INDIGO = "indigo"
     TEAL = "teal"
     BERRY = "berry"
@@ -15,4 +14,3 @@ class WorkspaceAccent(StrEnum):
     SKY = "sky"
     SLATE = "slate"
     ORANGE = "orange"
-    WHITE = "white"

@@ -17,10 +17,10 @@
     --color-ink: 38 36 52;
     --color-muted: 98 94 109;
     --color-sidebar-ink: 79 74 94;
-    --color-primary: 78 63 177;
-    --color-primary-hover: 63 48 154;
-    --color-primary-ink: 73 55 163;
-    --color-primary-soft: 236 230 255;
+    --color-primary: 2 119 189; /* #0277bd */
+    --color-primary-hover: 1 87 155; /* #01579b */
+    --color-primary-ink: 2 106 167; /* #026aa7 */
+    --color-primary-soft: 215 239 252; /* #d7effc */
     --color-on-primary: 255 255 255;
     --color-accent: 255 152 0; /* #ff9800 backgrounds only, never text */
     --color-on-accent: 33 33 33;
@@ -96,20 +96,6 @@
 
   /* The selected workspace overrides the primary tokens in either personal theme.
      The solid color also fills the tab icon, so the workspace is easy to recognize. */
-  [data-swatch-accent="default"],
-  [data-swatch-accent="blue"],
-  :root[data-workspace-accent="blue"] {
-    --color-primary: 2 119 189;
-    --color-primary-hover: 1 87 155;
-    --color-primary-ink: 2 106 167;
-    --color-primary-soft: 215 239 252;
-  }
-
-  :root.dark[data-workspace-accent="blue"] {
-    --color-primary-ink: 3 169 244;
-    --color-primary-soft: 13 42 58;
-  }
-
   [data-swatch-accent="indigo"],
   :root[data-workspace-accent="indigo"] {
     --color-primary: 187 165 249;
@@ -234,20 +220,6 @@
   :root.dark[data-workspace-accent="orange"] {
     --color-primary-ink: 255 193 140;
     --color-primary-soft: 80 51 37;
-  }
-
-  [data-swatch-accent="white"],
-  :root[data-workspace-accent="white"] {
-    --color-primary: 255 255 255;
-    --color-primary-hover: 235 235 238;
-    --color-primary-ink: 65 65 76;
-    --color-primary-soft: 239 239 242;
-    --color-on-primary: 36 34 50;
-  }
-
-  :root.dark[data-workspace-accent="white"] {
-    --color-primary-ink: 236 236 242;
-    --color-primary-soft: 55 55 63;
   }
 
   body {
@@ -934,10 +906,6 @@ dialog.popup[data-dialog-modal][open] {
 
 .workspace-accent-swatch {
   @apply flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-primary text-on-primary;
-}
-
-[data-swatch-accent="default"] .workspace-accent-swatch {
-  background-image: linear-gradient(135deg, rgb(var(--color-primary)) 50%, #4e3fb1 50%);
 }
 
 .workspace-accent-option input:not(:checked) + .workspace-accent-swatch svg {

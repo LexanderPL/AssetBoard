@@ -234,8 +234,10 @@ def test_workspace_accent_follows_the_selected_workspace_and_member_theme(owner:
     page = owner.client.get(response.headers["location"]).text
     assert 'data-workspace-accent="teal"' in page
     assert 'name="accent" value="teal" class="sr-only" checked' in page
-    assert page.index('data-swatch-accent="default"') < page.index('data-swatch-accent="white"')
-    assert page.index('data-swatch-accent="white"') < page.index('data-swatch-accent="slate"')
+    assert page.index('data-swatch-accent="default"') < page.index('data-swatch-accent="slate"')
+    assert "Blue (default)" in page
+    assert 'data-swatch-accent="blue"' not in page
+    assert 'data-swatch-accent="white"' not in page
     assert "/static/img/favicon-teal.svg?" in page
     icon = owner.client.get("/static/img/favicon-teal.svg")
     assert icon.headers["content-type"] == "image/svg+xml"

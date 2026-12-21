@@ -18,7 +18,7 @@
      policy stays same-origin so form POSTs keep their Origin. Every page links the icon, so the
      browser makes no implicit /favicon.ico request. The manifest and the apple-touch-icon let a
      phone install the app (F9.10); app.js registers the service worker. #}
-  {% set favicon = "img/favicon.svg" if workspace_accent in ("default", "blue") else "img/favicon-" ~ workspace_accent ~ ".svg" %}
+  {% set favicon = "img/favicon.svg" if workspace_accent == "default" else "img/favicon-" ~ workspace_accent ~ ".svg" %}
   <link rel="icon" type="image/svg+xml" href="{{ static_url(request, favicon) }}" referrerpolicy="no-referrer">
   <link rel="apple-touch-icon" sizes="180x180" href="{{ static_url(request, 'img/apple-touch-icon.png') }}" referrerpolicy="no-referrer">
   <link rel="manifest" href="{{ scoped_url(request, 'manifest') }}" referrerpolicy="no-referrer">
