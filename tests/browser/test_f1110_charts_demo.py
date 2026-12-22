@@ -20,7 +20,7 @@ from assetboard.app import create_app
 from assetboard.clock import FixedClock
 from assetboard.config import Settings
 from assetboard.db.migrate import upgrade_database
-from assetboard.db.models.identity import User
+from assetboard.db.models.identity import User, Workspace
 from assetboard.services.auth import run_initial_setup
 
 pytestmark = pytest.mark.skipif(
@@ -169,14 +169,32 @@ def test_chart_labels_fit_and_the_fire_table_collapses(tmp_path: Path) -> None:
             with app.state.session_factory.begin() as session:
                 user = session.scalars(select(User).where(User.is_demo.is_(True))).one()
                 user.locale = locale
+                workspace = session.scalars(
+                    select(Workspace).where(Workspace.is_demo.is_(True))
+                ).one()
+                workspace.accent = "leaf"
             context = browser.new_context(
-                color_scheme="light", viewport={"width": width, "height": 900}
+                color_scheme="light" if width == 1440 else "dark",
+                viewport={"width": width, "height": 900},
             )
             context.add_init_script(VIOLATION_RECORDER)
             page = context.new_page()
             _sign_in_demo(page, base)
 
-            _assert_last_label_inside(page, '[data-home-widget="net-worth"] [data-chart="line"]')
+            selector = '[data-home-widget="net-worth"] [data-chart="line"]'
+            _assert_last_label_inside(page, selector)
+            expect(page.locator("html")).to_have_attribute("data-workspace-accent", "leaf")
+            assert page.locator(selector).evaluate(
+                """(element) => {
+                  const canvas = element.querySelector("[data-chart-canvas]");
+                  const option = window.echarts.getInstanceByDom(canvas).getOption();
+                  const style = getComputedStyle(document.documentElement);
+                  const color = (token) => "rgb(" + style.getPropertyValue(token).trim()
+                    .split(" ").join(", ") + ")";
+                  return option.series[0].lineStyle.color === color("--color-chart-blue")
+                    && option.series[0].lineStyle.color !== color("--color-primary-ink");
+                }"""
+            )
             page.goto(f"{base}/net-worth/summary?range=1y", wait_until="networkidle")
             _assert_last_label_inside(page, '#net-worth-trend [data-chart="line"]')
             page.goto(f"{base}/reports", wait_until="networkidle")

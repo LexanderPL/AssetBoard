@@ -241,7 +241,7 @@ def test_workspace_accent_follows_the_selected_workspace_and_member_theme(owner:
     assert "/static/img/favicon-teal.svg?" in page
     icon = owner.client.get("/static/img/favicon-teal.svg")
     assert icon.headers["content-type"] == "image/svg+xml"
-    assert 'fill="#00d6c9"' in icon.text
+    assert 'fill="#99d4ca"' in icon.text
     polish = owner.client.get("/workspace/settings", headers={"Accept-Language": "pl"}).text
     assert "Akcent kolorystyczny obszaru roboczego" in polish
 

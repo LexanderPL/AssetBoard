@@ -68,7 +68,7 @@ method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#networth-
   {% endif %}
   <div class="mt-2 flex flex-wrap items-center gap-4">
     {% if item.sparkline %}
-    <svg viewBox="0 0 120 28" class="h-7 w-28 {{ 'text-danger' if item.side == 'liability' else 'text-primary-ink' }}" role="img" aria-label="{{ _('Value history') }}">
+    <svg viewBox="0 0 120 28" class="h-7 w-28 {{ 'text-danger' if item.side == 'liability' else 'text-chart-blue' }}" role="img" aria-label="{{ _('Value history') }}">
       <polyline points="{{ item.sparkline }}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
     </svg>
     {% endif %}

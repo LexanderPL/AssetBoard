@@ -27,6 +27,7 @@ module.exports = {
           soft: token("primary-soft"),
         },
         "on-primary": token("on-primary"),
+        "chart-blue": token("chart-blue"),
         accent: token("accent"),
         "on-accent": token("on-accent"),
         success: {

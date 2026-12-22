@@ -160,7 +160,7 @@ def _net_worth_data(
                 "name": gettext("Net worth", locale),
                 "values": values,
                 "amounts": amounts,
-                "color": "primary-ink",
+                "color": "chart-blue",
             }
         ],
         "y_min": low,

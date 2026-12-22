@@ -30,7 +30,7 @@
       </div>
       <div class="min-w-0" data-reference-sparkline>
         {% if rate.sparkline %}
-        <svg class="h-6 w-full max-w-36 text-primary-ink" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="{{ _('Value history from %(from)s to %(to)s', from=format_day(rate.values[0].effective_from, locale), to=format_day(rate.values[-1].effective_from, locale)) }}">
+        <svg class="h-6 w-full max-w-36 text-chart-blue" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="{{ _('Value history from %(from)s to %(to)s', from=format_day(rate.values[0].effective_from, locale), to=format_day(rate.values[-1].effective_from, locale)) }}">
           <polyline points="{% for x, y in rate.sparkline %}{{ x }},{{ y }} {% endfor %}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></polyline>
         </svg>
         {% else %}<span class="text-xs text-muted">{{ _("No values yet.") }}</span>{% endif %}

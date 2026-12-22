@@ -13,7 +13,7 @@ Owners open "Workspace settings" from the workspace menu. The page has:
   and the browser tab icon for every member. The color swatches show **Blue (default)**,
   **Gray**, **Coral**, **Orange**, **Gold**, **Leaf green**, **Sky blue**, **Lavender**,
   **Orchid**, and **Aqua**.
-  The setting works with each member's light or dark theme. Workspace ZIP
+  Chart colors follow each member's light or dark theme independently. Workspace ZIP
   restores and merges keep the destination workspace's accent. Full database backups retain it.
 - **Copy the previous month's plan when a month is opened for the first time** (off by
   default): when an editor or owner opens the current month or a later one that has never had
