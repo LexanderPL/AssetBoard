@@ -96,6 +96,11 @@
 
   /* The selected workspace overrides the primary tokens in either personal theme.
      The solid color also fills the tab icon, so the workspace is easy to recognize. */
+  [data-swatch-accent="default"] {
+    --color-primary: 2 119 189;
+    --color-on-primary: 255 255 255;
+  }
+
   [data-swatch-accent="indigo"],
   :root[data-workspace-accent="indigo"] {
     --color-primary: 187 165 249;

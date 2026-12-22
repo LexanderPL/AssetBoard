@@ -121,6 +121,18 @@ def test_self_service_workspaces_in_a_browser(tmp_path: Path) -> None:
             expect(page.get_by_label("Time zone")).to_have_value("Europe/Warsaw")
             assert page.evaluate("window.__cspViolations") == []
 
+            # The default swatch keeps its own colors after another accent is saved.
+            page.get_by_text("Leaf green", exact=True).click()
+            page.get_by_role("button", name="Save settings").click()
+            expect(page.locator("html")).to_have_attribute("data-workspace-accent", "leaf")
+            default_swatch = page.locator('[data-swatch-accent="default"] .workspace-accent-swatch')
+            for scheme in ("light", "dark"):
+                page.emulate_media(color_scheme=scheme)
+                page.reload()
+                expect(page.locator("html")).to_have_css("color-scheme", scheme)
+                expect(default_swatch).to_have_css("background-color", "rgb(2, 119, 189)")
+                expect(default_swatch).to_have_css("color", "rgb(255, 255, 255)")
+
             # The administrator turns self-service creation off.
             admin = browser.new_context(color_scheme="light")
             admin.add_init_script(VIOLATION_RECORDER)

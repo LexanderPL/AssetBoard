@@ -70,7 +70,8 @@ In the plan, list each acceptance criterion with the test that will prove it, an
 - Workspace owners can choose a labeled accent swatch in
   Workspace settings. The selected workspace supplies the primary interface colors and browser
   tab icon to all members. Each member still controls their light or dark theme. Existing and
-  new workspaces use Blue by default. Presets meet WCAG AA text contrast in both themes.
+  new workspaces use Blue by default. The Blue swatch stays blue when another accent is active.
+  Presets meet WCAG AA text contrast in both themes.
   Workspace ZIP restores and merges preserve the destination workspace's accent.
 
 **Delivery and decisions (2026-10-12)**
