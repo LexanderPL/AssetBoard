@@ -1536,7 +1536,7 @@ tests. Keep loan math, money/rounding rules, the other rules and dependencies un
   (`data-fire-progress-target`); projected **Net worth at FIRE** stays visible separately
   (`data-fire-progress-wealth`). The hint and undefined notes describe the threshold definition;
   the accessible percentage, visual 100% cap, muted undefined state and horizon-only explanation
-  remain.
+  remain. The filled and unfilled sections meet directly inside a single outer border.
 - **Tests and docs.** Unit/oracle/golden/property tests cover the issue's €900,000 / €36,000 /
   4% SWR / 3% inflation / 4% real return case (100.00%, not 93.35%), exact threshold, overshoot,
   no crossing, strict returns-cover equality, future FIRE, zero threshold and horizon-only plans.
