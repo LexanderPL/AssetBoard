@@ -19,6 +19,7 @@ NON_TEXT = 3.0  # WCAG 1.4.11: borders that identify a form control
 
 # Text set in a component class (input.css), where no template class attribute shows it.
 CSS_TEXT_PAIRS = {
+    ("on-chart-blue", "chart-blue"),  # FIRE chart marker labels
     ("ink", "canvas"),  # body
     ("sidebar-ink", "surface"),  # .nav-link in the sidebar
     ("ink", "subtle"),  # .nav-link:hover

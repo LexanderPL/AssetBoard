@@ -22,6 +22,9 @@
     --color-primary-ink: 2 106 167; /* #026aa7 */
     --color-primary-soft: 215 239 252; /* #d7effc */
     --color-on-primary: 255 255 255;
+    /* Chart series follow the theme and are shared across workspace accents. */
+    --color-chart-blue: 72 110 155;
+    --color-on-chart-blue: 255 255 255;
     --color-accent: 255 152 0; /* #ff9800 backgrounds only, never text */
     --color-on-accent: 33 33 33;
     --color-success: 43 122 47; /* #2b7a2f income */
@@ -67,6 +70,8 @@
     --color-primary-ink: 3 169 244; /* #03a9f4 */
     --color-primary-soft: 13 42 58; /* #0d2a3a */
     --color-on-primary: 255 255 255;
+    --color-chart-blue: 138 173 209;
+    --color-on-chart-blue: 28 28 28;
     --color-accent: 255 152 0; /* #ff9800 */
     --color-on-accent: 17 17 17;
     --color-success: 129 199 132; /* #81c784 */
@@ -96,129 +101,134 @@
 
   /* The selected workspace overrides the primary tokens in either personal theme.
      The solid color also fills the tab icon, so the workspace is easy to recognize. */
+  [data-swatch-accent="default"] {
+    --color-primary: 2 119 189;
+    --color-on-primary: 255 255 255;
+  }
+
   [data-swatch-accent="indigo"],
   :root[data-workspace-accent="indigo"] {
-    --color-primary: 187 165 249;
-    --color-primary-hover: 173 148 244;
+    --color-primary: 196 186 228;
+    --color-primary-hover: 179 165 217;
     --color-primary-ink: 73 52 125;
     --color-primary-soft: 239 233 255;
     --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="indigo"] {
-    --color-primary-ink: 211 196 255;
+    --color-primary-ink: 210 198 243;
     --color-primary-soft: 51 41 74;
   }
 
   [data-swatch-accent="teal"],
   :root[data-workspace-accent="teal"] {
-    --color-primary: 0 214 201;
-    --color-primary-hover: 0 196 184;
+    --color-primary: 153 212 202;
+    --color-primary-hover: 137 198 187;
     --color-primary-ink: 0 103 95;
     --color-primary-soft: 212 247 243;
     --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="teal"] {
-    --color-primary-ink: 120 237 228;
+    --color-primary-ink: 174 226 217;
     --color-primary-soft: 25 62 58;
   }
 
   [data-swatch-accent="berry"],
   :root[data-workspace-accent="berry"] {
-    --color-primary: 255 152 250;
-    --color-primary-hover: 241 129 235;
+    --color-primary: 223 171 218;
+    --color-primary-hover: 208 156 203;
     --color-primary-ink: 129 36 116;
     --color-primary-soft: 252 231 249;
     --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="berry"] {
-    --color-primary-ink: 255 191 250;
+    --color-primary-ink: 238 198 232;
     --color-primary-soft: 82 38 71;
   }
 
   [data-swatch-accent="coral"],
   :root[data-workspace-accent="coral"] {
-    --color-primary: 255 153 163;
-    --color-primary-hover: 240 132 145;
+    --color-primary: 238 174 179;
+    --color-primary-hover: 226 157 164;
     --color-primary-ink: 145 29 62;
     --color-primary-soft: 255 234 237;
     --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="coral"] {
-    --color-primary-ink: 255 184 191;
+    --color-primary-ink: 245 194 201;
     --color-primary-soft: 84 42 53;
   }
 
   [data-swatch-accent="amber"],
   :root[data-workspace-accent="amber"] {
-    --color-primary: 255 198 39;
-    --color-primary-hover: 237 180 24;
+    --color-primary: 233 207 134;
+    --color-primary-hover: 222 190 109;
     --color-primary-ink: 117 73 0;
     --color-primary-soft: 255 240 191;
     --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="amber"] {
-    --color-primary-ink: 255 222 105;
+    --color-primary-ink: 243 219 156;
     --color-primary-soft: 77 57 25;
   }
 
   [data-swatch-accent="leaf"],
   :root[data-workspace-accent="leaf"] {
-    --color-primary: 112 220 90;
-    --color-primary-hover: 91 203 69;
+    --color-primary: 175 209 159;
+    --color-primary-hover: 158 194 140;
     --color-primary-ink: 51 100 29;
     --color-primary-soft: 228 247 220;
     --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="leaf"] {
-    --color-primary-ink: 177 237 170;
+    --color-primary-ink: 197 223 181;
     --color-primary-soft: 46 71 37;
   }
 
   [data-swatch-accent="sky"],
   :root[data-workspace-accent="sky"] {
-    --color-primary: 124 201 246;
-    --color-primary-hover: 101 186 235;
+    --color-primary: 160 204 231;
+    --color-primary-hover: 144 188 218;
     --color-primary-ink: 23 89 127;
     --color-primary-soft: 223 242 255;
     --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="sky"] {
-    --color-primary-ink: 169 222 251;
+    --color-primary-ink: 182 219 241;
     --color-primary-soft: 35 57 75;
   }
 
   [data-swatch-accent="slate"],
   :root[data-workspace-accent="slate"] {
-    --color-primary: 181 181 181;
-    --color-primary-hover: 167 167 167;
+    --color-primary: 189 187 194;
+    --color-primary-hover: 175 172 181;
     --color-primary-ink: 78 80 86;
     --color-primary-soft: 238 237 239;
     --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="slate"] {
-    --color-primary-ink: 208 209 210;
+    --color-primary-ink: 214 211 219;
     --color-primary-soft: 51 53 59;
   }
 
   [data-swatch-accent="orange"],
   :root[data-workspace-accent="orange"] {
-    --color-primary: 255 166 85;
-    --color-primary-hover: 238 148 68;
+    --color-primary: 236 183 144;
+    --color-primary-hover: 222 166 124;
     --color-primary-ink: 129 60 17;
     --color-primary-soft: 255 234 216;
     --color-on-primary: 36 34 50;
   }
 
   :root.dark[data-workspace-accent="orange"] {
-    --color-primary-ink: 255 193 140;
+    --color-primary-ink: 244 207 180;
     --color-primary-soft: 80 51 37;
   }
 

@@ -28,7 +28,7 @@ RANGE_LABELS = {
     "all": _("All time"),
 }
 SERIES_COLORS = {
-    "net": "primary-ink",
+    "net": "chart-blue",
     "assets": "success",
     "liabilities": "danger",
 }

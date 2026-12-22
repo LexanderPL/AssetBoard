@@ -97,7 +97,7 @@
    beside them says the same, and an sr-only text sums the flow up.
 
    Home (``kpis``): one flow bar (domain.summary.flow_bar) of what was earned, split into
-   spent (danger), saved / invested (primary) and left from earnings (success); home's net is
+   spent (danger), saved / invested (chart-blue) and left from earnings (success); home's net is
    earned - spent - saved and excludes withdrawals from savings. When spending and saving
    exceed earnings the bar scales to their sum, the part beyond earnings is hatched red and a
    line marks earnings. A forecast line and a thinner forecast bar follow.
@@ -149,7 +149,7 @@
     </pattern>
   </defs>
   {% if f.spent_end > 0 %}<rect x="0" y="0" width="{{ f.spent_end }}" height="24" class="fill-danger stroke-surface" {{ seg|safe }} data-flow-segment="spent"></rect>{% endif %}
-  {% if f.saved_end > f.spent_end %}<rect x="{{ f.spent_end }}" y="0" width="{{ f.saved_end - f.spent_end }}" height="24" class="fill-primary stroke-surface" {{ seg|safe }} data-flow-segment="saved"></rect>{% endif %}
+  {% if f.saved_end > f.spent_end %}<rect x="{{ f.spent_end }}" y="0" width="{{ f.saved_end - f.spent_end }}" height="24" class="fill-chart-blue stroke-surface" {{ seg|safe }} data-flow-segment="saved"></rect>{% endif %}
   {% if f.left > 0 %}<rect x="{{ f.saved_end }}" y="0" width="{{ f.left }}" height="24" class="fill-success stroke-surface" {{ seg|safe }} data-flow-segment="left"></rect>{% endif %}
   {% if f.overspent > 0 %}
   <rect x="{{ f.earned_end }}" y="0" width="{{ f.overspent }}" height="24" fill="url(#{{ pattern_id }})" class="stroke-surface" {{ seg|safe }} data-flow-segment="overspent"></rect>
@@ -183,7 +183,7 @@
           <dd class="font-semibold tabular-nums" data-kpi="earned">{{ k.earned }}</dd>
         </div>
         {{ legend_item(_("Spent"), k.spent, "spent", "bg-danger") }}
-        {{ legend_item(_("Saved / invested"), k.saved, "saved", "bg-primary") }}
+        {{ legend_item(_("Saved / invested"), k.saved, "saved", "bg-chart-blue") }}
       </dl>
     </div>
   </div>
@@ -203,7 +203,7 @@
     <rect x="0" y="0" width="{{ n }}" height="24" class="fill-subtle stroke-line-strong" stroke-width="1" vector-effect="non-scaling-stroke"></rect>
     {% else %}
     {% if ff.spent_end > 0 %}<rect x="0" y="0" width="{{ ff.spent_end }}" height="24" class="fill-danger stroke-surface" {{ seg|safe }}></rect>{% endif %}
-    {% if ff.saved_end > ff.spent_end %}<rect x="{{ ff.spent_end }}" y="0" width="{{ ff.saved_end - ff.spent_end }}" height="24" class="fill-primary stroke-surface" {{ seg|safe }}></rect>{% endif %}
+    {% if ff.saved_end > ff.spent_end %}<rect x="{{ ff.spent_end }}" y="0" width="{{ ff.saved_end - ff.spent_end }}" height="24" class="fill-chart-blue stroke-surface" {{ seg|safe }}></rect>{% endif %}
     {% if ff.left > 0 %}<rect x="{{ ff.saved_end }}" y="0" width="{{ ff.left }}" height="24" class="fill-success stroke-surface" {{ seg|safe }}></rect>{% endif %}
     {% if ff.overspent > 0 %}
   <defs><pattern id="home-plan-overspend-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" class="fill-danger-tint"></rect><rect width="4" height="8" class="fill-danger"></rect></pattern></defs>
@@ -217,7 +217,7 @@
   {% endif %}
   <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
     {% for b in summary.bars %}
-    {% set fill = "fill-danger" if b.over and b.key == "expense" else ("fill-success" if b.over else "fill-primary") %}
+    {% set fill = "fill-danger" if b.over and b.key == "expense" else ("fill-success" if b.over else "fill-chart-blue") %}
     <div data-summary-bar="{{ b.key }}">
       <p class="text-xs text-muted">{% if not b.has_plan %}{% if b.key == "expense" %}{{ _("Spent %(actual)s (no plan)", actual=b.actual) }}{% else %}{{ _("Earned %(actual)s (no plan)", actual=b.actual) }}{% endif %}{% elif b.key == "expense" %}{{ _("Spent %(actual)s of %(planned)s planned", actual=b.actual, planned=b.planned) }}{% else %}{{ _("Earned %(actual)s of %(planned)s planned", actual=b.actual, planned=b.planned) }}{% endif %}{% if b.over and b.has_plan %} <span class="{% if b.key == "expense" %}text-danger{% else %}text-success-strong{% endif %}">{{ _("(over plan)") }}</span>{% endif %}</p>
       {# 500 units wide (the widths are 0..100, times 5): close to one unit per pixel, so the
@@ -236,8 +236,8 @@
 {# The Month page's strip and bar (domain.summary.InOutFlow). ``pending``: the flow with the
    pending parts (striped); otherwise the confirmed-only twin. #}
 {% macro in_out_svgs(f, n, pending=false, attrs="", extra_class="") -%}
-{% set flow_colour = {"earned": "success", "withdrawn": "withdrawn", "spent": "danger", "saved": "primary", "left": "success"} %}
-{% set flow_fill = {"earned": "fill-success", "withdrawn": "fill-withdrawn", "spent": "fill-danger", "saved": "fill-primary", "left": "fill-success"} %}
+{% set flow_colour = {"earned": "success", "withdrawn": "withdrawn", "spent": "danger", "saved": "chart-blue", "left": "success"} %}
+{% set flow_fill = {"earned": "fill-success", "withdrawn": "fill-withdrawn", "spent": "fill-danger", "saved": "fill-chart-blue", "left": "fill-success"} %}
 {% set seg = 'stroke-width="2" vector-effect="non-scaling-stroke"' %}
 {% set prefix = "flow-pending-" if pending else "flow-confirmed-" %}
 <div class="mt-2{% if extra_class %} {{ extra_class }}{% endif %}" aria-hidden="true" data-in-out-flow{{ attrs|safe }}>
@@ -260,7 +260,7 @@
     {% if f.empty %}
     <rect x="0" y="0" width="{{ n }}" height="24" class="fill-subtle stroke-line-strong" stroke-width="1" vector-effect="non-scaling-stroke" data-flow-segment="empty"></rect>
     {% else %}
-    {% if pending %}<defs>{{ pending_pattern(prefix ~ "danger", "fill-danger", 8) }}{{ pending_pattern(prefix ~ "primary", "fill-primary", 8) }}{{ pending_pattern(prefix ~ "success", "fill-success", 8) }}</defs>{% endif %}
+    {% if pending %}<defs>{{ pending_pattern(prefix ~ "danger", "fill-danger", 8) }}{{ pending_pattern(prefix ~ "chart-blue", "fill-chart-blue", 8) }}{{ pending_pattern(prefix ~ "success", "fill-success", 8) }}</defs>{% endif %}
     {% for key, start, end in f.bar_segments() %}
     {% set colour = flow_colour[key.split("-")[0]] %}
     <rect x="{{ start }}" y="0" width="{{ end - start }}" height="24"{% if key.endswith("-pending") %} fill="url(#{{ prefix }}{{ colour }})" class="stroke-surface"{% else %} class="{{ flow_fill[key] }} stroke-surface"{% endif %} {{ seg|safe }} data-flow-segment="{{ key }}"></rect>
@@ -311,7 +311,7 @@
       {{ legend_item(_("Earned"), io.earned, "earned", "bg-success", pending=io.earned_pending) }}
       {% if io.has_withdrawn %}{{ legend_item(_("Withdrawn from savings"), io.withdrawn, "withdrawn", "bg-withdrawn", pending=io.withdrawn_pending) }}{% endif %}
       {{ legend_item(_("Spent"), io.spent, "spent", "bg-danger", pending=io.spent_pending) }}
-      {{ legend_item(_("Saved / invested"), io.saved, "saved", "bg-primary", pending=io.saved_pending) }}
+      {{ legend_item(_("Saved / invested"), io.saved, "saved", "bg-chart-blue", pending=io.saved_pending) }}
       {% set forecast = "" %}
       {% if split %}{% set forecast = _("short by %(amount)s including withdrawals if everything pending arrives", amount=io.forecast_left) if io.forecast_short else _("%(amount)s including withdrawals if everything pending arrives", amount=io.forecast_left) %}{% endif %}
       {% if io.short %}
@@ -337,7 +337,7 @@
   </div>
   <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
     {% for b in summary.in_out_bars %}
-    {% set fill = "fill-danger" if b.over and b.key == "out" else ("fill-success" if b.over else "fill-primary") %}
+    {% set fill = "fill-danger" if b.over and b.key == "out" else ("fill-success" if b.over else "fill-chart-blue") %}
     {% set pending_part %}{% if b.pending %}<span data-pending> {{ _("(+ %(amount)s pending)", amount=b.pending) }}<span class="sr-only"> ({{ _("If everything pending arrives: %(amount)s", amount=b.forecast) }})</span></span>{% endif %}{% endset %}
     <div data-summary-bar="{{ b.key }}">
       <p class="text-xs text-muted">{% if b.key == "out" %}{% if b.has_plan %}{{ _("Out %(actual)s%(pending)s of %(planned)s planned", actual=b.actual, pending=pending_part, planned=b.planned) }}{% else %}{{ _("Out %(actual)s%(pending)s (no plan)", actual=b.actual, pending=pending_part) }}{% endif %}{% else %}{% if b.has_plan %}{{ _("In %(actual)s%(pending)s of %(planned)s planned", actual=b.actual, pending=pending_part, planned=b.planned) }}{% else %}{{ _("In %(actual)s%(pending)s (no plan)", actual=b.actual, pending=pending_part) }}{% endif %}{% endif %}{% if b.over and b.has_plan %} <span class="{% if b.key == "out" %}text-danger{% else %}text-success-strong{% endif %}">{{ _("(over plan)") }}</span>{% elif b.pending and b.pending_over and b.has_plan %}<span class="{% if b.key == "out" %}text-warning-strong{% else %}text-success-strong{% endif %}" data-pending data-pending-over> {{ _("(over plan if everything pending arrives)") }}</span>{% endif %}</p>

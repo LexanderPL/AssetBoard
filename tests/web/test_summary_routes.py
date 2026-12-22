@@ -175,7 +175,7 @@ def test_bars_show_planned_and_actual_in_svg_with_the_same_text(summary: OwnerAp
     # 4 873 / 5 900 = 82.59 %: floor 82. Planned is the scale (100): its line is at the end.
     # The bars are drawn 500 units wide (percent times 5).
     assert re.search(r'width="500"[^>]*class="fill-subtle stroke-line-strong"', out.group(0))
-    assert re.search(r'width="410"[^>]*class="fill-primary"', out.group(0))
+    assert re.search(r'width="410"[^>]*class="fill-chart-blue"', out.group(0))
     assert re.search(r'x1="500"[^>]*class="stroke-ink"[^>]*data-bar-planned', out.group(0))
     # In over plan: actual is the scale, planned 3 000 / 3 400 = 88.2 %: floor 88.
     assert "In €3,400.00 of €3,000.00 planned" in into.group(0)

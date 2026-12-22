@@ -127,7 +127,7 @@
     const surface = token("surface");
     const line = token("line");
     const investedColor = token("muted");
-    const valueColor = token("primary-ink");
+    const valueColor = token("chart-blue");
     const gainColor = token("success");
     const gainSegments = data.labels.map((_label, index) => index);
     return {
@@ -367,10 +367,10 @@
             ? {
                 symbol: "pin",
                 symbolSize: 42,
-                itemStyle: { color: token("primary-ink") },
+                itemStyle: { color: token("chart-blue") },
                 label: {
                   show: true,
-                  color: token("on-primary"),
+                  color: token("on-chart-blue"),
                   fontSize: 10,
                   fontWeight: "bold",
                   formatter: (params) => params.data.labelText || "",

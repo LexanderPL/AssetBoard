@@ -108,7 +108,7 @@ def _balance_data(
             "name": gettext("Configured plan", locale),
             "values": plan_values,
             "amounts": [_amount(value, schedule.currency, locale) for value in plan_values],
-            "color": "primary-ink",
+            "color": "chart-blue",
         }
     ]
     if has_baseline:
@@ -159,7 +159,7 @@ def _payments_data(
         {
             "name": gettext("Principal", locale),
             "values": principal,
-            "color": "primary-ink",
+            "color": "chart-blue",
         },
         {
             "name": gettext("Interest", locale),
@@ -299,7 +299,7 @@ def build_scenario_chart(comparison: LoanScenarioComparison, locale: str) -> Sce
         if is_baseline:
             color = "muted"
         elif is_current:
-            color = "primary-ink"
+            color = "chart-blue"
         else:
             color = SCENARIO_COLORS[scenario_index % len(SCENARIO_COLORS)]
             scenario_index += 1

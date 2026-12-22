@@ -555,7 +555,7 @@ def _rate_chart(
         {
             "key": "rate",
             "name": gettext(SAVINGS_RATE, locale),
-            "color": "primary-ink",
+            "color": "chart-blue",
             "values": [rate.tenths for rate in rates],
             "amounts": [text(rate) for rate in rates],
         }
@@ -635,7 +635,7 @@ def _chart(data: ReportsData, locale: str, request: Request) -> dict[str, Any] |
             {
                 "key": "saved",
                 "name": gettext(SAVED, locale),
-                "color": "primary-ink",
+                "color": "chart-blue",
                 "values": saved,
             },
         ],
