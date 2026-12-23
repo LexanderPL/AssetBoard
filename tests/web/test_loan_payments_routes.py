@@ -391,9 +391,9 @@ def test_explicit_overpayment_link_can_be_edited_and_removed(owner) -> None:
     schedule = owner.client.get(f"/loans/{loan_id}/schedule?schedule_page=1")
     assert schedule.text.count("data-schedule-recorded-overpayment") == 1
     assert "Paid separately €100.00" in schedule.text
-    rows = owner.client.get(f"/loans/{loan_id}/schedule.csv").text.splitlines()
-    assert rows[1].endswith(",100.00")
-    assert rows[2].split(",")[7] == "25.00"
+    rows = schedule.context["schedule"].rows
+    assert rows[0].recorded_overpayment_minor == 10_000
+    assert rows[1].overpayment.amount_minor == 2_500
     with owner.db() as session:
         payment = session.query(LoanPayment).filter_by(loan_id=UUID(loan_id)).one()
         assert payment.planned_overpayment_id == UUID(plan_id)

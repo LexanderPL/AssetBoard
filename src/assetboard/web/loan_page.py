@@ -1,15 +1,12 @@
-"""Loan page helpers (F7.3): schedule pagination and the machine-readable CSV."""
+"""Loan page helpers (F7.3): schedule pagination and scenario presets."""
 
 from __future__ import annotations
 
-import csv
-import io
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from assetboard.domain.ledger_csv import plain_amount
 from assetboard.domain.loans import OverpaymentMode, OverpaymentStrategy, Schedule, ScheduleRow
 from assetboard.domain.money import Money
 from assetboard.i18n import gettext
@@ -86,58 +83,6 @@ def schedule_page(
     )
 
 
-def _rate_text(annual_rate_bp: int) -> str:
-    return format(Decimal(annual_rate_bp).scaleb(-2), "f")
-
-
-def schedule_csv(schedule: Schedule) -> str:
-    """All schedule rows as machine-readable CSV (UTF-8 text, CRLF, no BOM)."""
-    buffer = io.StringIO()
-    writer = csv.writer(
-        buffer,
-        delimiter=",",
-        quotechar='"',
-        quoting=csv.QUOTE_MINIMAL,
-        lineterminator="\r\n",
-    )
-    writer.writerow(
-        [
-            "n",
-            "date",
-            "rate",
-            "opening",
-            "transfer",
-            "interest",
-            "principal",
-            "overpayment",
-            "costs",
-            "total",
-            "closing",
-            "currency",
-            "recorded_overpayment",
-        ]
-    )
-    for row in schedule.rows:
-        writer.writerow(
-            [
-                row.n,
-                row.date.isoformat(),
-                _rate_text(row.annual_rate_bp),
-                plain_amount(row.opening.amount_minor, schedule.currency),
-                plain_amount(row.transfer.amount_minor, schedule.currency),
-                plain_amount(row.interest.amount_minor, schedule.currency),
-                plain_amount(row.principal.amount_minor, schedule.currency),
-                plain_amount(row.overpayment.amount_minor, schedule.currency),
-                plain_amount(row.costs.amount_minor, schedule.currency),
-                plain_amount(row.installment_total.amount_minor, schedule.currency),
-                plain_amount(row.closing.amount_minor, schedule.currency),
-                schedule.currency,
-                plain_amount(row.recorded_overpayment_minor, schedule.currency),
-            ]
-        )
-    return buffer.getvalue()
-
-
 def _shift_text(shift_bp: int, locale: str) -> str:
     points = format_quantity_input(Decimal(abs(shift_bp)).scaleb(-2), locale)
     if shift_bp > 0:
@@ -211,6 +156,5 @@ __all__ = [
     "SchedulePageView",
     "scenario_presets",
     "scenario_summary",
-    "schedule_csv",
     "schedule_page",
 ]

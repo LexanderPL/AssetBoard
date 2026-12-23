@@ -189,7 +189,7 @@ The pure schedule engine lives in `src/assetboard/domain/loans.py`:
 
 **Acceptance**
 - Loan overview: remaining principal today, next payment (date + amount breakdown), current rate (with reference + margin), % repaid with progress bar, payoff date, total interest remaining/lifetime, total costs, months remaining.
-- Schedule table (paged, highlights "today", shows past rows as projected-or-actual when payments exist), CSV export.
+- Schedule table (paged, highlights "today", shows past rows as projected-or-actual when payments exist).
 - Charts: balance over time (baseline vs with overpayments), stacked principal/interest/costs per month.
 - Rate-change markers on the charts.
 - All numbers come from `build_schedule()`; the UI contains no finance math.
@@ -197,7 +197,7 @@ The pure schedule engine lives in `src/assetboard/domain/loans.py`:
 **Agent prompt**
 ```
 Follow the standard workflow in docs/specs/00-overview.md §8 (plan first, wait for my go).
-Implement F7.3 from docs/specs/M7-loans-and-mortgage.md: loan overview page, schedule table with CSV export, ECharts balance and stacked payment charts.
+Implement F7.3 from docs/specs/M7-loans-and-mortgage.md: loan overview page, schedule table, ECharts balance and stacked payment charts.
 Service layer calls build_schedule(); templates only render. Tests: service returns the same summary as the domain function for a fixture loan.
 ```
 
@@ -226,22 +226,16 @@ Service layer calls build_schedule(); templates only render. Tests: service retu
   view to `LoanTerms`, fixed or variable `RatePeriod`s, `CostPeriod`s, one-off overpayments and
   checkpoints. It builds the configured schedule and a no-overpayment baseline, then calls
   `summarize_schedule`. No finance math lives in the service or UI.
-- The loan detail page shows the overview, a 24-row schedule page, a CSV download and two
+- The loan detail page shows the overview, a 24-row schedule page and two
   ECharts charts. The default schedule page contains today's row or the next future row. The
   today/next row is highlighted and past rows are marked projected. The table scrolls inside its
   own container on phones; no critical column is hidden.
-- CSV is viewer-readable, all rows, UTF-8 without BOM, CRLF, header
-  `n,date,rate,opening,transfer,interest,principal,overpayment,costs,total,closing,currency,recorded_overpayment`,
-  plain decimals via `plain_amount`, `Content-Disposition: attachment`, `Cache-Control: no-store`.
-  Separately recorded overpayments affect the closing balance and appear in
-  `recorded_overpayment`. The amount due in `total` excludes them.
-  A schedule error returns 409.
 - Charts use server-formatted labels, amounts and tooltips; the browser receives minor units and
   no money arithmetic. Rate changes are vertical dashed mark lines (and appear in the axis
   tooltip). The balance chart compares the configured plan with the no-overpayment baseline and
   ends a shorter plan series with nulls. The payments chart stacks principal, interest, costs and
   overpayment when present. Both have **Plotted data** tables; canvases stay hidden without JS.
-- Build errors are mapped to short translated explanations; the schedule, charts and CSV are
+- Build errors are mapped to short translated explanations; the schedule and charts are
   omitted until the terms can produce a schedule.
 
 **Maintenance (v0.8.11).** The loan list loads every schedule loan and its rate changes, costs,
@@ -259,8 +253,8 @@ principal, percentage repaid with a progress bar, current rate, the next payment
 installment, and an Active / Paid off / Archived badge; the archived section uses the same
 columns. The schedule is grouped by calendar year with a `th scope="colgroup"` header row, has
 an Actual/Planned toggle (`view=planned`) that keeps pagination, and switches to card rows on
-phones; the row-number and due-date columns are sticky on wider screens. CSV and charts always
-show the projection and are unchanged by the toggle.
+phones; the row-number and due-date columns are sticky on wider screens. Both toggle views use
+the same projection charts.
 
 ---
 

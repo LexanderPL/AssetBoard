@@ -207,15 +207,7 @@ def test_loan_wizard_settings_and_overview_at_desktop_and_phone_widths(tmp_path:
             expect(page.locator("#cost-dialog")).to_have_count(0)
             expect(page.locator("#overpayment-dialog")).to_have_count(0)
             _no_page_overflow(page)
-            csv = page.request.get(f"{base}/loans/{loan_id}/schedule.csv")
-            assert csv.status == 200
-            assert "text/csv" in csv.headers["content-type"]
-            assert "attachment" in csv.headers["content-disposition"]
-            assert csv.text().startswith(
-                "n,date,rate,opening,transfer,interest,principal,overpayment,"
-                "costs,total,closing,currency,recorded_overpayment\r\n"
-            )
-            assert "\r\n" in csv.text()
+            expect(page.get_by_role("link", name="Download CSV")).to_have_count(0)
 
             page.locator('[data-loan-tab="scenarios"]').click()
             page.wait_for_url(f"{base}/loans/{loan_id}/scenarios")
