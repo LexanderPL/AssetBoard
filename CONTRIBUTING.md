@@ -1,7 +1,8 @@
 # Contributing
 
-AssetBoard is pre-alpha and developed from the specifications in `docs/specs/`. Keep contributions
-focused on one feature or fix, and raise unclear or conflicting requirements before implementation.
+AssetBoard is in public beta. Development follows the specifications in `docs/specs/`. Keep
+contributions focused on one feature or fix, and raise unclear or conflicting requirements before
+implementation.
 
 ## Set up and check
 

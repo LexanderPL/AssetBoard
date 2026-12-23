@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-During pre-alpha, security fixes are made against the current default branch. There are no stable
-release lines yet.
+During the public beta, security fixes are made on the default branch and included in subsequent
+0.x releases.
 
 ## Reporting a vulnerability
 

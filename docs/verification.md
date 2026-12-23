@@ -442,13 +442,11 @@ follow [the vendor README](../src/assetboard/static/vendor/README.md).
 
 ### Release hold
 
-The owner's pre-alpha release hold is still in place. Read the **“Release hold (2026-11-20)”**
-paragraph in the [release checklist](release-checklist.md): do not merge or advance the draft
-release PR [#397](https://github.com/LexanderPL/AssetBoard/pull/397), advance F9.8
-([issue #83](https://github.com/LexanderPL/AssetBoard/issues/83)), change the README pre-alpha
-status, tag or publish while the hold is in force. Coordinate release-readiness work with F9.8
-(issue #83). When the owner lifts the hold, follow the release checklist in order, including
-merging current `main` into #397 and resolving the version files before running its checks.
+The 0.x series is in public beta. The v1.0 release hold remains in place. Keep release PR
+[#397](https://github.com/LexanderPL/AssetBoard/pull/397) in draft and coordinate v1.0 readiness
+with [issue #83](https://github.com/LexanderPL/AssetBoard/issues/83). When the owner lifts the hold,
+follow the [release checklist](release-checklist.md), including merging current `main` into #397
+and resolving the version files before running its checks.
 
 ### Upgrade and migration rehearsal
 
