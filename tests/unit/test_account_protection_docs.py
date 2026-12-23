@@ -411,8 +411,8 @@ def test_security_policy_and_readme_cross_link_the_review_without_status_changes
     assert (
         "docs/security-checklist.md#account-protection-decisions-for-public-self-hosting" in readme
     )
-    assert "**Status: pre-alpha.**" in readme
-    assert "The v1.0 release is prepared but on hold" in readme
+    assert "**Status: public beta.**" in readme
+    assert "The v1.0 release is prepared but on hold" in " ".join(readme.split())
     release = _read("docs/release-checklist.md")
     assert "**Release hold (2026-11-20).**" in release
     assert "The owner's v1.0 hold remains in place" in release

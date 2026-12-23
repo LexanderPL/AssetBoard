@@ -8,11 +8,10 @@ and tag named in that step; record the command and result in the
 
 Tracking: [#83 — F9.8 Release v1.0](https://github.com/LexanderPL/AssetBoard/issues/83).
 
-**Release hold (2026-11-20).** The owner's v1.0 hold remains in place: `main` keeps the
-pre-alpha README status, the draft release PR #397 is based on an older `main`, and no v1.0
-tag or image has been published. Do not merge #397, change the README status, tag or publish while the
-hold is in place. When the owner lifts it, merge current `main` into #397 (keeping the 1.0
-README/changelog), resolve the version files, then run this checklist.
+**Release hold (2026-11-20).** The owner's v1.0 hold remains in place. The 0.x release series is
+in public beta. Draft PR #397 is based on an older `main`. Do not merge #397, tag v1.0 or publish
+v1.0 until the owner lifts the hold. Then merge current `main` into #397, keep the 1.0 README and
+changelog, resolve the version files, and run this checklist.
 
 Target: `v1.0.0`, from the previous stable release tag (`PREVIOUS_TAG`, currently `v0.8.11`), with
 the image `ghcr.io/lexanderpl/assetboard` for `linux/amd64` and `linux/arm64`.
