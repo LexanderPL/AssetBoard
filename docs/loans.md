@@ -240,9 +240,6 @@ archive state happens in Settings. The schedule and charts live on their own Sch
   costs, overpayment and closing balance, with no sideways page scrolling. On a wider screen the
   table scrolls inside its own container and the row number and due date columns stay pinned
   while the other columns scroll.
-- **CSV**: **Download CSV** exports every row as machine-readable data: ISO dates, plain decimal
-  rates and amounts, comma separated, CRLF line endings, UTF-8 without a BOM. It is available to
-  viewers too.
 - **Charts**: **Balance over time** compares your configured plan with the same loan without
   overpayments, and **Monthly payments** stacks principal, interest, costs and overpayments.
   Dashed vertical lines mark rate changes, including the new rate in the tooltip. Each chart has

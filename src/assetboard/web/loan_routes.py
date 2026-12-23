@@ -10,7 +10,7 @@ from typing import cast
 from urllib.parse import urlencode
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import RedirectResponse, Response
 
@@ -63,7 +63,6 @@ from assetboard.web.loan_charts import build_loan_charts, build_scenario_chart
 from assetboard.web.loan_page import (
     scenario_presets,
     scenario_summary,
-    schedule_csv,
     schedule_page,
 )
 from assetboard.web.rendering import render_template
@@ -2217,32 +2216,6 @@ async def reference_rate_value_delete(
         + "?"
         + urlencode({"notice": "reference_value_deleted"}),
         status_code=303,
-    )
-
-
-@router.get("/loans/{loan_id}/schedule.csv", name="loan_schedule_csv")
-async def loan_schedule_csv(request: Request, ctx: CurrentContext, loan_id: UUID) -> Response:
-    data = await run_in_threadpool(
-        loan_schedule_service.loan_schedule,
-        request.app.state.session_factory,
-        ctx,
-        loan_id,
-    )
-    if data.schedule is None:
-        raise HTTPException(
-            status_code=409,
-            detail=_error(request, data.error_code),
-        )
-    content = await run_in_threadpool(schedule_csv, data.schedule)
-    filename = f"loan-schedule-{loan_id}.csv"
-    return Response(
-        content,
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-        },
     )
 
 

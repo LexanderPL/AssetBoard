@@ -1,4 +1,4 @@
-"""The F7.3 loan overview, schedule, CSV and chart page."""
+"""The F7.3 loan overview, schedule and chart page."""
 
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ def test_overview_and_schedule_page_render(owner):
     assert "data-loan-schedule" in schedule.text
     assert schedule.text.count("data-schedule-row=") == 24
     assert "data-schedule-pages" in schedule.text and "Page 1 of" in schedule.text
-    assert "data-schedule-csv" in schedule.text
+    assert "data-schedule-csv" not in schedule.text
     assert 'data-chart="line"' in schedule.text
     assert 'data-chart="loan-payments"' in schedule.text
     assert "data-loan-balance-points" in schedule.text
@@ -146,7 +146,7 @@ def test_planned_view_ignores_actuals_and_pagination_keeps_it(owner):
     assert "data-schedule-planned" in planned.text
     assert "data-schedule-actual" not in planned.text
     assert "data-actual-total" not in planned.text
-    assert "data-schedule-csv" in planned.text
+    assert "data-schedule-csv" not in planned.text
     assert re.search(r'href="[^"]*schedule_page=2[^"]*view=planned[^"]*#schedule"', planned.text)
 
 
@@ -184,25 +184,6 @@ def test_today_and_next_highlights(owner):
     )
     next_page = owner.client.get(f"/loans/{next_loan}/schedule")
     assert "data-schedule-next" in next_page.text
-
-
-def test_csv_download_is_machine_readable(owner):
-    loan_id = _create(owner)
-    response = owner.client.get(f"/loans/{loan_id}/schedule.csv")
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/csv")
-    assert "attachment" in response.headers["content-disposition"]
-    assert response.headers["cache-control"] == "no-store"
-    text = response.text
-    assert text.startswith(
-        "n,date,rate,opening,transfer,interest,principal,overpayment,"
-        "costs,total,closing,currency,recorded_overpayment\r\n"
-    )
-    assert "\r\n" in text
-    lines = text.split("\r\n")
-    assert len(lines) == 362  # header + 360 rows + trailing empty split
-    assert lines[1].endswith(",0.00")
-    assert lines[1].startswith("1,2026-02-01,5.50,300000.00,")
 
 
 def test_chart_json_has_series_baseline_and_rate_markers(owner):
@@ -245,7 +226,7 @@ def test_viewer_sees_the_schedule_and_archived_loan_keeps_it(owner):
     assert "archived" in archived.text
 
 
-def test_schedule_error_warning_and_csv_conflict(owner):
+def test_schedule_error_warning(owner):
     loan_id = _create(owner)
     with owner.db() as session, session.begin():
         session.execute(delete(LoanRateChange).where(LoanRateChange.loan_id == UUID(loan_id)))
@@ -255,8 +236,6 @@ def test_schedule_error_warning_and_csv_conflict(owner):
     assert "Schedule unavailable" in page.text
     assert "data-loan-schedule" not in page.text
     assert 'data-chart="line"' not in page.text
-    csv = owner.client.get(f"/loans/{loan_id}/schedule.csv")
-    assert csv.status_code == 409
 
 
 def test_day_count_can_be_changed_on_the_edit_page(owner):

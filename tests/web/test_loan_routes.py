@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from csv import DictReader
+import re
 from datetime import date
 from uuid import UUID
 
@@ -230,11 +230,12 @@ def test_wizard_saves_actual_365_payment_mode(
         loan_id = loan.id
     settings = owner.client.get(saved.headers["location"])
     assert f"data-actual-365-payment>{saved_mode.title()} installment<" in settings.text
-    schedule = owner.client.get(f"/loans/{loan_id}/schedule.csv")
+    schedule = owner.client.get(f"/loans/{loan_id}/schedule?schedule_page=1")
     assert schedule.status_code == 200
-    first = next(DictReader(schedule.text.splitlines()))
-    assert first["interest"] == "611.51"
-    assert first["total"] == installment.replace("€", "").replace(",", "")
+    first = re.search(r'data-schedule-row="1">.*?</tr>', schedule.text, re.DOTALL)
+    assert first is not None
+    assert "€611.51" in first.group()
+    assert installment in first.group()
 
 
 def test_edit_keeps_legacy_until_an_actual_365_mode_is_selected(owner):

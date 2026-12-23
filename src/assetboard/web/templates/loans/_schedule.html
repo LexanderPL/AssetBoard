@@ -14,7 +14,6 @@
         <a href="{{ request.url.include_query_params(view='actual') }}#schedule" class="btn {% if schedule_view == 'actual' %}border-primary bg-primary-soft text-primary-ink {% endif %}" data-schedule-view="actual"{% if schedule_view == "actual" %} aria-current="true"{% endif %}>{{ _("Actual") }}</a>
         <a href="{{ request.url.include_query_params(view='planned') }}#schedule" class="btn {% if schedule_view == 'planned' %}border-primary bg-primary-soft text-primary-ink {% endif %}" data-schedule-view="planned"{% if schedule_view == "planned" %} aria-current="true"{% endif %}>{{ _("Planned") }}</a>
       </nav>
-      <a href="{{ scoped_url(request, 'loan_schedule_csv', loan_id=loan.id) }}" class="btn" data-schedule-csv download>{{ _("Download CSV") }}</a>
     </div>
   </div>
   {% if schedule_page.rows %}
