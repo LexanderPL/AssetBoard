@@ -8,13 +8,12 @@ and tag named in that step; record the command and result in the
 
 Tracking: [#83 — F9.8 Release v1.0](https://github.com/LexanderPL/AssetBoard/issues/83).
 
-**Release hold (2026-11-20).** The owner's v1.0 hold remains in place. The 0.x release series is
-in public beta. Draft PR #397 is based on an older `main`. Do not merge #397, tag v1.0 or publish
-v1.0 until the owner lifts the hold. Then merge current `main` into #397, keep the 1.0 README and
-changelog, resolve the version files, and run this checklist.
+**Release authorization (2026-12-23).** The owner lifted the v1.0 hold. Prepare the
+Release Please candidate from current `main` and run this checklist against that candidate.
 
-Target: `v1.0.0`, from the previous stable release tag (`PREVIOUS_TAG`, currently `v0.8.11`), with
-the image `ghcr.io/lexanderpl/assetboard` for `linux/amd64` and `linux/arm64`.
+Target: `v1.0.0`, with the image `ghcr.io/lexanderpl/assetboard` for `linux/amd64` and
+`linux/arm64`. Use `v0.9.4`, the latest public beta at preparation time, for the populated
+upgrade rehearsal. Use `v0.8.2` for the separate older-schema rehearsal.
 
 F9.7 (documentation, screenshots and the i18n completeness report) is a required pre-tag step
 but is delivered by a separate change. If F9.7 is not merged, stop at step 1. This checklist
@@ -40,7 +39,7 @@ does not replace it and does not claim its checks ran.
 ## 1. Release PR and the 1.0 version
 
 Release Please is configured with `bump-patch-for-minor-pre-major`, so ordinary `feat` commits
-after 0.8.3 produce a 0.8.x release. To make the milestone release:
+on the pre-1.0 series produce a 0.x patch release. To make the milestone release:
 
 - [ ] The Release Please PR says **1.0.0** in `pyproject.toml`, `.release-please-manifest.json`,
       `uv.lock`, `docs/deployment.md` and `deploy/podman/assetboard.container`.
@@ -62,11 +61,11 @@ data directory into the test.
 ```bash
 export VERSION=1.0.0
 export IMAGE=ghcr.io/lexanderpl/assetboard
-# Previous stable release before 1.0; update if another 0.8.x ships first.
-export PREVIOUS_TAG=v0.8.11
+# Latest published version before 1.0. Update if another 0.x release ships first.
+export PREVIOUS_TAG=v0.9.4
 # Intentionally older tag for the separate forward-only migration rehearsal.
 export OLDER_SCHEMA_TAG=v0.8.2
-git checkout <release-pr-merge-commit>
+git checkout <release-please-pr-head-commit>
 docker build --build-arg VERSION=v${VERSION} -t assetboard:release-candidate .
 ```
 

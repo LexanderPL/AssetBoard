@@ -14,8 +14,8 @@ installable web app and English/Polish UI; scheduled SQLite backups and restore;
 deterministic demo workspace.
 
 The public beta is available in the [0.x releases](https://github.com/LexanderPL/AssetBoard/releases).
-Back up your data before upgrading and read the release notes for changes. The v1.0 release is
-prepared but on hold. See the [release checklist](docs/release-checklist.md).
+Back up your data before upgrading and read the release notes for changes. The first stable
+release is in preparation. See the [release checklist](docs/release-checklist.md).
 
 ## Demo, backups and limitations
 
