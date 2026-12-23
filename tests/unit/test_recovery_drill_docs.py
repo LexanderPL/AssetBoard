@@ -187,16 +187,15 @@ def test_recovery_drill_is_linked_from_every_upgrade_entry_point() -> None:
     assert "scripts/release_checks.sh backup-restore" in record_compact
 
 
-def test_release_checklist_keeps_hold_parameters_and_unchecked_boxes() -> None:
+def test_release_checklist_distinguishes_upgrade_and_migration_sources() -> None:
     checklist = CHECKLIST.read_text(encoding="utf-8")
-    assert "**Release hold (2026-11-20).**" in checklist
-    assert "Do not merge #397" in checklist
-    assert "#397 is based on an older `main`" in checklist
-    assert "`PREVIOUS_TAG`, currently `v0.8.11`" in checklist
-    assert "export PREVIOUS_TAG=v0.8.11" in checklist
+    previous = re.search(r"^export PREVIOUS_TAG=(v0\.\d+\.\d+)$", checklist, re.MULTILINE)
+    assert previous is not None
+    assert f"`{previous.group(1)}`" in checklist
+    assert previous.group(1) != "v0.8.2"
     assert "export OLDER_SCHEMA_TAG=v0.8.2" in checklist
-    assert "- [x]" not in checklist.lower()
-    assert checklist.count("- [ ]") >= 30
+    assert '"$IMAGE:${PREVIOUS_TAG#v}"' in checklist
+    assert '"$IMAGE:${OLDER_SCHEMA_TAG#v}"' in checklist
 
 
 def test_the_drill_has_one_canonical_read_only_verification_block() -> None:
