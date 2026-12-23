@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.4](https://github.com/LexanderPL/AssetBoard/compare/v0.9.3...v0.9.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **loans:** move the initial fixed rate with the loan start ([#550](https://github.com/LexanderPL/AssetBoard/issues/550)) ([3059590](https://github.com/LexanderPL/AssetBoard/commit/3059590eb4b54ac3edfcb4805f32dd28d082a113))
+* **loans:** remove the schedule CSV download ([#552](https://github.com/LexanderPL/AssetBoard/issues/552)) ([cc16522](https://github.com/LexanderPL/AssetBoard/commit/cc16522e02d1f20a8c3cf8d204f94f6788386351))
+* **ui:** align the FIRE progress bar segments ([#547](https://github.com/LexanderPL/AssetBoard/issues/547)) ([bfe5f6b](https://github.com/LexanderPL/AssetBoard/commit/bfe5f6b99bf8b68f65441558a6c44dcf8f3aa527))
+* **ui:** soften workspace accents and separate chart colors ([#549](https://github.com/LexanderPL/AssetBoard/issues/549)) ([9940f30](https://github.com/LexanderPL/AssetBoard/commit/9940f30e76c684ac027d971478449d3b52151c3a))
+
+
+### Documentation
+
+* describe AssetBoard as a public beta ([#551](https://github.com/LexanderPL/AssetBoard/issues/551)) ([644767c](https://github.com/LexanderPL/AssetBoard/commit/644767c43fbee0f5500afd89f2654e725c47ffc6))
+
 ## [0.9.3](https://github.com/LexanderPL/AssetBoard/compare/v0.9.2...v0.9.3) (2026-12-21)
 
 
