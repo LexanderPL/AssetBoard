@@ -453,6 +453,63 @@ def test_a_rate_change_cannot_push_a_target_below_the_installment(owner):
         assert len(session.scalars(select(LoanRateChange)).all()) == 1
 
 
+@pytest.mark.parametrize(
+    ("entry_path", "new_start", "expected_status"),
+    [
+        ("original", "2026-12-01", 303),
+        ("current", "2026-12-01", 303),
+        ("original", "2026-10-01", 303),
+        ("original", "2027-02-01", 400),
+        ("original", "2027-03-01", 400),
+    ],
+)
+def test_editing_a_loan_start_moves_only_its_initial_fixed_rate(
+    owner, entry_path, new_start, expected_status
+):
+    start_field = "origination_date" if entry_path == "original" else "balance_date"
+    data = _wizard_data(
+        entry_path=entry_path,
+        origination_date="",
+        current_balance="250,000.00" if entry_path == "current" else "",
+        first_payment_date="2026-12-01",
+    )
+    data[start_field] = "2026-11-01"
+    for step in (1, 2, 3):
+        assert _step(owner, data, step).status_code == 200
+    assert _step(owner, data, 4).status_code == 303
+    with owner.db() as session:
+        loan_id = session.scalars(select(Loan.id)).one()
+        initial_rate_id = session.scalars(select(LoanRateChange.id)).one()
+
+    response = owner.post(
+        f"/loans/{loan_id}/rate-changes",
+        {"effective_from": "2027-02-01", "rate_percent": "6.0"},
+    )
+    assert response.status_code == 303
+    updated = owner.post(
+        f"/loans/{loan_id}/edit",
+        {**data, start_field: new_start, "first_payment_date": "2027-04-01"},
+    )
+    assert updated.status_code == expected_status
+
+    recorded_start = date.fromisoformat(new_start if expected_status == 303 else "2026-11-01")
+    with owner.db() as session:
+        loan = session.get(Loan, loan_id)
+        assert loan is not None
+        if entry_path == "original":
+            assert loan.origination_date == recorded_start
+        else:
+            assert session.scalars(select(LoanBalanceCheckpoint.as_of)).one() == recorded_start
+        rates = session.scalars(
+            select(LoanRateChange).order_by(LoanRateChange.effective_from)
+        ).all()
+        assert [(rate.effective_from, rate.rate_bp) for rate in rates] == [
+            (recorded_start, 550),
+            (date(2027, 2, 1), 600),
+        ]
+        assert rates[0].id == initial_rate_id
+
+
 def test_edit_shows_the_regular_overpayment_and_links_to_its_settings(owner):
     loan_id = _create_original(
         owner,
