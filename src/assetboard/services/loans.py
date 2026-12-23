@@ -1637,17 +1637,34 @@ def update_loan_terms(
             raise LoanError("current_balance", "invalid_balance")
         today = ctx.clock.today(ctx.workspace.timezone)
         current_view = _load_loan_view(session, ctx, loan, today)
-        if (
-            entry == "current"
-            and balance_date is not None
-            and current_view.start_date is not None
-            and balance_date > current_view.start_date
-            and any(
-                change.effective_from < balance_date
-                for change in LoanRateChangeRepository(session, ctx).for_loan(loan.id)
+        initial_fixed_rate = None
+        rate_changes = current_view.rate_changes
+        if start != current_view.start_date and current_view.rate_mode is RateMode.FIXED:
+            # The fixed-rate wizard stores the opening rate as a row on the starting date.
+            initial_fixed_rate = next(
+                (
+                    change
+                    for change in rate_changes
+                    if change.effective_from == current_view.start_date
+                    and change.mode is RateMode.FIXED
+                ),
+                None,
             )
-        ):
+            if initial_fixed_rate is not None:
+                rate_changes = tuple(
+                    replace(change, effective_from=start)
+                    if change == initial_fixed_rate
+                    else change
+                    for change in rate_changes
+                )
+        if entry == "current" and any(change.effective_from < start for change in rate_changes):
             raise LoanError("balance_date", "starting_date_rate_change")
+        if (
+            entry == "original"
+            and start != current_view.start_date
+            and any(row.as_of < start for row in checkpoints)
+        ):
+            raise LoanError("origination_date", "checkpoint_before_start")
         reference_values = (
             ReferenceRateValueRepository(session, ctx).for_rate(rate_id)
             if rate_id is not None
@@ -1655,6 +1672,8 @@ def update_loan_terms(
         )
         proposed = replace(
             current_view,
+            start_date=start,
+            rate_changes=rate_changes,
             origination_date=wanted_origination,
             balance_date=balance_date if entry == "current" else None,
             first_payment_date=first_date,
@@ -1664,6 +1683,11 @@ def update_loan_terms(
             margin_bp=margin,
             reference_rate_values=_value_views(reference_values, today),
         )
+        if start != current_view.start_date and any(
+            not proposed.can_reconcile_on(payment.date)
+            for payment in current_view.reconciled_overpayments
+        ):
+            raise LoanError("origination_date", "reconciled_payment_before_loan_start")
         timeline = rate_timeline(proposed)
         _validate_target_terms(
             target_minor=(
@@ -1716,6 +1740,10 @@ def update_loan_terms(
             actual_365_payment_mode=payment_mode.value,
             interest_only_months=wanted_interest_only,
         )
+        if initial_fixed_rate is not None:
+            LoanRateChangeRepository(session, ctx).update(
+                initial_fixed_rate.id, effective_from=start
+            )
         _validate_rate_timeline(session, ctx, loan, first_payment_date=first_date)
         _validate_transfer_schedule(session, ctx, loan)
         _validate_current_target(session, ctx, loan)

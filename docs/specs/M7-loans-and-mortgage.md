@@ -628,6 +628,8 @@ period ends I want to add that switch without recreating the loan.
 **Acceptance**
 - A rate change can start either a **fixed** segment (`rate_bp`) or a **variable** segment
   (`reference_rate_id` + `margin_bp`). The initial loan rate is the first segment.
+  An initial fixed rate entered on the loan's starting date follows that date when the terms
+  are edited. Later rate changes keep their dates.
 - Rate changes may be added to any active loan, in either direction and more than once; the
   fixed↔variable switch is no longer restricted by `rate_mode` after creation.
 - A variable segment uses the latest reference value on or before its start date, then every
