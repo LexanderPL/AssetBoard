@@ -6,13 +6,14 @@ was saved, where the money went, and later how net worth and the portfolio grew.
 **Exit criteria (Phase A and B):** for any range of years a member sees income vs expenses and
 the savings rate per month and per year, expenses by category over time, and net worth and
 portfolio value over the same range, with figures that match the month summaries of F2.4 and the
-existing module series exactly. Phase A shipped in v1.0; Phase B shipped after 1.0 on
-2026-11-19, reusing the Net worth Summary and Investments Performance services.
+existing module series exactly. Both phases are included in v1.0. Phase B was implemented
+before the stable release in PR #402, reusing the Net worth Summary and Investments
+Performance services.
 
 Owner decision, 2026-10-25. The milestone number only follows M9; it is not scheduled after it.
 **Phase A depends on M2 only** (and should follow F2.7, whose chart conventions it reuses) and
 can ship before M5/M6 in any minor release. Phase B features depend on the milestones named in
-each feature and shipped after 1.0 on 2026-11-19.
+each feature.
 
 Every agent prompt starts with: *"Follow the standard workflow in docs/specs/00-overview.md §8 (plan first, wait for my go)."*
 

@@ -44,8 +44,7 @@ Running it again with the same version changes nothing and does not restart the 
 
 ## Install from a release
 
-Release files for the native install are attached to every GitHub release after 0.3.0. Until
-the first such release, use [From a git checkout](#from-a-git-checkout).
+Release files for the native install are attached to each current GitHub release.
 
 Pick the version from the [releases page](https://github.com/LexanderPL/AssetBoard/releases),
 then, as root (`sudo -i`):
@@ -76,9 +75,9 @@ user:
 ```bash
 git clone https://github.com/LexanderPL/AssetBoard.git
 cd AssetBoard
-git checkout v0.3.0                     # or stay on main for the development version
+git checkout v1.0.0                     # or stay on main for the development version
 deploy/build-release.sh ~/assetboard-release
-sudo ~/assetboard-release/install-debian.sh --version 0.3.0 \
+sudo ~/assetboard-release/install-debian.sh --version 1.0.0 \
   --release-url "file://$HOME/assetboard-release"
 ```
 

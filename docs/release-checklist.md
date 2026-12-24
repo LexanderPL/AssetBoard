@@ -1,6 +1,6 @@
 # Release checklist — v1.0.0
 
-**Status: prepared, not executed.** This document and the scripts it names do not create a
+**Status: v1.0.0 published and verified on 2026-12-24 (UTC).** This document and the scripts it names do not create a
 tag, publish an image, merge a release PR or upload release assets. Those are operator steps,
 marked **operator** below. Do not tick a box until the command has been run against the image
 and tag named in that step; record the command and result in the
@@ -21,19 +21,19 @@ does not replace it and does not claim its checks ran.
 
 ## 0. Before the release PR
 
-- [ ] F9.9 (phone layout pass) and F9.10 (installable web app) are merged on `main`.
-- [ ] F9.7 is merged: user docs, demo-data screenshots and the translation completeness report
+- [x] F9.9 (phone layout pass) and F9.10 (installable web app) are merged on `main`.
+- [x] F9.7 is merged: user docs, demo-data screenshots and the translation completeness report
       are present. Record the reported Polish coverage; v1.0 requires at least 95% for
       user-facing strings.
-- [ ] The working tree is clean and `main` is at the commit to release.
-- [ ] `TMPDIR=$(mktemp -d) PYTEST_WORKERS=2 make check` passes.
-- [ ] `ASSETBOARD_RUN_BROWSER_TESTS=1 TMPDIR=$(mktemp -d) \
+- [x] The working tree is clean and `main` is at the commit to release.
+- [x] `TMPDIR=$(mktemp -d) PYTEST_WORKERS=2 make check` passes.
+- [x] `ASSETBOARD_RUN_BROWSER_TESTS=1 TMPDIR=$(mktemp -d) \
       uv run pytest tests/browser -q -n 1 --no-cov` passes.
-- [ ] The Security workflow is green: the pip-audit high/critical gate, the third-party notice
+- [x] The Security workflow is green: the pip-audit high/critical gate, the third-party notice
       freshness check and the weekly image scan have no unresolved finding. A known,
       unfixed base-image advisory may stay visible without blocking; record it in the release
       notes if it is still present.
-- [ ] `CHANGELOG.md` has been read. The release PR's notes are user-facing: remove internal
+- [x] `CHANGELOG.md` has been read. The release PR's notes are user-facing: remove internal
       churn, keep breaking changes and required actions, and link the upgrade section.
 
 ## 1. Release PR and the 1.0 version
@@ -41,13 +41,13 @@ does not replace it and does not claim its checks ran.
 Release Please is configured with `bump-patch-for-minor-pre-major`, so ordinary `feat` commits
 on the pre-1.0 series produce a 0.x patch release. To make the milestone release:
 
-- [ ] The Release Please PR says **1.0.0** in `pyproject.toml`, `.release-please-manifest.json`,
+- [x] The Release Please PR says **1.0.0** in `pyproject.toml`, `.release-please-manifest.json`,
       `uv.lock`, `docs/deployment.md` and `deploy/podman/assetboard.container`.
-- [ ] If it proposes 0.8.x instead, land a conventional commit on `main` with the footer
+- [x] If it proposes 0.8.x instead, land a conventional commit on `main` with the footer
       `Release-As: 1.0.0` (for example `chore: release 1.0.0` plus that footer). Let Release
       Please rebuild the PR; do not hand-edit its generated version files.
-- [ ] Review the generated `CHANGELOG.md` entry and the release-please PR diff.
-- [ ] Confirm `release-please-config.json` still updates all five version locations
+- [x] Review the generated `CHANGELOG.md` entry and the release-please PR diff.
+- [x] Confirm `release-please-config.json` still updates all five version locations
       (`pyproject.toml`, `.release-please-manifest.json`, `uv.lock`, `docs/deployment.md`,
       `deploy/podman/assetboard.container`) and that `deploy/build-release.sh` still builds the
       wheel, requirements, CycloneDX SBOM, `THIRD_PARTY_LICENSES`, systemd unit, env example,
@@ -69,7 +69,7 @@ git checkout <release-please-pr-head-commit>
 docker build --build-arg VERSION=v${VERSION} -t assetboard:release-candidate .
 ```
 
-- [ ] Fresh install from the candidate through Compose:
+- [x] Fresh install from the candidate through Compose:
 
   ```bash
   scripts/release_checks.sh fresh-install assetboard:release-candidate
@@ -79,7 +79,7 @@ docker build --build-arg VERSION=v${VERSION} -t assetboard:release-candidate .
   checks `/healthz`, `/readyz`, `/setup`, the signed-in home page and the F9.10 manifest,
   service worker and icons, then removes its disposable project and volume.
 
-- [ ] Upgrade a populated database from the previous release:
+- [x] Upgrade a populated database from the previous release:
 
   ```bash
   scripts/release_checks.sh upgrade "$IMAGE:${PREVIOUS_TAG#v}" assetboard:release-candidate
@@ -89,7 +89,7 @@ docker build --build-arg VERSION=v${VERSION} -t assetboard:release-candidate .
   candidate opens the same disposable volume. The script signs in, compares key business-table
   row counts, a content digest of the financial tables and the Alembic revision.
 
-- [ ] Backup/restore round trip:
+- [x] Backup/restore round trip:
 
   ```bash
   scripts/release_checks.sh backup-restore assetboard:release-candidate
@@ -103,7 +103,7 @@ docker build --build-arg VERSION=v${VERSION} -t assetboard:release-candidate .
   [#83](https://github.com/LexanderPL/AssetBoard/issues/83), not a substitute for these v1.0
   rows.
 
-- [ ] Forward-only migrations on a copy of demo data. Keep this older-schema rehearsal separate
+- [x] Forward-only migrations on a copy of demo data. Keep this older-schema rehearsal separate
       from the previous-release upgrade above: use `OLDER_SCHEMA_TAG`, whose schema predates the
       newest migration, not the immediately previous tag when both already share a revision:
 
@@ -116,7 +116,7 @@ docker build --build-arg VERSION=v${VERSION} -t assetboard:release-candidate .
   starts the older image against the upgraded copy, requires `schema_newer` and verifies the
   revision and the financial row counts and contents did not change.
 
-- [ ] The Docker metadata tag policy is unchanged and produces the expected tags for
+- [x] The Docker metadata tag policy is unchanged and produces the expected tags for
       `v1.0.0`:
 
   ```bash
@@ -131,7 +131,7 @@ docker build --build-arg VERSION=v${VERSION} -t assetboard:release-candidate .
   `docker/metadata-action` output with the same helper before it pushes, so a dropped or extra
   tag fails the build. Stable 0.x tags still omit the major-only tag.
 
-- [ ] **Operator:** decide the GitHub release notes now: upgrade notes, required actions,
+- [x] **Operator:** decide the GitHub release notes now: upgrade notes, required actions,
       backup reminder, known advisories, digest and the statement that downgrading requires a
       restored backup.
 
@@ -139,9 +139,9 @@ docker build --build-arg VERSION=v${VERSION} -t assetboard:release-candidate .
 
 This is the only step that creates the release. It is deliberately outside this change.
 
-- [ ] **Operator:** merge the Release Please PR.
-- [ ] **Operator:** Release Please creates tag `v1.0.0` and the GitHub release.
-- [ ] **Operator:** the Docker workflow publishes the multi-arch image and the Release Please
+- [x] **Operator:** merge the Release Please PR.
+- [x] **Operator:** Release Please creates tag `v1.0.0` and the GitHub release.
+- [x] **Operator:** the Docker workflow publishes the multi-arch image and the Release Please
       workflow attaches the native-install files. If either job fails, do not announce the
       release; fix forward with a patch release (or, only with release-manager approval, delete
       the broken release and tag and retry).
@@ -153,14 +153,14 @@ install, the previous-release upgrade, the older-tag migration check, the backup
 trip and the tag/manifest checks; the commands are also here so an operator can repeat and
 record them.
 
-- [ ] Pull the exact version tag and run the same fresh-install check:
+- [x] Pull the exact version tag and run the same fresh-install check:
 
   ```bash
   docker pull "$IMAGE:$VERSION"
   scripts/release_checks.sh fresh-install "$IMAGE:$VERSION"
   ```
 
-- [ ] Confirm the published image carries the version label, not a local build:
+- [x] Confirm the published image carries the version label, not a local build:
 
   ```bash
   docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' \
@@ -171,17 +171,17 @@ record them.
 
 ## 5. Upgrade from the previous tag with a populated database
 
-- [ ] Upgrade the previous release's published image with its real tag:
+- [x] Upgrade the previous release's published image with its real tag:
 
   ```bash
   scripts/release_checks.sh upgrade "$IMAGE:${PREVIOUS_TAG#v}" "$IMAGE:$VERSION"
   ```
 
-- [ ] Record the before/after Alembic revisions printed by the script. If they are equal,
+- [x] Record the before/after Alembic revisions printed by the script. If they are equal,
       record that no migration was pending between `${PREVIOUS_TAG#v}` and `$VERSION`; the
       forward-only check in step 6 still exercises the migration path with the older tag
       (`OLDER_SCHEMA_TAG`).
-- [ ] The script signs in with the original account after the upgrade and compares the data
+- [x] The script signs in with the original account after the upgrade and compares the data
       rows; it removes the container on exit. To click through the pages yourself, rerun with
       `--keep`:
 
@@ -195,7 +195,7 @@ record them.
 
 ## 6. Migrations forward-only on a copy of demo data
 
-- [ ] Run the separate migration rehearsal with `OLDER_SCHEMA_TAG`, an older tag that predates
+- [x] Run the separate migration rehearsal with `OLDER_SCHEMA_TAG`, an older tag that predates
       the newest migration:
 
   ```bash
@@ -203,38 +203,38 @@ record them.
     --require-migration
   ```
 
-- [ ] The script must print the applied revision range, `schema_newer` from the older image,
+- [x] The script must print the applied revision range, `schema_newer` from the older image,
       and unchanged financial rows/contents and revision after the older image is stopped.
-- [ ] No command in this checklist runs `alembic downgrade` against a real database. A
+- [x] No command in this checklist runs `alembic downgrade` against a real database. A
       downgrade is not a supported release path; roll back by restoring the backup taken before
       the upgrade.
 
 ## 7. Multi-arch image and tag verification
 
-- [ ] Verify that `1.0.0`, `1.0`, `1`, and `latest` exist, resolve to the same manifest digest
+- [x] Verify that `1.0.0`, `1.0`, `1`, and `latest` exist, resolve to the same manifest digest
       and both carry `linux/amd64` and `linux/arm64`:
 
   ```bash
   scripts/release_checks.sh verify-tags "$IMAGE" v1.0.0
   ```
 
-- [ ] Inspect the manifest list once by hand and record the digest in the release notes:
+- [x] Inspect the manifest list once by hand and record the digest in the release notes:
 
   ```bash
   docker buildx imagetools inspect "$IMAGE:$VERSION"
   ```
 
-- [ ] The prerelease rule is unchanged: `v1.0.0-rc.1` would publish only `1.0.0-rc.1` and must
+- [x] The prerelease rule is unchanged: `v1.0.0-rc.1` would publish only `1.0.0-rc.1` and must
       not move `latest`. Stable 0.x tags never publish a major-only tag.
 
 ## 8. Security scan, SBOM and release assets
 
-- [ ] The tag's Docker workflow passed the fixed HIGH/CRITICAL Trivy gate on both the amd64 and
+- [x] The tag's Docker workflow passed the fixed HIGH/CRITICAL Trivy gate on both the amd64 and
       native arm64 images. The non-blocking full report may still show unfixed advisories;
       record them in the release notes if they affect users.
-- [ ] The Security workflow passed the pip-audit high/critical gate and
+- [x] The Security workflow passed the pip-audit high/critical gate and
       `make licenses-check` on the release commit.
-- [ ] The published manifest carries the BuildKit attestation. This command must find at least
+- [x] The published manifest carries the BuildKit attestation. This command must find at least
       one `attestation-manifest` entry:
 
   ```bash
@@ -242,11 +242,11 @@ record them.
     | python3 -c 'import json,sys; d=json.load(sys.stdin); ms=d["manifest"]["manifests"]; assert any((m.get("annotations") or {}).get("vnd.docker.reference.type") == "attestation-manifest" for m in ms), "no SBOM/provenance attestation"'
   ```
 
-- [ ] The GitHub release has every file produced by `deploy/build-release.sh`, including the
+- [x] The GitHub release has every file produced by `deploy/build-release.sh`, including the
       wheel, hash-locked requirements, CycloneDX `*-sbom.cdx.json`, `THIRD_PARTY_LICENSES`,
       `SHA256SUMS`, the systemd unit, env example and install script. The release workflow
       verifies the upload; confirm it in the job log.
-- [ ] Download the assets to a scratch directory and verify them independently:
+- [x] Download the assets to a scratch directory and verify them independently:
 
   ```bash
   ASSETBOARD_ASSET_DIR=$(mktemp -d)
@@ -255,31 +255,31 @@ record them.
   python3 -c 'import json,glob,sys; [json.load(open(p, encoding="utf-8")) for p in glob.glob(sys.argv[1] + "/*-sbom.cdx.json")]' "$ASSETBOARD_ASSET_DIR"
   ```
 
-- [ ] The release files are attached to the release for `v1.0.0`, not to an older tag.
+- [x] The release files are attached to the release for `v1.0.0`, not to an older tag.
 
 ## 9. Notes, documentation, screenshots and i18n
 
-- [ ] The GitHub release body contains upgrade notes: back up the database and `secret_key`
+- [x] The GitHub release body contains upgrade notes: back up the database and `secret_key`
       before upgrading. Migrations run at startup, and `/readyz` reports when they finish.
       An older image cannot read a database after it migrates to a schema revision that image
       does not recognize. AssetBoard 0.8.2 and earlier predate the rehearsal schema revision.
       Check the revisions printed by the release checks. Roll back by restoring the backup.
-- [ ] `docs/deployment.md` has the 1.0 upgrade notes and the image-tag rule. `README.md` and the
+- [x] `docs/deployment.md` has the 1.0 upgrade notes and the image-tag rule. `README.md` and the
       install pages point at the current release.
-- [ ] F9.7's screenshot script has been run against the demo data in light/dark and
+- [x] F9.7's screenshot script has been run against the demo data in light/dark and
       desktop/mobile, and the committed images match the script output.
-- [ ] F9.7's translation report shows Polish at or above 95% for user-facing strings, with no
+- [x] F9.7's translation report shows Polish at or above 95% for user-facing strings, with no
       empty or fuzzy entries for strings that ship in v1.0. The catalogs compile
       (`make i18n-compile`) and the CI freshness check passes.
-- [ ] The demo builder still seeds every module (including loans and FIRE) and
+- [x] The demo builder still seeds every module (including loans and FIRE) and
       `assetboard demo-seed` remains runnable in the release image.
 
 ## 10. Final record and hand-off
 
-- [ ] Fill the execution record below with the exact commands, image digest, tag and date.
-- [ ] **Operator:** confirm the GitHub release is published, the package visibility allows the
+- [x] Fill the execution record below with the exact commands, image digest, tag and date.
+- [x] **Operator:** confirm the GitHub release is published, the package visibility allows the
       intended users to pull it, and the release notes link to this checklist.
-- [ ] **Operator:** announce the release. If any post-publish check failed, do not announce;
+- [x] **Operator:** announce the release. If any post-publish check failed, do not announce;
       record the failure and fix forward.
 
 ## Execution record
@@ -289,24 +289,24 @@ reason.
 
 | # | Check | Command or evidence | Result | Date / operator |
 | --- | --- | --- | --- | --- |
-| 0 | Unit, browser and security checks | `make check`, browser pytest, Security workflow |  |  |
-| 1 | Release PR is 1.0.0 | PR link, version files diff |  |  |
-| 2 | Candidate fresh install | `release_checks.sh fresh-install assetboard:release-candidate` |  |  |
-| 2 | Candidate upgrade from previous stable release (`PREVIOUS_TAG`) | `release_checks.sh upgrade …` |  |  |
-| 2 | Candidate backup/restore | `release_checks.sh backup-restore …` |  |  |
-| 2 | Candidate forward-only migration | `release_checks.sh upgrade … --require-migration` |  |  |
-| 3 | Tag and publish | Release Please run, Docker workflow run |  |  |
-| 4 | Published fresh install | `release_checks.sh fresh-install "$IMAGE:$VERSION"` |  |  |
-| 5 | Published upgrade from previous tag | `release_checks.sh upgrade …` |  |  |
-| 6 | Published forward-only migration from `OLDER_SCHEMA_TAG` | `release_checks.sh upgrade "${OLDER_SCHEMA_TAG#v}" … --require-migration` |  |  |
-| 7 | Tags and multi-arch manifests | `release_checks.sh verify-tags …`, digest |  |  |
-| 8 | Trivy, pip-audit, SBOM, assets | Workflow runs, `sha256sum --check` |  |  |
-| 9 | Notes, docs, screenshots, i18n | Links and F9.7 report |  |  |
-| 10 | Operator release hand-off | Release URL, package visibility |  |  |
+| 0 | Unit, browser and security checks | [Candidate CI](https://github.com/LexanderPL/AssetBoard/actions/runs/51470683682), [release Security](https://github.com/LexanderPL/AssetBoard/actions/runs/51474747842). Local `PYTEST_WORKERS=2 make check`, 6,971 passed, 72 skipped, and Alembic clean. | Passed | 2026-12-24, UTC |
+| 1 | Release PR is 1.0.0 | [#554](https://github.com/LexanderPL/AssetBoard/pull/554), candidate `ff474b1`. Tagged tree identical to the candidate. | Passed | 2026-12-24, UTC |
+| 2 | Candidate fresh install | `scripts/release_checks.sh fresh-install assetboard:release-candidate-1-0` | Passed | 2026-12-24, UTC |
+| 2 | Candidate upgrade from v0.9.4 | `scripts/release_checks.sh upgrade ghcr.io/lexanderpl/assetboard:0.9.4 assetboard:release-candidate-1-0`. Same revision, `0077_accent_reference_palette`. | Passed | 2026-12-24, UTC |
+| 2 | Candidate backup/restore | `scripts/release_checks.sh backup-restore assetboard:release-candidate-1-0`. Database contents and key match. | Passed | 2026-12-24, UTC |
+| 2 | Candidate forward-only migration | `scripts/release_checks.sh upgrade ghcr.io/lexanderpl/assetboard:0.8.2 assetboard:release-candidate-1-0 --require-migration`. Upgraded from `0070_f91_home_preferences` to `0077_accent_reference_palette`. The old image refused the upgraded database. | Passed | 2026-12-24, UTC |
+| 3 | Tag and publish | [Release Please and Docker](https://github.com/LexanderPL/AssetBoard/actions/runs/51474748004) | Passed | 2026-12-24, UTC |
+| 4 | Published fresh install | [Published-image checks](https://github.com/LexanderPL/AssetBoard/actions/runs/51474748004/job/159074636722). Repeated independently from the public image; OCI version label is `1.0.0`. | Passed | 2026-12-24, UTC |
+| 5 | Published upgrade from v0.9.4 | [Published-image checks](https://github.com/LexanderPL/AssetBoard/actions/runs/51474748004/job/159074636722) | Passed | 2026-12-24, UTC |
+| 6 | Published forward-only migration from v0.8.2 | [Published-image checks](https://github.com/LexanderPL/AssetBoard/actions/runs/51474748004/job/159074636722) | Passed | 2026-12-24, UTC |
+| 7 | Tags and multi-arch manifests | `scripts/release_checks.sh verify-tags ghcr.io/lexanderpl/assetboard v1.0.0` and independent `docker buildx imagetools inspect` of each tag. | Passed | 2026-12-24, UTC |
+| 8 | Trivy, pip-audit, SBOM, assets | [Release workflow](https://github.com/LexanderPL/AssetBoard/actions/runs/51474748004), [Security](https://github.com/LexanderPL/AssetBoard/actions/runs/51474747842), public OCI attestations, `gh release download v1.0.0` and `sha256sum --check --strict SHA256SUMS`. All seven checksums pass. CycloneDX SBOM has 53 components. | Passed | 2026-12-24, UTC |
+| 9 | Notes, docs, screenshots, i18n | [#553](https://github.com/LexanderPL/AssetBoard/pull/553) refreshed 40 screenshots from synthetic demo data. `make i18n-check`: Polish 3,895/3,895, zero missing or fuzzy. [Release notes](https://github.com/LexanderPL/AssetBoard/releases/tag/v1.0.0) link upgrade instructions. | Passed | 2026-12-24, UTC |
+| 10 | Operator release hand-off | GitHub release public, GHCR pull verified, upgrade notes and OCI digest published. | Passed | 2026-12-24, UTC |
 
-Manifest digest: `sha256:________________`
+Manifest digest: `sha256:dc0b009987bbaff7d3a47e692706993b44c45124ad6d404e5125c873f103b43a`
 
-Release URL: `________________`
+Release URL: [AssetBoard v1.0.0](https://github.com/LexanderPL/AssetBoard/releases/tag/v1.0.0)
 
 ## Recovery drill record
 

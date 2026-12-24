@@ -440,13 +440,12 @@ existing dependencies are insufficient), update the lockfile, and run `make lice
 locked runtime dependency set changed so `THIRD_PARTY_LICENSES` stays fresh. New vendored assets
 follow [the vendor README](../src/assetboard/static/vendor/README.md).
 
-### Release hold
+### Stable releases
 
-The 0.x series is in public beta. The v1.0 release hold remains in place. Keep release PR
-[#397](https://github.com/LexanderPL/AssetBoard/pull/397) in draft and coordinate v1.0 readiness
-with [issue #83](https://github.com/LexanderPL/AssetBoard/issues/83). When the owner lifts the hold,
-follow the [release checklist](release-checklist.md), including merging current `main` into #397
-and resolving the version files before running its checks.
+The first stable release is [v1.0.0](https://github.com/LexanderPL/AssetBoard/releases/tag/v1.0.0).
+See [issue #83](https://github.com/LexanderPL/AssetBoard/issues/83) and the
+[release checklist](release-checklist.md#execution-record) for its execution record. Rehearse
+future releases with the checks below and review the generated Release Please PR before tagging.
 
 ### Upgrade and migration rehearsal
 
