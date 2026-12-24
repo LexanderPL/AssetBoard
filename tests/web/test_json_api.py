@@ -217,3 +217,15 @@ def test_closed_month_and_live_fire_results(owner: OwnerApp) -> None:
     result = owner.client.get("/api/v1/fire/results", headers=headers)
     assert result.status_code == 200, result.text
     assert set(result.json()) == {"projection", "blocks"}
+
+
+def test_api_middleware_errors_are_json(owner: OwnerApp) -> None:
+    headers = _issue(owner)
+    path = "/api/v1/transactions"
+    origin = owner.client.post(path, headers=headers | {"Origin": "https://other.example"}, json={})
+    assert (origin.status_code, origin.json()["detail"]) == (403, "origin_refused")
+    body_limit = owner.app.state.settings.max_request_bytes
+    oversized = owner.client.post(
+        path, headers=headers | {"Content-Length": str(body_limit + 1)}, content=b"{}"
+    )
+    assert (oversized.status_code, oversized.json()["detail"]) == (413, "body_too_large")
