@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/LexanderPL/AssetBoard/compare/v0.9.4...v1.0.0) (2026-12-24)
+
+
+### Miscellaneous Chores
+
+* prepare the 1.0.0 release ([1cc762f](https://github.com/LexanderPL/AssetBoard/commit/1cc762fe65c1e8433d5d4ca9e7bd1ba80db4c208))
+
 ## [0.9.4](https://github.com/LexanderPL/AssetBoard/compare/v0.9.3...v0.9.4) (2026-12-23)
 
 
