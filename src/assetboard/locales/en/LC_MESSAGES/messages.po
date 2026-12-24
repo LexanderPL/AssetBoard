@@ -4125,6 +4125,12 @@ msgstr ""
 msgid "This email address cannot be registered."
 msgstr ""
 
+msgid "Choose Automatic, Plan or Record."
+msgstr ""
+
+msgid "Keep the date and status of a payment linked to an occurrence."
+msgstr ""
+
 msgid ""
 "Enter a day of the month (1-31) or a date such as 2026-10-07 or "
 "07.10.2026."
@@ -4666,6 +4672,11 @@ msgid "Review"
 msgstr ""
 
 msgid ""
+"This entry became a plan. Edit the plan and choose Record to bring it "
+"back."
+msgstr ""
+
+msgid ""
 "This month is closed. Its entries and planned values cannot change until "
 "an owner reopens it."
 msgstr ""
@@ -4685,11 +4696,6 @@ msgid ""
 msgstr ""
 
 msgid "Too late to undo: the entry stays deleted."
-msgstr ""
-
-msgid ""
-"This entry was dated in the future, so it became a plan. Edit the plan's "
-"date to today or earlier to bring it back."
 msgstr ""
 
 msgid "This occurrence is no longer pending."
@@ -11329,6 +11335,16 @@ msgid ""
 "minutes."
 msgstr ""
 
+msgid "Entry mode"
+msgstr ""
+
+msgctxt "entry action"
+msgid "Plan"
+msgstr ""
+
+msgid "Record"
+msgstr ""
+
 #, python-format
 msgid "Showing %(name)s only (%(num)d entry)."
 msgid_plural "Showing %(name)s only (%(num)d entries)."
@@ -11342,6 +11358,9 @@ msgid "Day"
 msgstr ""
 
 msgid "Earlier descriptions"
+msgstr ""
+
+msgid "Future date"
 msgstr ""
 
 msgid "from investment income"
@@ -16006,5 +16025,12 @@ msgstr ""
 #~ msgstr ""
 
 #~ msgid "Add entry"
+#~ msgstr ""
+
+#~ msgid ""
+#~ "This entry was dated in the "
+#~ "future, so it became a plan. Edit"
+#~ " the plan's date to today or "
+#~ "earlier to bring it back."
 #~ msgstr ""
 

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros/entry_mode.html" import entry_mode with context %}
 {% from "macros/components.html" import csrf_input, row_menu with context %}
 {% set input_class = "form-control w-full px-2.5 py-1.5" %}
 {% set button_class = "btn" %}
@@ -217,6 +218,7 @@
     <form method="post" action="{{ scoped_url(request, 'upcoming_one_time_update', occurrence_id=occurrence.id) }}" class="mt-4 grid gap-4 sm:grid-cols-2" data-one-time-form>
       {{ csrf_input() }}
       {{ one_time_fields("edit-" ~ occurrence.id, values, edit_errors if editing_this else {}) }}
+      <div class="sm:col-span-2">{{ entry_mode(values.get("mode", "auto"), identifier="edit-" ~ occurrence.id) }}</div>
       <div class="flex flex-wrap items-center gap-2 sm:col-span-2">
         <button type="submit" class="btn-primary">{{ _("Save") }}</button>
         <a href="{{ page_url() }}" data-dialog-close class="{{ button_class }}">{{ _("Cancel") }}</a>

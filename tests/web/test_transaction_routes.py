@@ -41,6 +41,8 @@ PART_A_CODES = {
     "category_kind_mismatch",
     "category_archived",
     "invalid_direction",
+    "invalid_entry_mode",
+    "occurrence_owns_entry_date",
 }
 
 
@@ -196,18 +198,43 @@ def test_a_future_dated_tombstone_has_no_undo_toast(ledger: OwnerApp) -> None:
                 description="Future",
                 description_key="future",
                 source="manual",
+                deleted_at=ledger.app.state.clock.now(),
             )
         )
-    token = ledger.token(PAGE)
-    response = ledger.client.post(
-        f"/m/2026-10/transactions/{row_id}/delete",
-        data={"csrf_token": token},
-        headers={"HX-Request": "true"},
-        follow_redirects=False,
-    )
-    assert response.status_code == 200
-    assert "data-toast-strict" not in response.text
-    assert "data-toast-undo" not in response.text
+    assert "data-deleted-notice" not in _page(ledger, f"{PAGE}?deleted={row_id}")
+    undo = _htmx(ledger, f"{MONTH}/transactions/{row_id}/undo")
+    assert undo.status_code == 409
+
+
+def test_explicit_plan_on_past_date_has_only_a_pending_occurrence(ledger: OwnerApp) -> None:
+    food = _category(ledger, "Food")
+    response = _add(ledger, _form(food, "7", mode="plan"))
+    assert response.status_code == 303
+    assert "notice=planned" in response.headers["location"]
+    assert not _rows(ledger)
+    with ledger.db() as session:
+        (occurrence,) = session.scalars(select(ScheduledOccurrence)).all()
+        assert occurrence.due_date == date(2026, 10, 7)
+        assert occurrence.status == "pending"
+
+
+def test_explicit_future_record_can_be_undone_after_deletion(ledger: OwnerApp) -> None:
+    food = _category(ledger, "Food")
+    month = "/m/2026-12"
+    response = _add(ledger, _form(food, "24", mode="record"), month)
+    assert response.status_code == 303
+    assert "notice=transaction_added" in response.headers["location"]
+    (row,) = _rows(ledger)
+    assert row.date == date(2026, 12, 24)
+    assert "Future date" in _page(ledger, "/transactions/2026-12")
+    with ledger.db() as session:
+        assert not session.scalars(select(ScheduledOccurrence)).all()
+    deleted = _htmx(ledger, f"{month}/transactions/{row.id}/delete", month=month)
+    assert deleted.status_code == 200
+    assert "data-toast-undo" in deleted.text
+    undone = _htmx(ledger, f"{month}/transactions/{row.id}/undo", month=month)
+    assert undone.status_code == 200
+    assert "Entry restored." in undone.text
 
 
 def test_a_future_dated_entry_is_planned_as_a_one_time_item(ledger: OwnerApp) -> None:
@@ -667,14 +694,16 @@ def test_a_posted_recurring_payment_cannot_be_moved_to_a_future_date(
         )
 
 
-def test_undo_of_a_converted_entry_is_refused(ledger: OwnerApp) -> None:
+@pytest.mark.parametrize(("day", "mode"), [("2026-12-24", "auto"), ("2026-10-07", "plan")])
+def test_undo_of_a_converted_entry_is_refused(ledger: OwnerApp, day: str, mode: str) -> None:
     food = _category(ledger, "Food")
     _add(ledger, _form(food, description="Christmas gifts"))
     row_id = _id(ledger, "Christmas gifts")
     converted = ledger.post(
         f"{MONTH}/transactions/{row_id}",
         {
-            "day": "2026-12-24",
+            "day": day,
+            "mode": mode,
             "amount": "12.50",
             "description": "Christmas gifts",
             "category_id": str(food),
@@ -685,7 +714,7 @@ def test_undo_of_a_converted_entry_is_refused(ledger: OwnerApp) -> None:
     response = ledger.post(f"{MONTH}/transactions/{row_id}/undo", token_from=MONTH)
     assert response.headers["location"] == f"{PAGE}?error=undo_future_dated"
     page = _page(ledger, f"{PAGE}?error=undo_future_dated")
-    assert "This entry was dated in the future, so it became a plan." in page
+    assert "This entry became a plan." in page
     htmx = _htmx(ledger, f"{MONTH}/transactions/{row_id}/undo")
     assert htmx.status_code == 409
     assert "Cannot undo this entry" in htmx.text

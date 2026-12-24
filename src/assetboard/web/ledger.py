@@ -58,6 +58,10 @@ FALLBACK_ERROR = _("The change could not be made. Reload the page and try again.
 
 # One message per error code of ``services.transactions.InvalidTransaction`` (part A).
 FIELD_ERRORS: dict[str, str] = {
+    "invalid_entry_mode": _("Choose Automatic, Plan or Record."),
+    "occurrence_owns_entry_date": _(
+        "Keep the date and status of a payment linked to an occurrence."
+    ),
     "invalid_date": _(
         "Enter a day of the month (1-31) or a date such as 2026-10-07 or 07.10.2026."
     ),

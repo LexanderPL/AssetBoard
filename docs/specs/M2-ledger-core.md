@@ -66,7 +66,7 @@ Tests: service rules (kind change blocked when used), role checks, tenant isolat
 - Direction must match category kind (an income category cannot be used in the expense table).
 - Closed months are read-only (F2.5). Viewers see no entry row.
 - Writes create `AuditEvent`s.
-- **A future date is a plan on every path (issue #164, owner decision of 2026-11-04).** Adding
+- **Automatic mode plans future dates (issue #164).** Adding
   an entry dated after today plans it (see M3); editing an existing entry to such a date makes
   the same one-time plan in the same write (the posted row is soft-deleted with the edited
   values), and the page answers like creation. A transaction recorded from a recurring
@@ -186,7 +186,7 @@ Tests: service rules (kind change blocked when used), role checks, tenant isolat
   the amount went into the day (the intermittent F2.2 browser failure). No style depends on the
   settling classes.
 
-**As built: a future date is a plan on every path (issue #164, owner decision of 2026-11-04)**
+**Automatic date rule (issue #164)**
 - **Editing to a future date plans.** Changing an existing entry's date to after today
   (workspace time zone, injected Clock) no longer saves a future-dated transaction. In the same
   write the row is updated with the submitted values, soft-deleted, and replaced by the one-time
@@ -198,8 +198,8 @@ Tests: service rules (kind change blocked when used), role checks, tenant isolat
   `?notice=outside_filter_planned` when the category filter hides it, the HTMX status line
   "Entry planned." and `data-autofocus` on the entry day. A future edit needs a description
   (`description_required_for_plan`) and an active category (`category_archived`), as creation
-  does. Audit: `transaction.deleted` with the standard data keys (the edited values, never the
-  description) and `scheduled.created`.
+  does. Audit: `transaction.deleted` with the edited values and `entry_mode=plan`, and
+  `scheduled.created`.
 - **A payment posted from a recurring item cannot be moved into the future.** Its date belongs
   to its occurrence (`source` `recurring` / `recurring_auto`), and planning it would count the
   amount twice in Expected (the rule already has its own future occurrence). The edit is refused
@@ -208,10 +208,9 @@ Tests: service rules (kind change blocked when used), role checks, tenant isolat
   the same row while keeping its date today or in the past works as before.
 - **Undoing a conversion is refused.** The soft-deleted row is a plan's tombstone, not a posted
   entry: `undo_delete` raises `UndoFutureDated` (the row stays deleted) and `pending_undo`
-  returns `None`, so no Undo toast or no-JavaScript Undo form offers it. The real undo is editing
-  the plan's date back to today or earlier; the reverse conversion in M3 posts a manual
-  transaction. The guard applies to every future-dated tombstone, including imported or legacy
-  rows.
+  returns `None`, so the entry shows no Undo action. Edit the one-time plan and choose Record
+  to post it again through the M3 reverse conversion. Keep the future-date guard for legacy
+  tombstones that predate the explicit mode.
 - **Closed months and roles are unchanged.** The edit still locks and guards the stored date
   and the new date before any change, and the role is checked both before the write and inside
   it. A conversion in a closed month is refused and creates nothing.
@@ -227,6 +226,20 @@ undo within and after the window, viewer cannot write.
 ```
 
 ---
+
+### Explicit Plan / Record in the ledger
+
+The add and edit forms expose Automatic, Plan and Record. Automatic keeps the previous
+date rule. Plan can create a one-time pending occurrence for any date in an open month,
+and Record can save a manual transaction with a future date. The ledger marks future
+actuals. A conversion atomically replaces the original entry and prevents restoring a
+converted transaction through Undo. Undo remains available for new deletions of manually
+recorded future entries. Legacy future tombstones retain the original guard.
+
+Recorded recurring occurrences cannot be converted into one-time plans. Explicit
+Record may edit the row on its existing date. The browser remembers the add form choice
+by workspace and direction, and native form submissions work without JavaScript. The
+REST API is unchanged.
 
 ## F2.3 Planned values (budget lines)
 

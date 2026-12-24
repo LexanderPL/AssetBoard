@@ -681,3 +681,11 @@ of one.
   is in the shared variable-income fields, so the wizard and editor both show it.
 - Archive export/import and the 2.5 golden fixture cover the new column; `test_archive.py` keeps
   the 2.4 fixture as a read test. No other module uses the setting.
+
+### Explicit Plan / Record on Upcoming
+
+When editing a one-time payment, Plan keeps the occurrence pending and Record
+replaces it atomically with one manual transaction at the selected date, including a
+future date. Automatic retains the date rule for a future payment moved to today or
+earlier, and keeps a payment already due or overdue pending. Month locks, category
+validation and both conversion audit events apply in every mode.

@@ -478,6 +478,7 @@ def _phone_matrix(tmp_path: Path) -> None:
                                 "#entry-expense-description",
                                 "#entry-expense-category",
                                 "[data-entry-add]",
+                                "[data-entry-mode]",
                             ):
                                 field_box = entry.locator(field).bounding_box()
                                 assert field_box is not None, (label, field)

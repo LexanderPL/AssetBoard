@@ -3,6 +3,7 @@
    attribute (a form cannot wrap a table row). Keyboard handling, focus after a swap and the
    autocomplete list are in static/js/app.js (data-* hooks); no inline script or style.
    Classes are set once here, so the colour tokens can replace them in one place. #}
+{% from "macros/entry_mode.html" import entry_mode with context %}
 {% from "macros/components.html" import csrf_input, table_scroll with context %}
 {% from "categories/_macros.html" import swatch, category_options %}
 {# Entry and edit rows: the inputs are the cells (input.css .cell-input); popover forms keep
@@ -95,11 +96,15 @@
   {{ inputs(s, "entry", form_id, form_id, s.state.entry_values, s.state.entry_errors, s.categories) }}
   {# The Add button is the cell (input.css .cell-button): square, as tall as the inputs. #}
   <td class="cell-edit align-top" data-ledger-cell="actions">
-    <form id="{{ form_id }}" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#ledger-{{ s.direction }}" hx-swap="outerHTML" hx-sync="this:drop" novalidate data-entry-form data-today="{{ ledger.today.isoformat() }}">
+    <form id="{{ form_id }}" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#ledger-{{ s.direction }}" hx-swap="outerHTML" hx-sync="this:drop" novalidate data-entry-form data-mode-key="{{ workspace_nav.current.id }}:{{ s.direction }}"{% if s.state.entry_errors %} data-mode-echo{% endif %} data-today="{{ ledger.today.isoformat() }}">
       {{ csrf_input() }}
       <input type="hidden" name="direction" value="{{ s.direction }}">
       {{ filter_input() }}
-      <button type="submit" data-entry-add data-label-add="{{ _('Add') }}" data-label-plan="{{ _('Plan') }}" class="cell-button">{{ _("Add") }}</button>
+      <div class="flex" data-entry-actions>
+        <button type="submit" data-entry-add data-label-add="{{ _('Add') }}" data-label-plan="{{ pgettext('entry action', 'Plan') }}" data-label-record="{{ _('Record') }}" class="cell-button">{{ _("Add") }}</button>
+        {{ entry_mode(s.state.entry_values.get("mode", "auto"), None, form_id, compact=true) }}
+      </div>
+      {% if s.state.entry_errors.get("mode") %}<p class="text-xs text-danger" role="alert">{{ s.state.entry_errors["mode"] }}</p>{% endif %}
     </form>
   </td>
 </tr>
@@ -120,7 +125,10 @@
     <form id="{{ form_id }}" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#ledger-{{ s.direction }}" hx-swap="outerHTML" hx-sync="this:drop" novalidate class="inline" data-keep-visible="#tx-{{ row_id }}">
       {{ csrf_input() }}
       {{ filter_input() }}
-      <button type="submit" data-edit-save class="{{ primary_class }}">{{ _("Save") }}</button>
+      <span class="inline-flex items-stretch">
+        <button type="submit" data-edit-save class="{{ primary_class }}">{{ _("Save") }}</button>
+        {{ entry_mode(s.state.edit_values.get("mode", "record" if r.t.date > ledger.today else "auto"), s.state.edit_errors.get("mode"), form_id, compact=true) }}
+      </span>
     </form>
     <a href="{{ scoped_url(request, 'transactions_month', month=ledger.month|string) }}{% if ledger.filter %}?category={{ ledger.filter_id }}{% endif %}#tx-{{ row_id }}" hx-get="{{ scoped_url(request, 'transaction_row', month=ledger.month|string, transaction_id=row_id) }}" hx-target="#tx-{{ row_id }}" hx-swap="outerHTML" data-edit-cancel data-keep-visible="#tx-{{ row_id }}" class="{{ small_class }}">{{ _("Cancel") }}</a>
   </td>
@@ -138,7 +146,7 @@
 {% set tint = shade_classes[s.direction][r.shade] %}
 {% set label_class = "text-ink" if tint else muted_class %}
 <tr id="tx-{{ row_id }}" data-transaction="{{ row_id }}"{% if tint %} class="{{ tint }}" data-shade="{{ r.shade }}"{% endif %}>
-  <td class="py-2 pr-2 tabular-nums" data-ledger-cell="date"><time datetime="{{ r.t.date.isoformat() }}"><span aria-hidden="true">{{ r.t.date.day }}</span><span class="sr-only">{{ r.full_date }}</span></time><span class="hidden max-sm:inline" aria-hidden="true" data-phone-date>{{ r.full_date }}</span></td>
+  <td class="py-2 pr-2 tabular-nums" data-ledger-cell="date"><time datetime="{{ r.t.date.isoformat() }}"><span aria-hidden="true">{{ r.t.date.day }}</span><span class="sr-only">{{ r.full_date }}</span></time><span class="hidden max-sm:inline" aria-hidden="true" data-phone-date>{{ r.full_date }}</span>{% if r.t.date > ledger.today %}<span class="block text-xs text-muted" data-future-recorded>{{ _("Future date") }}</span>{% endif %}</td>
   <td class="whitespace-nowrap py-2 pr-2 text-right tabular-nums" data-ledger-cell="amount" data-amount>{{ r.amount }}</td>
   <td class="break-words py-2 pr-2" data-ledger-cell="description" data-description>{{ r.t.description }}{% if r.t.source == "recurring_auto" %} <span class="text-xs {{ label_class }}">{{ _("Automatically posted") }}</span>{% endif %}{% if r.t.source == "investment" %} {% if r.t.investment_transaction_id %}<a href="{{ scoped_url(request, 'investments_transactions') }}?edit={{ r.t.investment_transaction_id }}" class="text-xs {{ label_class }} underline-offset-2 hover:underline" data-investment-income-link>{{ _("from investment income") }}</a>{% else %}<span class="text-xs {{ label_class }}">{{ _("from investment income") }}</span>{% endif %}{% endif %}</td>
   <td class="py-2 pr-2" data-ledger-cell="category"><span class="flex items-center gap-2">{{ swatch(r.t.category_color) }}<span data-category-name>{{ r.t.category_name }}</span>{% if r.t.category_archived %}<span class="text-xs {{ label_class }}" data-archived-label>{{ _("archived") }}</span>{% endif %}</span></td>

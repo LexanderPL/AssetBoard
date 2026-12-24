@@ -63,6 +63,7 @@ from assetboard.domain.recurrence import (
 from assetboard.domain.scheduled import AmountMode, AmountState, ItemAction, OccurrenceStatus
 from assetboard.domain.transactions import (
     MAX_AMOUNT_MINOR,
+    EntryMode,
     Source,
     TransactionDirection,
     clean_description,
@@ -830,7 +831,12 @@ def create_one_time(
 
 
 def update_one_time(
-    factory: sessionmaker[Session], ctx: Context, occurrence_id: UUID, values: OneTimeInput
+    factory: sessionmaker[Session],
+    ctx: Context,
+    occurrence_id: UUID,
+    values: OneTimeInput,
+    *,
+    mode: EntryMode = EntryMode.AUTO,
 ) -> TransactionView | None:
     """Change a pending one-time payment from its Upcoming row: description, amount, date and
     category, on the item and its occurrence together (an overdue one moves too). Recurring
@@ -876,7 +882,8 @@ def update_one_time(
         if category.kind != values.direction.value:
             raise ValueError("category_kind_mismatch")
         today = ctx.clock.today(workspace.timezone)
-        if occurrence.due_date > today and values.day <= today:
+        auto_record = mode is EntryMode.AUTO and occurrence.due_date > today >= values.day
+        if mode is EntryMode.RECORD or auto_record:
             return _post_one_time_in_session(session, ctx, item, values, name, category)
         items.update(
             item.id,

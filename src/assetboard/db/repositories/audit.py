@@ -27,15 +27,20 @@ class AuditFilter:
     since: datetime | None = None  # inclusive
     until: datetime | None = None  # exclusive
     before: AuditCursor | None = None
+    entity_id: str | None = None
 
 
-def _filtered(statement: Select[AuditEvent], where: AuditFilter, limit: int) -> Select[AuditEvent]:
+def _filtered(
+    statement: Select[AuditEvent], where: AuditFilter, limit: int | None
+) -> Select[AuditEvent]:
     if where.actions is not None:
         statement = statement.where(AuditEvent.action.in_(list(where.actions)))
     if where.since is not None:
         statement = statement.where(AuditEvent.ts >= where.since)
     if where.until is not None:
         statement = statement.where(AuditEvent.ts < where.until)
+    if where.entity_id is not None:
+        statement = statement.where(AuditEvent.entity_id == where.entity_id)
     if where.before is not None:
         statement = statement.where(
             or_(
@@ -81,7 +86,7 @@ class AuditEventRepository(ScopedRepository[AuditEvent]):
             )
         )
 
-    def page(self, where: AuditFilter, *, limit: int) -> list[AuditEvent]:
+    def page(self, where: AuditFilter, *, limit: int | None) -> list[AuditEvent]:
         """This workspace's events, newest first (keyset on ``ts``, ``id``)."""
         return list(self._session.scalars(_filtered(self._scoped_select(), where, limit)))
 

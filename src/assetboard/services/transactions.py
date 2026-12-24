@@ -13,16 +13,10 @@ Deleting a transaction posted from a scheduled occurrence (F3.2) returns that oc
 pending in the same write (its due month must be open too); restoring it re-links the
 occurrence only if it is still pending and unlinked (``services.occurrences``).
 
-**A future date is a plan on every path (issue #164, owner decision of 2026-11-04).** An
-entry dated after today (workspace time zone) is never an actual transaction: ``create_entry``
-plans it, and ``update_transaction`` does the same, replacing the edited row with the one-time
-recurring item the create path produces (the transaction no longer exists; the row is
-soft-deleted with the edited values) and returning ``PlannedView``. A payment posted from a
-recurring item (``source`` ``recurring``/``recurring_auto``) cannot be moved into the future:
-its date belongs to its occurrence, so the edit is refused (``future_date_recurring``). The
-reverse holds on the Upcoming page (``services.scheduled.update_one_time``): a one-time plan
-moved to today or a past date becomes a manual transaction. Undo never brings a future-dated
-row back as a posted entry (``UndoFutureDated``; ``pending_undo`` returns ``None``).
+Automatic mode plans future dates. An explicit choice can plan a current or past date or
+record a future manual entry. Editing across modes reuses the conversion and audit events.
+A posted recurring entry keeps its occurrence date when Record is explicit. Conversion
+tombstones cannot be restored.
 
 Edit, delete and undo read the stored row with ``get_for_update`` (``FOR UPDATE`` on
 PostgreSQL, after the workspace lock), so concurrent writes to the same row are serialised.
@@ -57,6 +51,7 @@ from assetboard.db.repositories import (
     ApiTokenRepository,
     ApiTransactionKeyRepository,
     AuditEventRepository,
+    AuditFilter,
     CategoryRepository,
     CurrentWorkspaceRepository,
     DescriptionMatch,
@@ -70,6 +65,7 @@ from assetboard.domain.transactions import (
     MAX_AMOUNT_MINOR,
     UNDO_WINDOW,
     EntryError,
+    EntryMode,
     Source,
     TransactionDirection,
     amount_minor,
@@ -557,13 +553,9 @@ def create_entry(
     description: str,
     category_id: UUID | None,
     locale: str,
+    mode: EntryMode = EntryMode.AUTO,
 ) -> TransactionView | PlannedView:
-    """Add an entry, or plan it as a one-time recurring item when its date is in the future.
-
-    The form has one button; the date decides. A planned entry gets a pending occurrence, so it
-    shows in the target month and in Upcoming, where it is edited or deleted (the Recurring page
-    does not list one-time items).
-    """
+    """Save an actual transaction or a pending one-time occurrence."""
     require_role(ctx, Role.EDITOR)
     wanted = _direction(direction)
     entry = _entry(
@@ -576,7 +568,7 @@ def create_entry(
         currency=ctx.workspace.base_currency,
     )
     assert category_id is not None  # checked by _entry
-    if entry.day <= ctx.clock.today(ctx.workspace.timezone):
+    if not mode.plans(future=entry.day > ctx.clock.today(ctx.workspace.timezone)):
         return _create_transaction(
             factory, ctx, entry=entry, wanted=wanted, category_id=category_id
         )
@@ -670,7 +662,7 @@ def _plan_entry_in_session(
     category_id: UUID,
     require_open: date | None,
 ) -> PlannedView:
-    """``_plan_entry`` inside the caller's write transaction (the ledger's future-date branch)."""
+    """Create the planned entry inside the caller’s write transaction."""
     from assetboard.domain.recurrence import Frequency, RecurrenceRule, WeekendPolicy
     from assetboard.services.scheduled import ScheduledInput, save_item_in_session
 
@@ -697,6 +689,7 @@ def _plan_entry_in_session(
                 auto_post=False,
             ),
             settings,
+            include_past=True,
             require_open=require_open,
             require_kind=wanted.value,
         )
@@ -726,17 +719,15 @@ def update_transaction(
     description: str,
     category_id: UUID | None,
     locale: str,
+    mode: EntryMode = EntryMode.AUTO,
 ) -> TransactionView | PlannedView:
     """Change a transaction's date, amount, description or category (not its direction).
 
     Both the stored month and, when the date moves, the new month must be open. An archived
     category may stay on the row but cannot be chosen anew.
 
-    A new date after today (workspace time zone) makes the edit the plan ``create_entry`` would
-    create: the edited row is soft-deleted and replaced by the one-time item and its pending
-    occurrence, in the same write (issue #164). A payment posted from a recurring item cannot
-    be moved there — its date belongs to its occurrence — so it is refused with
-    ``future_date_recurring`` and the row stays unchanged.
+    Planning replaces the transaction with a pending occurrence in one write.
+    Automatic mode follows the date rule. Explicit Record preserves an occurrence's date.
     """
     require_role(ctx, Role.EDITOR)
     entry = _entry(
@@ -763,11 +754,15 @@ def update_transaction(
         workspace = CurrentWorkspaceRepository(session, ctx).get()
         today = ctx.clock.today(workspace.timezone)
         future = entry.day > today
-        if future and row.source in (Source.RECURRING.value, Source.RECURRING_AUTO.value):
-            raise InvalidTransaction({"day": "future_date_recurring"})
+        planned = mode.plans(future=future)
+        if row.source in (Source.RECURRING.value, Source.RECURRING_AUTO.value):
+            if future and mode is EntryMode.AUTO:
+                raise InvalidTransaction({"day": "future_date_recurring"})
+            if planned or (mode is EntryMode.RECORD and entry.day != row.date):
+                raise InvalidTransaction({"day": "occurrence_owns_entry_date"})
         minor = _minor(entry.amount, row.currency)
         category = _category(session, ctx, category_id, row.direction, keep=row.category_id)
-        if future:
+        if planned:
             if not entry.description:
                 # The same rule as the create path: a planned entry needs a name.
                 raise InvalidTransaction({"description": "description_required_for_plan"})
@@ -829,7 +824,7 @@ def _replace_with_plan(
     wanted: TransactionDirection,
     category: Category,
 ) -> PlannedView:
-    """Soft-delete the edited row and plan its future date instead (issue #164).
+    """Soft-delete the edited row and create a plan for its selected date.
 
     The row keeps the values the edit submitted, so the tombstone records what the user meant
     to save; the audits are the pair the create path and a deletion produce
@@ -845,7 +840,7 @@ def _replace_with_plan(
         category_id=category.id,
         deleted_at=ctx.clock.now(),
     )
-    _audit(session, ctx, "transaction.deleted", row, category)
+    _audit(session, ctx, "transaction.deleted", row, category, {"entry_mode": "plan"})
     return _plan_entry_in_session(
         session,
         ctx,
@@ -888,6 +883,18 @@ def set_amount_in_session(
     )
 
 
+def _can_undo(session: Session, ctx: Context, row: Transaction, today: date) -> bool:
+    """Distinguish conversion tombstones from deletions of actual entries."""
+    events = AuditEventRepository(session, ctx).page(
+        AuditFilter(actions=("transaction.deleted",), entity_id=str(row.id), since=row.deleted_at),
+        limit=None,
+    )
+    modes = {event.data.get("entry_mode") for event in events}
+    if "plan" in modes:
+        return False
+    return "record" in modes or row.date <= today
+
+
 def delete_transaction(
     factory: sessionmaker[Session], ctx: Context, transaction_id: UUID
 ) -> DeletedTransaction:
@@ -910,14 +917,19 @@ def delete_transaction(
             occurrences.unlink_deleted_transaction(session, ctx, row.id)
             repository.update(row.id, deleted_at=ctx.clock.now())
             category = CategoryRepository(session, ctx).get_or_raise(row.category_id)
-            _audit(session, ctx, "transaction.deleted", row, category)
+            extra = (
+                {"entry_mode": "record"}
+                if row.date > ctx.clock.today(ctx.workspace.timezone)
+                else None
+            )
+            _audit(session, ctx, "transaction.deleted", row, category, extra)
         assert row.deleted_at is not None
         today = ctx.clock.today(ctx.workspace.timezone)
         return DeletedTransaction(
             id=row.id,
             month=YearMonth.from_date(row.date),
             undo_until=row.deleted_at + UNDO_WINDOW,
-            can_undo=row.date <= today,
+            can_undo=_can_undo(session, ctx, row, today),
         )
 
     return run_immediate(factory, write)
@@ -931,10 +943,7 @@ def undo_delete(
     Any editor or owner may undo. After the window: ``UndoExpired``. If the month was closed
     meanwhile: ``MonthClosed`` (the row stays deleted). Undoing a live row changes nothing.
 
-    A future-dated deletion is a plan's tombstone: the row was replaced by a one-time item
-    (issue #164), so undoing it would post an entry for a date that is only ever planned.
-    ``UndoFutureDated`` is raised; editing the plan's date back to today or earlier is the
-    real undo (it posts a manual transaction through the reverse conversion).
+    Edit and record the plan to reverse a conversion. Its tombstone cannot be restored.
     """
     require_role(ctx, Role.EDITOR)
 
@@ -952,7 +961,7 @@ def undo_delete(
         if ctx.clock.now() - row.deleted_at > UNDO_WINDOW:
             raise UndoExpired
         today = ctx.clock.today(CurrentWorkspaceRepository(session, ctx).get().timezone)
-        if row.date > today:
+        if not _can_undo(session, ctx, row, today):
             raise UndoFutureDated
         ensure_date_open(session, ctx, row.date)
         repository.update(row.id, deleted_at=None)
@@ -980,7 +989,7 @@ def pending_undo(
         if ctx.clock.now() - row.deleted_at > UNDO_WINDOW:
             return None
         today = ctx.clock.today(CurrentWorkspaceRepository(session, ctx).get().timezone)
-        if row.date > today:
+        if not _can_undo(session, ctx, row, today):
             return None
         return DeletedTransaction(
             id=row.id,
