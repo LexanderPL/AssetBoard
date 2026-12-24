@@ -1,5 +1,6 @@
 """ORM model declarations imported for Alembic metadata registration."""
 
+from assetboard.db.models.api import ApiToken, ApiTransactionKey
 from assetboard.db.models.backups import BackupRun
 from assetboard.db.models.dashboard import DashboardPreference
 from assetboard.db.models.fire import FireEvent, FireLoanSetting, FireScenario
@@ -57,6 +58,8 @@ from assetboard.db.models.tax import TaxRule, TaxRuleVersion
 from assetboard.db.models.totp import TotpFactor, TotpRecoveryCode
 
 __all__ = [
+    "ApiToken",
+    "ApiTransactionKey",
     "BackupRun",
     "DashboardPreference",
     "FireEvent",

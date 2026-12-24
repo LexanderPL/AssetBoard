@@ -176,6 +176,8 @@ ARCHIVE_SECRET_MODELS = {
     ),
 }
 ARCHIVE_EXCLUDED_MODELS = {
+    "ApiToken": "API credentials belong to instance membership, not portable data",
+    "ApiTransactionKey": "API retry state belongs to a specific credential and instance",
     "Membership": "workspace membership is instance access control",
     "Invitation": "invitations are not financial workspace data",
     "AuditEvent": "audit history is intentionally not portable",

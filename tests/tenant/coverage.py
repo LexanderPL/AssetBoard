@@ -24,6 +24,12 @@ BASE_METHOD_COVERAGE: dict[str, str] = {
 # Public methods a subclass adds: (repository class name, method) -> covering test.
 EXTRA_METHOD_COVERAGE: dict[tuple[str, str], str] = {
     **{
+        ("ApiTokenRepository", method): "test_api_credentials_are_scoped"
+        for method in ("create", "for_membership", "authenticate", "lock")
+    },
+    ("ApiTransactionKeyRepository", "find"): "test_api_credentials_are_scoped",
+    ("ApiTransactionKeyRepository", "remember"): "test_api_credentials_are_scoped",
+    **{
         ("ScheduledItemRepository", method): "test_scheduled_queries_stay_in_their_workspace"
         for method in (
             "create",

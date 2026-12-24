@@ -1302,6 +1302,8 @@ def test_audit_action_set_and_failed_login_never_stores_attempted_identifier(
 
 # Workspace-owned tables with a non-null workspace_id (F1.2, F2.x, F3.x).
 WORKSPACE_TABLES = {
+    "api_tokens",
+    "api_transaction_keys",
     "scheduled_items",
     "scheduled_occurrences",
     "memberships",

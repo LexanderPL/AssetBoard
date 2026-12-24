@@ -40,6 +40,8 @@ so free text written there could never be erased.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -52,6 +54,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from assetboard.db.engine import run_immediate
 from assetboard.db.models.ledger import Category, Transaction
 from assetboard.db.repositories import (
+    ApiTokenRepository,
+    ApiTransactionKeyRepository,
     AuditEventRepository,
     CategoryRepository,
     CurrentWorkspaceRepository,
@@ -75,6 +79,7 @@ from assetboard.domain.transactions import (
 )
 from assetboard.i18n.numbers import parse_amount
 from assetboard.services import occurrences
+from assetboard.services.api_tokens import ApiAccess, InvalidApiToken
 from assetboard.services.category_usage import CategoryUsage
 from assetboard.services.context import Context, Role, require_role, require_role_now
 from assetboard.services.months import ensure_date_open, lock_month_writes
@@ -460,6 +465,84 @@ def create_transaction(
     )
     assert category_id is not None  # checked by _entry
     return _create_transaction(factory, ctx, entry=entry, wanted=wanted, category_id=category_id)
+
+
+class IdempotencyConflict(Exception):
+    pass
+
+
+def create_api_transaction(
+    factory: sessionmaker[Session],
+    access: ApiAccess,
+    *,
+    day: date,
+    direction: str,
+    amount: Money,
+    description: str,
+    category_id: UUID,
+    key: str | None,
+) -> UUID:
+    """Create an actual transaction and remember its response in the same transaction."""
+    access.require_write()
+    ctx = access.context
+    wanted = _direction(direction)
+    if day > ctx.clock.today(ctx.workspace.timezone):
+        raise InvalidTransaction({"day": "future_date"})
+    entry = _entry(
+        month=YearMonth.from_date(day),
+        day=day.isoformat(),
+        amount=format(amount.to_decimal(), "f"),
+        description=description,
+        category_id=category_id,
+        locale="en",
+        currency=amount.currency,
+    )
+    request_hash = hashlib.sha256(
+        json.dumps(
+            [
+                day.isoformat(),
+                direction,
+                amount.amount_minor,
+                amount.currency,
+                description,
+                str(category_id),
+            ]
+        ).encode()
+    ).hexdigest()
+
+    def write(session: Session) -> UUID:
+        workspace = CurrentWorkspaceRepository(session, ctx)
+        workspace.lock(exclusive=False)
+        require_role_now(session, ctx, Role.EDITOR)
+        token = ApiTokenRepository(session, ctx).lock(access.token_id)
+        if (
+            token is None
+            or token.revoked_at is not None
+            or token.expires_at is not None
+            and token.expires_at <= ctx.clock.now()
+        ):
+            raise InvalidApiToken
+        keys = ApiTransactionKeyRepository(session, ctx)
+        prior = keys.find(access.token_id, key) if key is not None else None
+        if prior is not None:
+            if prior.request_hash != request_hash:
+                raise IdempotencyConflict
+            return prior.transaction_id
+        if workspace.get().base_currency != amount.currency:
+            raise InvalidTransaction({"amount": "currency_mismatch"})
+        result = _create_transaction_in_session(
+            session, ctx, entry=entry, wanted=wanted, category_id=category_id
+        )
+        if key is not None:
+            keys.remember(
+                token_id=access.token_id,
+                key=key,
+                request_hash=request_hash,
+                transaction_id=result.id,
+            )
+        return result.id
+
+    return run_immediate(factory, write)
 
 
 def create_entry(

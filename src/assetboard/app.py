@@ -32,6 +32,7 @@ from assetboard.middleware import (
     RequestIdMiddleware,
     SecurityHeadersMiddleware,
     add_security_headers,
+    route_path,
 )
 from assetboard.notify_apprise import AppriseNotifier
 from assetboard.recurring_jobs import RecurringJobs
@@ -76,6 +77,8 @@ from assetboard.services.proxy_auth import RecentKeys
 from assetboard.services.update_check import GitHubReleaseSource
 from assetboard.web.account_routes import router as account_router
 from assetboard.web.admin_routes import router as admin_router
+from assetboard.web.api_routes import api_router
+from assetboard.web.api_token_routes import router as api_token_router
 from assetboard.web.audit_routes import router as audit_router
 from assetboard.web.auth_routes import router as auth_router
 from assetboard.web.backup_routes import router as backup_router
@@ -343,10 +346,7 @@ def create_app(
         title=APP_NAME,
         version=version("assetboard"),
         lifespan=lifespan,
-        # The app is server-rendered HTML with no public API in v1. FastAPI's schema and
-        # documentation pages would expose every route, form field and admin path to any
-        # signed-in viewer, and /docs pulls assets from a CDN. F9.5 can add an admin-only
-        # schema view after v1.0.
+        # The API router exposes its own schema, without HTML routes or external assets.
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
@@ -405,6 +405,8 @@ def create_app(
     # The favicon is an SVG; do not depend on the host's mime.types knowing the extension.
     mimetypes.add_type("image/svg+xml", ".svg")
     app.mount("/static", StaticFiles(directory=static_directory), name="static")
+    app.include_router(api_router)
+    app.include_router(api_token_router)
     app.include_router(pwa_router)
     app.include_router(web_router)
     app.include_router(dashboard_router)
@@ -552,7 +554,7 @@ def create_app(
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http_error(request: Request, exc: StarletteHTTPException) -> Any:
-        if exc.status_code not in {403, 404}:
+        if route_path(request.scope).startswith("/api/") or exc.status_code not in {403, 404}:
             return await http_exception_handler(request, exc)
         locale = getattr(request.state, "locale", settings.default_locale)
         if exc.status_code == 403:
@@ -566,6 +568,19 @@ def create_app(
     @app.exception_handler(Exception)
     async def handle_unexpected_error(request: Request, exc: Exception) -> Any:
         request_id = getattr(request.state, "request_id", "unknown")
+        if route_path(request.scope).startswith("/api/"):
+            logger.error(
+                "unhandled_api_error request_id=%s exception_type=%s",
+                request_id,
+                type(exc).__name__,
+            )
+            response = JSONResponse(
+                {"detail": "internal_error"},
+                status_code=500,
+                headers={"x-request-id": request_id, "Cache-Control": "no-store"},
+            )
+            add_security_headers(response)
+            return response
         logger.error(
             "unhandled_request_error request_id=%s exception_type=%s",
             request_id,

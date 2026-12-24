@@ -133,6 +133,9 @@
                   {# Categories are edited rarely, so they live here rather than in the main
                      navigation: every member reads them, editors and owners change them. #}
                   <a href="{{ scoped_url(request, 'categories') }}" data-categories-link{% if request.url.path.endswith('/categories') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Categories") }}</a>
+                  {% if not demo_session %}
+                  <a href="{{ scoped_url(request, 'workspace_api_tokens') }}" class="{{ menu_item }}" data-details-close>{{ _("API tokens") }}</a>
+                  {% endif %}
                   {% if workspace_nav.role == "owner" %}
                   <a href="{{ scoped_url(request, 'workspace_settings') }}" data-owner-link{% if request.url.path == scoped_url(request, 'workspace_settings') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Workspace settings") }}</a>
                   <a href="{{ scoped_url(request, 'workspace_members') }}" data-owner-link{% if request.url.path == scoped_url(request, 'workspace_members') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Workspace members") }}</a>

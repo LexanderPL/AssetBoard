@@ -6,7 +6,7 @@
 
 Every agent prompt starts with: *"Follow the standard workflow in docs/specs/00-overview.md §8 (plan first, wait for my go)."*
 
-**Data model (sketch):** `ApiToken(...)` is deferred with F9.5; `BackupRun(id, started_at, finished_at, status, path, size_bytes, error?)`; `DashboardPreference(user_id, workspace_id, widgets JSON, upcoming_limit, portfolio_range, net_worth_range, customised_at?)`, where `widgets` is the ordered list of enabled widget keys (F9.1).
+**Data model (sketch):** post-1.0 F9.5 adds `ApiToken` and `ApiTransactionKey`; `BackupRun(id, started_at, finished_at, status, path, size_bytes, error?)`; `DashboardPreference(user_id, workspace_id, widgets JSON, upcoming_limit, portfolio_range, net_worth_range, customised_at?)`, where `widgets` is the ordered list of enabled widget keys (F9.1).
 
 **Scope decisions (owner, 2026-11-17):** F9.1 does **not** implement privacy mode; the bullet is removed from its acceptance. F9.5 (REST API and tokens) is deferred after v1.0 and is not part of the v1.0 release. The rest of M9 is unchanged.
 
@@ -199,10 +199,10 @@ closes the gaps before 1.0.
 - The M4 archive coverage test passes with every workspace-owned model either archived or
   excluded with a reason; the exclusion list is reviewed and documented in
   docs/archive-format.md.
-- **Secrets** (notification URLs and price-provider keys; API tokens when F9.5 ships) stay out of the archive
-  unless the owner ticks "include secrets"; they are then written to a separate member encrypted
-  with a passphrase (algorithm and any new dependency justified in the PR, per AGENTS.md) and
-  restored only with that passphrase. A minor format version per ADR-0016.
+- **Secrets.** Notification URLs and price-provider keys are included only when the owner
+  selects "include secrets". A separate archive member is encrypted and restored with a
+  passphrase, per ADR-0016. API credentials and their retry records stay in the instance
+  database and are excluded from every workspace archive.
 - Round-trip test over a fully populated synthetic workspace (the F9.11a demo builder, touching
   every model): export → restore into an empty workspace → export gives byte-identical data
   files (ignoring `exported_at` and the app version in the manifest).
@@ -280,13 +280,16 @@ Tests: backup of a DB under concurrent writes is consistent; restore round-trip;
 
 ## F9.5 REST API and tokens
 
-**Deferred (owner, 2026-11-17).** Not part of v1.0. The acceptance below is kept for the
-after-1.0 API work.
+**Approved after 1.0.** See the [API guide](../api.md) for the version 1 contract.
 
 **Acceptance**
 - Versioned `/api/v1` JSON API over the existing services (no logic duplicated): transactions, categories, month summary, scheduled occurrences (list/confirm/skip), net-worth summary, portfolio summary, loan summary, FIRE results.
 - API tokens: created in the UI, shown once, stored hashed, scoped `read` or `write`, optional expiry, revocable; `Authorization: Bearer`; last-used tracking; per-token rate limit.
-- OpenAPI docs served at `/api/docs` (can be disabled by setting).
+- OpenAPI JSON served at `/api/docs`, with the document toggle `ASSETBOARD_API_DOCS_ENABLED`.
+- Tokens are bound to the issuing membership. Write access requires a write token and the
+  current editor or owner role. The write scope covers creating actual transactions and
+  confirming or skipping occurrences. Transaction updates, deletes and category writes
+  remain follow-up work.
 - Every endpoint enforces workspace scoping and roles via the same services; tenant-isolation tests extended to the API layer.
 - Idempotency key support on `POST /transactions` (header) to make automations (Home Assistant, scripts, shortcuts) safe to retry.
 

@@ -135,6 +135,7 @@ class Settings(BaseSettings):
     upcoming_days: int = Field(default=30, ge=MIN_UPCOMING_DAYS, le=MAX_UPCOMING_DAYS)
     scheduler_enabled: bool = True
     # Public demo mode (F9.11b): only the operator can turn it on, through the environment.
+    api_docs_enabled: bool = True
     demo_enabled: bool = False
     demo_reset_time: str = "03:00"
     demo_timezone: str = "UTC"

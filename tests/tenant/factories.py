@@ -20,6 +20,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from assetboard.db.models.api import ApiToken, ApiTransactionKey
 from assetboard.db.models.dashboard import DashboardPreference
 from assetboard.db.models.fire import FireEvent, FireLoanSetting, FireScenario
 from assetboard.db.models.identity import AuditEvent, Invitation, Membership, User
@@ -82,6 +83,33 @@ def _user(session: Session) -> User:
 
 def make_membership(session: Session, workspace_id: UUID) -> Membership:
     return Membership(workspace_id=workspace_id, user_id=_user(session).id, role="viewer")
+
+
+def make_api_token(session: Session, workspace_id: UUID) -> ApiToken:
+    membership = make_membership(session, workspace_id)
+    session.add(membership)
+    session.flush()
+    return ApiToken(
+        workspace_id=workspace_id,
+        membership_id=membership.id,
+        name="Integration",
+        token_hash=uuid4().hex + uuid4().hex,
+        scope="read",
+        mfa_verified=False,
+    )
+
+
+def make_api_transaction_key(session: Session, workspace_id: UUID) -> ApiTransactionKey:
+    token = make_api_token(session, workspace_id)
+    session.add(token)
+    session.flush()
+    return ApiTransactionKey(
+        workspace_id=workspace_id,
+        token_id=token.id,
+        key="example",
+        request_hash="a" * 64,
+        transaction_id=uuid4(),
+    )
 
 
 def make_dashboard_preference(session: Session, workspace_id: UUID) -> DashboardPreference:
@@ -877,6 +905,8 @@ def make_networth_snapshot(session: Session, workspace_id: UUID) -> NetWorthSnap
 
 
 TENANT_CASES: dict[type[Any], TenantCase] = {
+    ApiToken: TenantCase(make_api_token, update_values={"name": "Updated integration"}),
+    ApiTransactionKey: TenantCase(make_api_transaction_key, update_values={"key": "updated"}),
     ScheduledItem: TenantCase(make_scheduled_item, update_values={"name": "Rent"}),
     ScheduledOccurrence: TenantCase(make_scheduled_occurrence, update_values={"label": "Rent"}),
     Membership: TenantCase(make_membership, update_values={"role": "editor"}),

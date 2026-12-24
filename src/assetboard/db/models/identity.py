@@ -177,6 +177,7 @@ class Membership(IdMixin, TimestampMixin, WorkspaceScopedMixin, Base):
         UniqueConstraint("workspace_id", "user_id", name="uq_memberships_workspace_user"),
         CheckConstraint("role IN ('owner', 'editor', 'viewer')", name="role_valid"),
         Index("ix_memberships_user_workspace", "user_id", "workspace_id"),
+        Index("uq_memberships_workspace_id_id", "workspace_id", "id", unique=True),
     )
 
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)

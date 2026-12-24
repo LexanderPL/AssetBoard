@@ -105,6 +105,8 @@ def test_currency_factors_are_the_documented_table() -> None:
 
 def test_excluded_models_are_operational_tables_and_user_what_ifs_with_reasons() -> None:
     assert set(DEMO_EXCLUDED_MODELS) == {
+        "ApiToken",
+        "ApiTransactionKey",
         "Invitation",
         "NotificationChannel",
         "NotificationLog",

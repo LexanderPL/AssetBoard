@@ -38,6 +38,8 @@ def test_alembic_upgrade_and_check_on_empty_sqlite_database(tmp_path: Path) -> N
 
     assert tables == {
         "alembic_version",
+        "api_tokens",
+        "api_transaction_keys",
         "asset_classes",
         "audit_events",
         "backup_runs",

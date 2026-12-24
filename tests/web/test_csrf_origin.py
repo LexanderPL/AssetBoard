@@ -43,6 +43,7 @@ def _unsafe_routes(app: object) -> list[tuple[str, str]]:
         (method, route.path)
         for route in routes
         for method in sorted((route.methods or set()) & UNSAFE)
+        if not route.path.startswith("/api/v1/")
     ]
 
 
@@ -87,6 +88,7 @@ def test_every_state_changing_route_declares_the_csrf_dependency(signed_in: Test
         f"{method} {route.path}"
         for route in _api_routes(signed_in.app.routes)  # type: ignore[attr-defined]
         for method in sorted((route.methods or set()) & UNSAFE)
+        if not route.path.startswith("/api/v1/")
         if not any(
             isinstance(dependency, Depends) and dependency.dependency is require_csrf
             for dependency in route.dependencies

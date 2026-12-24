@@ -5933,6 +5933,9 @@ msgstr ""
 msgid "New workspace"
 msgstr ""
 
+msgid "API tokens"
+msgstr ""
+
 msgid "Workspace members"
 msgstr ""
 
@@ -12737,6 +12740,52 @@ msgid ""
 "your profile or browser language; you can change both later."
 msgstr ""
 
+msgid ""
+"Enter a name, a scope and an expiry between 1 and 365 days, or leave the "
+"expiry blank."
+msgstr ""
+
+msgid "Copy the API token now. It is shown only once."
+msgstr ""
+
+msgid "API token"
+msgstr ""
+
+msgid "Access"
+msgstr ""
+
+msgid "Read only"
+msgstr ""
+
+msgid "Read and write"
+msgstr ""
+
+msgid "Expires in days"
+msgstr ""
+
+msgid "No expiry"
+msgstr ""
+
+msgid "Create API token"
+msgstr ""
+
+#, python-format
+msgid "Expires %(date)s"
+msgstr ""
+
+#, python-format
+msgid "Last used %(date)s"
+msgstr ""
+
+msgid "Revoked"
+msgstr ""
+
+msgid "Revoke"
+msgstr ""
+
+msgid "No API tokens."
+msgstr ""
+
 msgid "Download workspace archive"
 msgstr ""
 
@@ -13294,14 +13343,7 @@ msgid ""
 "use it until it expires."
 msgstr ""
 
-#, python-format
-msgid "Expires %(date)s"
-msgstr ""
-
 msgid "Revoke this invitation link?"
-msgstr ""
-
-msgid "Revoke"
 msgstr ""
 
 msgid "No pending invitations."

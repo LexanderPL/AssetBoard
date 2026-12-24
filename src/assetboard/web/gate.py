@@ -15,7 +15,7 @@ from sqlalchemy.exc import OperationalError
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from assetboard.branding import APP_NAME, CLI_NAME
@@ -142,6 +142,10 @@ class OriginCheckMiddleware:
             settings = scope["app"].state.settings
             headers = Headers(scope=scope)
             if not origin_allowed(headers, scope.get("scheme", "http"), settings.base_url):
+                if route_path(scope).startswith("/api/"):
+                    response = JSONResponse({"detail": "origin_refused"}, 403)
+                    await response(scope, receive, send)
+                    return
                 request = Request(scope)
                 locale = request.state.locale
                 response = error_response(
@@ -302,6 +306,13 @@ class AccessGateMiddleware:
         request = Request(scope)
         app = scope["app"]
         schema_state = getattr(app.state, "schema_state", None)
+        if path.startswith("/api/"):
+            if schema_state != "current" or await _setup_open(app):
+                response = JSONResponse({"detail": "unavailable"}, 503, {"Retry-After": "30"})
+                await response(scope, receive, send)
+            else:
+                await self.app(scope, receive, send)
+            return
         if schema_state != "current":
             await _schema_response(request, schema_state)(scope, receive, send)
             return

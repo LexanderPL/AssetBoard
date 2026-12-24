@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from assetboard.clock import Clock
 from assetboard.db.models.identity import UserSession
 from assetboard.db.repositories.scheduled import ScheduledOccurrenceRepository
-from assetboard.db.repositories.user_memberships import UserMembershipReader
+from assetboard.db.repositories.user_memberships import MembershipView, UserMembershipReader
 from assetboard.domain.navigation import DEFAULT_SIDEBAR, SidebarItem, normalize_sidebar
 from assetboard.domain.workspace_appearance import WorkspaceAccent
 
@@ -167,8 +167,8 @@ def build_context(session: Session, web_session: WebSession, *, clock: Clock) ->
         if not memberships:
             raise NoWorkspace
         membership = memberships[0]
-    ctx = Context(
-        user=UserRef(
+    ctx = context_from_membership(
+        UserRef(
             id=web_session.user_id,
             email=web_session.email,
             display_name=web_session.display_name,
@@ -176,6 +176,25 @@ def build_context(session: Session, web_session: WebSession, *, clock: Clock) ->
             is_instance_admin=web_session.is_instance_admin,
             is_demo=web_session.is_demo,
         ),
+        membership,
+        clock=clock,
+        auth_method=web_session.auth_method,
+        second_factor_verified=web_session.second_factor_verified,
+    )
+    require_role(ctx, Role.VIEWER)
+    return ctx
+
+
+def context_from_membership(
+    user: UserRef,
+    membership: MembershipView,
+    *,
+    clock: Clock,
+    auth_method: str,
+    second_factor_verified: bool,
+) -> Context:
+    return Context(
+        user=user,
         workspace=WorkspaceRef(
             id=membership.workspace_id,
             name=membership.workspace_name,
@@ -191,11 +210,9 @@ def build_context(session: Session, web_session: WebSession, *, clock: Clock) ->
         ),
         role=Role(membership.role),
         clock=clock,
-        auth_method=web_session.auth_method,
-        second_factor_verified=web_session.second_factor_verified,
+        auth_method=auth_method,
+        second_factor_verified=second_factor_verified,
     )
-    require_role(ctx, Role.VIEWER)
-    return ctx
 
 
 @dataclass(frozen=True, slots=True)

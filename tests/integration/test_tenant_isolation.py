@@ -51,6 +51,8 @@ from assetboard.db.models.identity import (
 )
 from assetboard.db.repositories import (
     UPDATABLE_FIELDS,
+    ApiTokenRepository,
+    ApiTransactionKeyRepository,
     AssetClassRepository,
     AuditEventRepository,
     AuditFilter,
@@ -1779,6 +1781,42 @@ def test_budget_line_queries_stay_in_their_workspace(
     assert [line.id for line in in_a.for_month(october)] == [a_line.id]
     assert [line.id for line in in_b.for_range(october, october)] == [b_line.id]
     assert [line.id for line in in_a.for_range(october, october)] == [a_line.id]
+
+
+def test_api_credentials_are_scoped(db_session: Session, two_workspaces: tuple[Any, Any]) -> None:
+    in_a, in_b = two_workspaces
+    tokens_a = ApiTokenRepository(db_session, in_a)
+    tokens_b = ApiTokenRepository(db_session, in_b)
+    member = _member(db_session, in_a.workspace.id, "api-member@example.com", "editor")
+    token = tokens_a.create(
+        membership_id=member.id,
+        name="Token",
+        scope="write",
+        token_hash="1" * 64,
+        expires_at=None,
+        mfa_verified=False,
+    )
+    keys_a = ApiTransactionKeyRepository(db_session, in_a)
+    keys_b = ApiTransactionKeyRepository(db_session, in_b)
+    transaction_id = uuid4()
+    keys_a.remember(
+        token_id=token.id, key="example", request_hash="a" * 64, transaction_id=transaction_id
+    )
+    with pytest.raises(IntegrityError), db_session.begin_nested():
+        keys_b.remember(
+            token_id=token.id, key="example", request_hash="b" * 64, transaction_id=transaction_id
+        )
+
+    assert tokens_a.for_membership(token.membership_id) == [token]
+    assert tokens_b.for_membership(token.membership_id) == []
+    authenticated = tokens_a.authenticate(token.token_hash)
+    assert authenticated is not None and authenticated[0] is token
+    assert tokens_b.authenticate(token.token_hash) is None
+    assert tokens_a.lock(token.id) is token
+    assert tokens_b.lock(token.id) is None
+    key = keys_a.find(token.id, "example")
+    assert key is not None and key.transaction_id == transaction_id
+    assert keys_b.find(token.id, "example") is None
 
 
 # Method coverage (#11)

@@ -77,7 +77,8 @@ class RequestBodyLimitMiddleware:
             return
 
         limit = self.max_request_bytes
-        if scope.get("method") == "POST" and route_path(scope) == self.import_path:
+        path = route_path(scope)
+        if scope.get("method") == "POST" and path == self.import_path:
             limit = self.import_max_upload_bytes
 
         for name, value in scope.get("headers", []):
@@ -87,7 +88,7 @@ class RequestBodyLimitMiddleware:
                 except ValueError:
                     continue
                 if declared_size > limit:
-                    await self._too_large(send)
+                    await self._too_large(send, json_api=path.startswith("/api/"))
                     return
 
         received = 0
@@ -120,17 +121,22 @@ class RequestBodyLimitMiddleware:
             if not oversized:
                 raise
         if oversized and not response_started:
-            await self._too_large(send)
+            await self._too_large(send, json_api=path.startswith("/api/"))
 
     @staticmethod
-    async def _too_large(send: Send) -> None:
-        body = b"Request body exceeds the allowed size."
+    async def _too_large(send: Send, *, json_api: bool) -> None:
+        body = (
+            b'{"detail":"body_too_large"}'
+            if json_api
+            else b"Request body exceeds the allowed size."
+        )
+        content_type = b"application/json" if json_api else b"text/plain; charset=utf-8"
         await send(
             {
                 "type": "http.response.start",
                 "status": 413,
                 "headers": [
-                    (b"content-type", b"text/plain; charset=utf-8"),
+                    (b"content-type", content_type),
                     (b"content-length", str(len(body)).encode("ascii")),
                     (b"cache-control", b"no-store"),
                     (b"x-content-type-options", b"nosniff"),
