@@ -41,6 +41,7 @@ from assetboard.db.base import (
     WorkspaceScopedMixin,
 )
 from assetboard.db.engine import create_database_engine
+from assetboard.db.models.api import ApiToken, ApiTransactionKey
 from assetboard.db.models.identity import (
     AuditEvent,
     Invitation,
@@ -51,6 +52,8 @@ from assetboard.db.models.identity import (
 )
 from assetboard.db.repositories import (
     UPDATABLE_FIELDS,
+    ApiTokenRepository,
+    ApiTransactionKeyRepository,
     AssetClassRepository,
     AuditEventRepository,
     AuditFilter,
@@ -1769,6 +1772,28 @@ def test_budget_line_queries_stay_in_their_workspace(
     assert [line.id for line in in_a.for_month(october)] == [a_line.id]
     assert [line.id for line in in_b.for_range(october, october)] == [b_line.id]
     assert [line.id for line in in_a.for_range(october, october)] == [a_line.id]
+
+
+def test_api_credentials_are_scoped(db_session: Session, two_workspaces: tuple[Any, Any]) -> None:
+    in_a, in_b = two_workspaces
+    tokens_a = ApiTokenRepository(db_session, in_a)
+    tokens_b = ApiTokenRepository(db_session, in_b)
+    token = tokens_a.add(TENANT_CASES[ApiToken].factory(db_session, in_a.workspace.id))
+    keys_a = ApiTransactionKeyRepository(db_session, in_a)
+    keys_b = ApiTransactionKeyRepository(db_session, in_b)
+    key = TENANT_CASES[ApiTransactionKey].factory(db_session, in_a.workspace.id)
+    key.token_id = token.id
+    keys_a.add(key)
+
+    assert tokens_a.for_membership(token.membership_id) == [token]
+    assert tokens_b.for_membership(token.membership_id) == []
+    authenticated = tokens_a.authenticate(token.token_hash)
+    assert authenticated is not None and authenticated[0] is token
+    assert tokens_b.authenticate(token.token_hash) is None
+    assert tokens_a.lock(token.id) is token
+    assert tokens_b.lock(token.id) is None
+    assert keys_a.find(token.id, key.key) is key
+    assert keys_b.find(token.id, key.key) is None
 
 
 # Method coverage (#11)

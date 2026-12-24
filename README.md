@@ -18,6 +18,8 @@ first stable release. Back up your data before upgrading and read the
 [upgrade instructions](docs/deployment.md#upgrading-to-100). The
 [release checklist](docs/release-checklist.md#execution-record) records the verification results.
 
+See [REST API v1](docs/api.md) for token-based integrations.
+
 ## Demo, backups and limitations
 
 - **Try the demo:** [Demo workspace](docs/demo-mode.md) documents the deterministic sample dataset,

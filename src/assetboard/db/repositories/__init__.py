@@ -1,5 +1,6 @@
 """Repositories. Importing this package registers every ``ScopedRepository`` subclass."""
 
+from assetboard.db.repositories.api import ApiTokenRepository, ApiTransactionKeyRepository
 from assetboard.db.repositories.audit import (
     AuditCursor,
     AuditEventRepository,
@@ -95,6 +96,8 @@ from assetboard.db.repositories.workspace import (
 )
 
 __all__ = [
+    "ApiTokenRepository",
+    "ApiTransactionKeyRepository",
     "AdminChannel",
     "InstanceNotificationReader",
     "NotificationChannelRepository",

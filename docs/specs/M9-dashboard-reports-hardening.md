@@ -280,13 +280,16 @@ Tests: backup of a DB under concurrent writes is consistent; restore round-trip;
 
 ## F9.5 REST API and tokens
 
-**Deferred (owner, 2026-11-17).** Not part of v1.0. The acceptance below is kept for the
-after-1.0 API work.
+**Approved after 1.0.** See the [API guide](../api.md) for the version 1 contract.
 
 **Acceptance**
 - Versioned `/api/v1` JSON API over the existing services (no logic duplicated): transactions, categories, month summary, scheduled occurrences (list/confirm/skip), net-worth summary, portfolio summary, loan summary, FIRE results.
 - API tokens: created in the UI, shown once, stored hashed, scoped `read` or `write`, optional expiry, revocable; `Authorization: Bearer`; last-used tracking; per-token rate limit.
-- OpenAPI docs served at `/api/docs` (can be disabled by setting).
+- OpenAPI JSON served at `/api/docs`, with the document toggle `ASSETBOARD_API_DOCS_ENABLED`.
+- Tokens are bound to the issuing membership. Write access requires a write token and the
+  current editor or owner role. The write scope covers creating actual transactions and
+  confirming or skipping occurrences. Transaction updates, deletes and category writes
+  remain follow-up work.
 - Every endpoint enforces workspace scoping and roles via the same services; tenant-isolation tests extended to the API layer.
 - Idempotency key support on `POST /transactions` (header) to make automations (Home Assistant, scripts, shortcuts) safe to retry.
 

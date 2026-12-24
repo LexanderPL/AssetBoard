@@ -30,6 +30,7 @@ Compose inputs only and are not application settings.
 | `ASSETBOARD_RECURRENCE_HORIZON_MONTHS` | `13` | App | Calendar months ahead for generating scheduled occurrences; must be positive. |
 | `ASSETBOARD_UPCOMING_DAYS` | `30` | App | Days ahead shown on Upcoming payments and the Home page, in addition to all overdue occurrences; 1 to 365. A workspace owner can override it in Workspace settings. |
 | `ASSETBOARD_SCHEDULER_ENABLED` | `true` | App | Enable in-process recurring generation and auto-post jobs. Disable for tests or when running jobs separately. |
+| `ASSETBOARD_API_DOCS_ENABLED` | `true` | App | Serve the [REST API](api.md) OpenAPI document at `/api/docs`. |
 | `ASSETBOARD_DEMO_ENABLED` | `false` | App | Public demo mode: anyone who can reach the instance can sign in to the shared demo workspace without a password. Only the operator can turn it on; there is no in-app switch. See [Demo mode](demo-mode.md). |
 | `ASSETBOARD_DEMO_RESET_TIME` | `03:00` | App | Daily demo reset time in `HH:MM` (24-hour). |
 | `ASSETBOARD_DEMO_TIMEZONE` | `UTC` | App | IANA time zone of the demo reset and of the demo workspace (for example `Europe/Warsaw`). |

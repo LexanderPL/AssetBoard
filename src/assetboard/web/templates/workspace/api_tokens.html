@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "macros/components.html" import csrf_input, field with context %}
+{% block title %}{{ _("API tokens") }} · {{ app_name }}{% endblock %}
+{% block heading %}{{ _("API tokens") }}{% endblock %}
+{% block content %}
+<div class="max-w-4xl space-y-6">
+  <section class="panel p-6">
+    {% if invalid %}<p role="alert" class="text-sm text-danger-strong">{{ _("Enter a name, a scope and an expiry between 1 and 365 days, or leave the expiry blank.") }}</p>{% endif %}
+    {% if token %}
+    <p class="mb-3 text-sm" role="status">{{ _("Copy the API token now. It is shown only once.") }}</p>
+    <input type="text" readonly class="form-control w-full" value="{{ token }}" aria-label="{{ _('API token') }}" autocomplete="off">
+    {% endif %}
+    <form method="post" action="{{ scoped_url(request, 'workspace_api_tokens') }}" class="flex flex-wrap items-end gap-4">
+      {{ csrf_input() }}
+      {{ field("name", _("Name"), required=true, maxlength=80) }}
+      <label class="flex flex-col gap-1">{{ _("Access") }}
+        <select class="form-select" name="scope">
+          <option value="read">{{ _("Read only") }}</option>
+          {% if can_write %}<option value="write">{{ _("Read and write") }}</option>{% endif %}
+        </select>
+      </label>
+      <label class="flex flex-col gap-1">{{ _("Expires in days") }}
+        <input class="form-control" type="number" name="days" min="1" max="365" placeholder="{{ _('No expiry') }}">
+      </label>
+      <button type="submit" class="btn-primary">{{ _("Create API token") }}</button>
+    </form>
+  </section>
+  <section class="panel p-6">
+    {% for item in tokens %}
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-line py-3">
+      <div>
+        <p class="font-medium">{{ item.name }}</p>
+        <p class="text-sm text-muted">{{ _("Read and write") if item.scope == "write" else _("Read only") }}</p>
+        {% if item.expires_at %}<p class="text-sm text-muted">{{ _("Expires %(date)s", date=item.expires_at.isoformat()) }}</p>{% endif %}
+        {% if item.last_used_at %}<p class="text-sm text-muted">{{ _("Last used %(date)s", date=item.last_used_at.isoformat()) }}</p>{% endif %}
+      </div>
+      {% if item.revoked_at %}
+      <span class="text-sm text-muted">{{ _("Revoked") }}</span>
+      {% else %}
+      <form method="post" action="{{ scoped_url(request, 'workspace_api_token_revoke', token_id=item.id|string) }}">
+        {{ csrf_input() }}
+        <button type="submit" class="btn-danger">{{ _("Revoke") }}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% else %}
+    <p class="text-sm text-muted">{{ _("No API tokens.") }}</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

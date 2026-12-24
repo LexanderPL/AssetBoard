@@ -87,17 +87,11 @@ empty, stale (older than 24 hours) or built by an older `DEMO_DATASET_VERSION`.
   every workspace job for the demo workspace except its reset. These guards are implemented by
   the F9.11b restriction work and use the same `Context` flags as the login and banner.
 
-## Shipped mode vs. the read-only demo backlog
+## Decision after 1.0
 
-This shipped mode is writable by design: the demo user gets a normal owner session for the
-sample workspace and may edit the sample data and export the archive, but CSV imports, archive
-merge, restore and rollback are refused at the service layer. It is turned on by the operator
-with `ASSETBOARD_DEMO_ENABLED`; there is no instance-admin switch.
-
-The [post-1.0 backlog](specs/backlog-post-1.0.md#public-read-only-demo-future-hardening) keeps a
-different "Public read-only demo" proposal: read-only, an instance-admin toggle and a separate
-demo principal. It does not describe the mode on this page. If the owner chooses to build it, it
-would replace or tighten this mode rather than run beside it.
+The shared writable demo remains the public showcase. Visitors can try the normal sample-data
+entry flows before the daily reset. The earlier proposal for a separate read-only mode was
+[closed](specs/backlog-post-1.0.md#public-read-only-demo-future-hardening).
 
 ## Reset
 

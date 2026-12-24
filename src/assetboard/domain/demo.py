@@ -42,6 +42,8 @@ CURRENCY_FACTORS: MappingProxyType[str, Decimal] = MappingProxyType(
 # Models the demo intentionally leaves empty, with the reason shown in the coverage test.
 DEMO_EXCLUDED_MODELS: MappingProxyType[str, str] = MappingProxyType(
     {
+        "ApiToken": "public demo cannot create API credentials",
+        "ApiTransactionKey": "public demo does not use the API",
         "Invitation": "invitations are an access-control feature, not sample data",
         "NotificationChannel": "no external notification channel is configured",
         "NotificationLog": "the demo sends no notifications",
