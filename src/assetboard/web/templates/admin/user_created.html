@@ -1,9 +1,13 @@
 {% extends "base.html" %}
-{% block title %}{{ _("Account created") }} · {{ app_name }}{% endblock %}
-{% block heading %}{{ _("Account created") }}{% endblock %}
+{% block title %}{{ _("Password reset") if password_reset else _("Account created") }} · {{ app_name }}{% endblock %}
+{% block heading %}{{ _("Password reset") if password_reset else _("Account created") }}{% endblock %}
 {% block content %}
 <section class="panel max-w-xl p-6 sm:p-7" data-admin-created>
+  {% if password_reset %}
+  <p class="text-sm">{{ _("The password for %(email)s was reset. Give this temporary password to %(name)s. It is shown only now and must be changed at the next sign-in.", email=email, name=display_name) }}</p>
+  {% else %}
   <p class="text-sm">{{ _("The account %(email)s was created. Give this temporary password to %(name)s; it is shown only now and must be changed at the first sign-in.", email=email, name=display_name) }}</p>
+  {% endif %}
   <div class="mt-4 flex flex-wrap items-center gap-2">
     <label for="temporary-password" class="sr-only">{{ _("Temporary password") }}</label>
     <input id="temporary-password" type="text" readonly value="{{ password }}" autocomplete="off" spellcheck="false" data-temporary-password class="form-control min-w-0 flex-1 px-3 py-2 font-mono text-base">

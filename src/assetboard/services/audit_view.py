@@ -346,6 +346,7 @@ ACTION_LABELS: dict[str, str] = {
     "admin.admin_granted": _("Administrator role granted"),
     "admin.admin_revoked": _("Administrator role removed"),
     "admin.totp_reset": _("Two-factor authentication reset by an administrator"),
+    "admin.password_reset": _("Password reset by an administrator"),
     "admin.user_deleted": _("Account deleted"),
     "workspace.settings_updated": _("Workspace settings changed"),
     "workspace.created": _("Workspace created"),

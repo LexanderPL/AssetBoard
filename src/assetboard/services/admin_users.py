@@ -52,6 +52,7 @@ AUDIT_DATA_KEYS: dict[str, tuple[str, ...]] = {
     "admin.admin_granted": (),
     "admin.admin_revoked": (),
     "admin.totp_reset": ("sessions_revoked",),
+    "admin.password_reset": ("temporary_password", "sessions_revoked"),
     "admin.user_deleted": ("memberships_removed",),
 }
 
@@ -364,6 +365,51 @@ def apply_admin_action(
         host=host,
         user_agent=user_agent,
         data=data,
+    )
+    return "done"
+
+
+def reset_password_as_admin(
+    session: Session,
+    actor: User,
+    target_id: UUID,
+    *,
+    password: str,
+    password_hash: str,
+    oidc_only: bool,
+    clock: Clock,
+    host: str | None,
+    user_agent: str | None,
+) -> Literal["done", "not_found", "target_changed"]:
+    """Install a temporary password in the administrator's confirming transaction."""
+    if not actor.is_active or not actor.is_instance_admin:
+        raise NotInstanceAdmin
+    target = session.get(User, target_id, with_for_update=True)
+    if (
+        target is None
+        or target.is_demo
+        or target.id == actor.id
+        or (oidc_only and target.password_hash is None)
+    ):
+        return "not_found"
+    try:
+        validate_password(password, target.email, target.display_name)
+    except PasswordPolicyError:
+        # The account can change between reading the list row and running Argon2.
+        return "target_changed"
+    target.password_hash = password_hash
+    target.must_change_password = True
+    invalidate_reset_tokens(session, target.id)
+    revoked = revoke_all_sessions(session, target.id)
+    record_auth_event(
+        session,
+        clock,
+        action="admin.password_reset",
+        entity_id=str(target.id),
+        actor_user_id=actor.id,
+        host=host,
+        user_agent=user_agent,
+        data={"temporary_password": True, "sessions_revoked": revoked},
     )
     return "done"
 

@@ -16,7 +16,7 @@ by the acting administrator through ``web.confirm.run_confirmed``, the one confi
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -51,6 +51,7 @@ from assetboard.services.admin_users import (
     get_user,
     list_users,
     record_user_created,
+    reset_password_as_admin,
 )
 from assetboard.services.auth import WebSession, argon2_hash, create_user_with_temporary_password
 from assetboard.services.backups import BackupPanel, build_panel
@@ -89,6 +90,7 @@ ACTION_TITLES: dict[str, str] = {
     "promote": _("Make instance administrator"),
     "demote": _("Remove instance administrator"),
     "reset_totp": _("Reset two-factor authentication"),
+    "reset_password": _("Reset password"),
     "delete": _("Delete account"),
 }
 ACTION_EXPLANATIONS: dict[str, str] = {
@@ -102,6 +104,9 @@ ACTION_EXPLANATIONS: dict[str, str] = {
     "reset_totp": _(
         "Remove %(user)s's authenticator and recovery codes, end every session, and require "
         "them to enroll again before accessing workspaces that require two-factor authentication."
+    ),
+    "reset_password": _(
+        "Replace %(user)s's password with a temporary password and end all of their sessions."
     ),
     "delete": _(
         "Permanently delete %(user)s. Their workspace memberships, sessions, linked sign-in "
@@ -245,6 +250,7 @@ async def _users_page(
         context={
             "users": users,
             "can_create": not state.settings.oidc_only,
+            "oidc_only": state.settings.oidc_only,
             "group_decides_admin": state.settings.oidc_admin_group is not None,
             "notice": notice,
             "error": error,
@@ -284,7 +290,7 @@ async def _target(request: Request, current: WebSession, user_id: str) -> UserRo
 async def _confirm_page(
     request: Request,
     current: WebSession,
-    action: AdminAction,
+    action: AdminAction | Literal["reset_password"],
     target: UserRow,
     *,
     error: str | None = None,
@@ -327,6 +333,85 @@ async def _confirm_page(
     )
     if status_code == 503:
         response.headers["Retry-After"] = BUSY_RETRY_AFTER
+    return response
+
+
+async def _password_reset_target(request: Request, current: WebSession, user_id: str) -> UserRow:
+    target = await _target(request, current, user_id)
+    if target.id == current.user_id or (
+        _state(request).settings.oidc_only and "password" not in target.methods
+    ):
+        raise HTTPException(status_code=404)
+    return target
+
+
+@router.get("/admin/users/{user_id}/reset_password", name="admin_reset_password")
+async def password_reset_form(request: Request, user_id: str) -> Response:
+    current = _require_admin(request)
+    target = await _password_reset_target(request, current, user_id)
+    return await _confirm_page(request, current, "reset_password", target)
+
+
+@router.post("/admin/users/{user_id}/reset_password")
+async def password_reset_submit(
+    request: Request, user_id: str, confirm_password: FormStr = ""
+) -> Response:
+    current = _require_admin(request)
+    target = await _password_reset_target(request, current, user_id)
+    state = _state(request)
+    # Use the same bounded hashing as account creation, outside the database write lock.
+    password = generate_temporary_password(target.email, target.display_name)
+    password_hash = await state.hash_gate.run(lambda: argon2_hash(password))
+
+    def apply(session: Session, actor: User, _method: ConfirmMethod):
+        return reset_password_as_admin(
+            session,
+            actor,
+            target.id,
+            password=password,
+            password_hash=password_hash,
+            oidc_only=state.settings.oidc_only,
+            clock=state.clock,
+            host=client_host(request),
+            user_agent=request.headers.get("user-agent"),
+        )
+
+    outcome = await run_confirmed(
+        request, current, purpose="admin_reset_password", password=confirm_password, action=apply
+    )
+    if outcome.status != "confirmed" or outcome.value is None:
+        refused = refusal(request, outcome)
+        page = await _confirm_page(
+            request,
+            current,
+            "reset_password",
+            target,
+            error=refused.message,
+            status_code=refused.status_code,
+        )
+        return _with_retry_after(page, refused)
+    if outcome.value == "not_found":
+        raise HTTPException(status_code=404)
+    if outcome.value == "target_changed":
+        return await _confirm_page(
+            request,
+            current,
+            "reset_password",
+            target,
+            error=_t(request, _("This account changed. Reload the page and try again.")),
+            status_code=409,
+        )
+    response = render_template(
+        request,
+        "admin/user_created.html",
+        context={
+            "email": target.email,
+            "display_name": target.display_name,
+            "password": password,
+            "password_reset": True,
+        },
+    )
+    response.headers["Cache-Control"] = "no-store"
     return response
 
 

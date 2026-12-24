@@ -290,6 +290,12 @@ Add a prominent warning section to docs/auth/proxy-auth.md.
   10 minutes (ADR-0012 amendment).
 - Instance admin page: users list, activate/deactivate, promote/demote instance admin, create
   user with temporary password, and delete a deactivated account.
+- **Reset password** for another account uses the same administrator confirmation and the
+  temporary password generator as account creation. The POST response shows the password
+  once with `Cache-Control: no-store`. Reset sets `must_change_password`, ends every target
+  session, and invalidates reset links in one transaction. Under `OIDC_ONLY` the target must
+  already have a password. `admin.password_reset` records `temporary_password` and
+  `sessions_revoked`.
   Every action is confirmed by the acting administrator (password, or a fresh external
   sign-in), with an authenticator or recovery code when the administrator has two-factor
   authentication enabled and the action is delete or reset 2FA. The temporary password is

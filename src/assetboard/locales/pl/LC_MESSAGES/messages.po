@@ -719,6 +719,9 @@ msgstr "Dezaktywowano konto"
 msgid "Two-factor authentication reset by an administrator"
 msgstr "Administrator zresetował uwierzytelnianie dwuskładnikowe"
 
+msgid "Password reset by an administrator"
+msgstr "Reset hasła przez administratora"
+
 msgid "Account deleted"
 msgstr "Konto usunięte"
 
@@ -2719,6 +2722,9 @@ msgstr "Odbierz uprawnienia administratora instancji"
 msgid "Reset two-factor authentication"
 msgstr "Zresetuj uwierzytelnianie dwuskładnikowe"
 
+msgid "Reset password"
+msgstr "Zresetuj hasło"
+
 msgid "Delete account"
 msgstr "Usuń konto"
 
@@ -2753,6 +2759,14 @@ msgstr ""
 "%(user)s, zakończ wszystkie jego sesje i wymagaj ponownej konfiguracji "
 "przed dostępem do obszarów roboczych wymagających uwierzytelniania "
 "dwuskładnikowego."
+
+#, python-format
+msgid ""
+"Replace %(user)s's password with a temporary password and end all of "
+"their sessions."
+msgstr ""
+"Zastąp hasło konta %(user)s hasłem tymczasowym i zakończ wszystkie jego "
+"sesje."
 
 #, python-format
 msgid ""
@@ -2882,6 +2896,9 @@ msgid ""
 msgstr ""
 "Najpierw otwórz inny obszar roboczy z przełącznika obszarów roboczych, a "
 "następnie zarządzaj jego członkami."
+
+msgid "This account changed. Reload the page and try again."
+msgstr "To konto się zmieniło. Odśwież stronę i spróbuj ponownie."
 
 msgid "Command line"
 msgstr "Wiersz poleceń"
@@ -6957,8 +6974,20 @@ msgstr "Wyłączone. Obszar demonstracyjny pozostanie, dopóki go nie usuniesz."
 msgid "Delete demo data"
 msgstr "Usuń dane demonstracyjne"
 
+msgid "Password reset"
+msgstr "Hasło zresetowane"
+
 msgid "Account created"
 msgstr "Konto utworzone"
+
+#, python-format
+msgid ""
+"The password for %(email)s was reset. Give this temporary password to "
+"%(name)s. It is shown only now and must be changed at the next sign-in."
+msgstr ""
+"Hasło konta %(email)s zostało zresetowane. Przekaż hasło tymczasowe "
+"użytkownikowi %(name)s. Jest wyświetlane tylko teraz i trzeba je zmienić "
+"przy następnym logowaniu."
 
 #, python-format
 msgid ""

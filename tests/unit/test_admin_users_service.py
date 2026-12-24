@@ -141,6 +141,7 @@ def test_audit_data_keys_are_named_for_every_action() -> None:
         "admin.admin_granted": (),
         "admin.admin_revoked": (),
         "admin.totp_reset": ("sessions_revoked",),
+        "admin.password_reset": ("temporary_password", "sessions_revoked"),
         "admin.user_deleted": ("memberships_removed",),
     }
 
