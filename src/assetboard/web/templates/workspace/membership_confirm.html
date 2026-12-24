@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "macros/components.html" import csrf_input with context %}
+{% set title = _("Transfer ownership") if recipient is defined else _("Leave workspace") %}
+{% block title %}{{ title }} · {{ app_name }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+<section class="panel max-w-xl p-6">
+  {% if error is defined and error %}<p class="mb-4 text-sm text-danger-strong" role="alert">{{ error }}</p>{% endif %}
+  {% if recipient is defined %}
+  <p>{{ _("Make %(name)s an owner? You will become an editor.", name=recipient.display_name) }}</p>
+  {% set action = scoped_url(request, 'workspace_member_transfer', membership_id=recipient.membership_id|string) %}
+  {% set cancel = scoped_url(request, 'workspace_members') %}
+  {% else %}
+  <p>{{ _("Leave %(name)s? Its data remains available to the other members.", name=workspace.name) }}</p>
+  {% set action = scoped_url(request, 'workspace_leave') %}
+  {% set cancel = scoped_url(request, 'home') %}
+  {% endif %}
+  {% if not demo_session %}
+  <form method="post" action="{{ action }}" class="mt-6 flex flex-wrap gap-3">
+    {{ csrf_input() }}
+    {% if recipient is not defined %}<input type="hidden" name="workspace_id" value="{{ workspace.id }}">{% endif %}
+    <button type="submit" class="btn-danger">{{ title }}</button>
+    <a href="{{ cancel }}" class="btn">{{ _("Cancel") }}</a>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

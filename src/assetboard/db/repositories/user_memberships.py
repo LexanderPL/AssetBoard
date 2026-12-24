@@ -11,9 +11,9 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import Select, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
-from assetboard.db.models.identity import Membership, Workspace
+from assetboard.db.models.identity import Membership, User, Workspace
 from assetboard.domain.workspace_appearance import WorkspaceAccent
 
 
@@ -50,6 +50,28 @@ class UserMembershipReader:
     def memberships(self) -> list[MembershipView]:
         """All of the user's memberships, oldest first (``created_at``, then ``id``)."""
         statement = self._select().order_by(Membership.created_at, Membership.id)
+        return [_view(m, w) for m, w in self._session.execute(statement)]
+
+    def sole_active_owner_workspaces(self) -> list[MembershipView]:
+        other = aliased(Membership)
+        another_active_owner = (
+            select(other.id)
+            .join(User, User.id == other.user_id)
+            .where(
+                other.workspace_id == Workspace.id,
+                other.user_id != self._user_id,
+                other.role == "owner",
+                User.is_active.is_(True),
+            )
+            .correlate(Workspace)
+            .exists()
+        )
+        statement = (
+            self._select()
+            .join(User, User.id == Membership.user_id)
+            .where(Membership.role == "owner", User.is_active.is_(True), ~another_active_owner)
+            .order_by(Workspace.name, Workspace.id)
+        )
         return [_view(m, w) for m, w in self._session.execute(statement)]
 
     def membership_in(self, workspace_id: UUID) -> MembershipView | None:

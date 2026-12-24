@@ -86,11 +86,13 @@ from assetboard.services.workspaces import (
     create_own_workspace,
     delete_workspace,
     deletion_preview,
+    leave_workspace,
     list_invitations,
     list_members,
     members_summary,
     remove_member,
     revoke_invitation,
+    transfer_ownership,
     update_settings,
     workspace_settings,
 )
@@ -144,6 +146,7 @@ WORKSPACE_ACCENT_LABELS = {
 }
 MEMBER_ERRORS = {
     "last_owner": _("A workspace needs at least one owner. Make another member an owner first."),
+    "invalid_ownership_recipient": _("Choose another active member."),
     "self_removal": _("You cannot remove yourself from the workspace."),
 }
 INVITATION_ERRORS = {
@@ -1042,6 +1045,64 @@ async def member_remove(request: Request, ctx: CurrentContext, membership_id: st
     except WorkspaceError as exc:
         return await _member_error(request, ctx, exc)
     return _members_redirect(request, "removed")
+
+
+@router.get("/workspace/members/{membership_id}/transfer", name="workspace_member_transfer")
+async def transfer_form(request: Request, ctx: CurrentContext, membership_id: str) -> Response:
+    target = _parse_uuid(membership_id)
+    members = await run_in_threadpool(list_members, request.app.state.session_factory, ctx)
+    member = next((row for row in members if row.membership_id == target), None)
+    if member is None:
+        raise HTTPException(status_code=404)
+    return render_template(
+        request, "workspace/membership_confirm.html", context={"recipient": member}
+    )
+
+
+@router.post("/workspace/members/{membership_id}/transfer")
+async def transfer_submit(request: Request, ctx: CurrentContext, membership_id: str) -> Response:
+    target = _parse_uuid(membership_id)
+    try:
+        await run_in_threadpool(
+            lambda: transfer_ownership(request.app.state.session_factory, ctx, membership_id=target)
+        )
+    except WorkspaceError as exc:
+        return await _member_error(request, ctx, exc)
+    return RedirectResponse(request.url_for("home").path, status_code=303)
+
+
+@router.get("/workspace/leave", name="workspace_leave")
+async def leave_form(request: Request, ctx: CurrentContext) -> Response:
+    return render_template(
+        request, "workspace/membership_confirm.html", context={"workspace": ctx.workspace}
+    )
+
+
+@router.post("/workspace/leave")
+async def leave_submit(
+    request: Request, ctx: CurrentContext, workspace_id: FormStr = ""
+) -> Response:
+    try:
+        expected: UUID | None = UUID(workspace_id)
+    except ValueError:
+        expected = None
+    try:
+        await run_in_threadpool(
+            lambda: leave_workspace(
+                request.app.state.session_factory, ctx, expected_workspace_id=expected
+            )
+        )
+    except WorkspaceError as exc:
+        return render_template(
+            request,
+            "workspace/membership_confirm.html",
+            context={
+                "workspace": ctx.workspace,
+                "error": _t(request, MEMBER_ERRORS.get(exc.code, WORKSPACE_CHANGED)),
+            },
+            status_code=409,
+        )
+    return RedirectResponse(request.url_for("home").path, status_code=303)
 
 
 # Invitations

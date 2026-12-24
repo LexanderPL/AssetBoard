@@ -100,7 +100,7 @@ In the plan, list each acceptance criterion with the test that will prove it, an
 - Settings, members, role changes and removal are owners-only. Every write re-reads the
   actor's membership inside its `BEGIN IMMEDIATE` transaction (the request's Context can be
   stale) and checks the last-owner rule there. Owners cannot remove themselves (leaving a
-  workspace is a later feature). Self-demotion works only when another owner exists.
+  workspace uses its own confirmation). Self-demotion works only when another owner exists.
 - The workspace "default locale" is labelled "Formatting default": it does not change the
   interface language, which follows the user and the browser.
 - Changing the base currency is allowed for now; M2 must block or convert once amounts exist.
@@ -150,7 +150,13 @@ In the plan, list each acceptance criterion with the test that will prove it, an
     name; no amounts.
   - The instance's last workspace can be deleted too; its owner then sees the "No workspace"
     page and can create a new workspace while creation is allowed.
-- Backlog: ownership transfer and leaving a workspace; revisit after 1.0 ([post-1.0 backlog](backlog-post-1.0.md)).
+- **Workspace membership lifecycle.** An owner can confirm a transfer to another active member.
+  The recipient becomes an owner and the acting owner becomes an editor in one transaction.
+  Members can confirm leaving from the workspace menu. Leaving removes only their membership
+  and per-workspace preferences and channels. The last active owner must transfer ownership
+  before leaving. Other sessions fall back to their oldest remaining membership when needed.
+  The instance administrator's deactivation confirmation lists workspaces that would lose
+  their last active owner. Deactivation remains available.
 - B2 (invitations), see ADR-0013:
   - Tokens are 256-bit, stored as SHA-256, single use; expiry is 1, 7 (default) or 30 days;
     at most 50 pending invitations per workspace.

@@ -92,6 +92,9 @@ SERVICE_CALLS: dict[str, ServiceCall] = {
     "change_role": lambda db, ctx: change_role(
         db.factory, ctx, membership_id=db.memberships["vic"], role=Role.EDITOR
     ),
+    "transfer_ownership": lambda db, ctx: workspaces.transfer_ownership(
+        db.factory, ctx, membership_id=db.memberships["vic"]
+    ),
     "remove_member": lambda db, ctx: remove_member(
         db.factory, ctx, membership_id=db.memberships["vic"]
     ),
@@ -119,6 +122,7 @@ def _public_functions() -> set[str]:
 
 # Public functions that are not for owners, each with where its access rule is tested.
 NOT_OWNER_ONLY: dict[str, str] = {
+    "leave_workspace": "any member; tests/web/test_workspace_pages.py",
     "create_own_workspace": (
         "any signed-in account while the instance setting allows it; "
         "tests/unit/test_workspace_creation_service.py"
