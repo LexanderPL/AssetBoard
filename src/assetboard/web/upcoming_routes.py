@@ -317,9 +317,8 @@ async def create_one_time(request: Request, ctx: CurrentContext) -> Response:
 async def update_one_time(request: Request, ctx: CurrentContext, occurrence_id: str) -> Response:
     """Edit a one-time payment from its Upcoming row (it is not on the Recurring page).
 
-    Moving a still-future payment to today or the past posts it (issue #164): the plan is
-    replaced by the manual transaction the Transactions page would create, so the answer
-    leads there with the existing "saved in" notice. The Upcoming page no longer lists it.
+    Recording replaces the plan with a manual transaction and sends the user to its ledger.
+    Automatic mode retains the date-based rule for a future payment moved to today or earlier.
     """
     require_role(ctx, Role.EDITOR)
     values = await _values(request)

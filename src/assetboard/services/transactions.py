@@ -824,7 +824,7 @@ def _replace_with_plan(
     wanted: TransactionDirection,
     category: Category,
 ) -> PlannedView:
-    """Soft-delete the edited row and plan its future date instead (issue #164).
+    """Soft-delete the edited row and create a plan for its selected date.
 
     The row keeps the values the edit submitted, so the tombstone records what the user meant
     to save; the audits are the pair the create path and a deletion produce
@@ -887,7 +887,7 @@ def _can_undo(session: Session, ctx: Context, row: Transaction, today: date) -> 
     """Distinguish conversion tombstones from deletions of actual entries."""
     events = AuditEventRepository(session, ctx).page(
         AuditFilter(actions=("transaction.deleted",), entity_id=str(row.id), since=row.deleted_at),
-        limit=2,
+        limit=None,
     )
     modes = {event.data.get("entry_mode") for event in events}
     if "plan" in modes:

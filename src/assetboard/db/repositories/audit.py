@@ -30,7 +30,9 @@ class AuditFilter:
     entity_id: str | None = None
 
 
-def _filtered(statement: Select[AuditEvent], where: AuditFilter, limit: int) -> Select[AuditEvent]:
+def _filtered(
+    statement: Select[AuditEvent], where: AuditFilter, limit: int | None
+) -> Select[AuditEvent]:
     if where.actions is not None:
         statement = statement.where(AuditEvent.action.in_(list(where.actions)))
     if where.since is not None:
@@ -84,7 +86,7 @@ class AuditEventRepository(ScopedRepository[AuditEvent]):
             )
         )
 
-    def page(self, where: AuditFilter, *, limit: int) -> list[AuditEvent]:
+    def page(self, where: AuditFilter, *, limit: int | None) -> list[AuditEvent]:
         """This workspace's events, newest first (keyset on ``ts``, ``id``)."""
         return list(self._session.scalars(_filtered(self._scoped_select(), where, limit)))
 
