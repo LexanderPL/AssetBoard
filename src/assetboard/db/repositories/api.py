@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -11,6 +12,27 @@ from assetboard.db.repositories.base import ScopedRepository
 
 class ApiTokenRepository(ScopedRepository[ApiToken]):
     model = ApiToken
+
+    def create(
+        self,
+        *,
+        name: str,
+        scope: str,
+        token_hash: str,
+        membership_id: UUID,
+        mfa_verified: bool,
+        expires_at: datetime | None,
+    ) -> ApiToken:
+        return self.add(
+            ApiToken(
+                name=name,
+                scope=scope,
+                token_hash=token_hash,
+                membership_id=membership_id,
+                mfa_verified=mfa_verified,
+                expires_at=expires_at,
+            )
+        )
 
     def for_membership(self, membership_id: UUID) -> list[ApiToken]:
         statement = (
@@ -46,6 +68,18 @@ class ApiTokenRepository(ScopedRepository[ApiToken]):
 
 class ApiTransactionKeyRepository(ScopedRepository[ApiTransactionKey]):
     model = ApiTransactionKey
+
+    def remember(
+        self, *, token_id: UUID, key: str, request_hash: str, transaction_id: UUID
+    ) -> None:
+        self.add(
+            ApiTransactionKey(
+                token_id=token_id,
+                key=key,
+                request_hash=request_hash,
+                transaction_id=transaction_id,
+            )
+        )
 
     def find(self, token_id: UUID, key: str) -> ApiTransactionKey | None:
         statement = self._scoped_select().where(

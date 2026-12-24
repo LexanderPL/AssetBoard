@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from assetboard.clock import Clock
 from assetboard.db.engine import run_immediate
-from assetboard.db.models.api import ApiToken
 from assetboard.db.repositories import ApiTokenRepository, MembershipRepository, NotFound
 from assetboard.db.repositories.user_memberships import UserMembershipReader
 from assetboard.services.context import (
@@ -129,17 +128,15 @@ def create_token(
 
     def write(session: Session) -> None:
         require_role_now(session, ctx, minimum)
-        ApiTokenRepository(session, ctx).add(
-            ApiToken(
-                name=name,
-                scope=scope,
-                token_hash=_digest(value),
-                membership_id=_membership_id(session, ctx),
-                mfa_verified=ctx.auth_method in ("oidc", "proxy") or ctx.second_factor_verified,
-                expires_at=ctx.clock.now() + timedelta(days=expires_in_days)
-                if expires_in_days is not None
-                else None,
-            )
+        ApiTokenRepository(session, ctx).create(
+            name=name,
+            scope=scope,
+            token_hash=_digest(value),
+            membership_id=_membership_id(session, ctx),
+            mfa_verified=ctx.auth_method in ("oidc", "proxy") or ctx.second_factor_verified,
+            expires_at=ctx.clock.now() + timedelta(days=expires_in_days)
+            if expires_in_days is not None
+            else None,
         )
 
     run_immediate(factory, write)

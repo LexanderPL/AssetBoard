@@ -52,7 +52,6 @@ from uuid import UUID
 from sqlalchemy.orm import Session, sessionmaker
 
 from assetboard.db.engine import run_immediate
-from assetboard.db.models.api import ApiTransactionKey
 from assetboard.db.models.ledger import Category, Transaction
 from assetboard.db.repositories import (
     ApiTokenRepository,
@@ -535,13 +534,11 @@ def create_api_transaction(
             session, ctx, entry=entry, wanted=wanted, category_id=category_id
         )
         if key is not None:
-            keys.add(
-                ApiTransactionKey(
-                    token_id=access.token_id,
-                    key=key,
-                    request_hash=request_hash,
-                    transaction_id=result.id,
-                )
+            keys.remember(
+                token_id=access.token_id,
+                key=key,
+                request_hash=request_hash,
+                transaction_id=result.id,
             )
         return result.id
 
