@@ -601,7 +601,8 @@ upgrade() {
       fail "${previous} is already at ${after_revision}; choose an older tag for --require-migration"
     fi
   else
-    docker logs "$container" 2>&1 | grep -Fq 'database migrations applied at startup:' \
+    # Read the full log stream so an early match cannot fail the producer under pipefail.
+    docker logs "$container" 2>&1 | grep -F 'database migrations applied at startup:' >/dev/null \
       || fail "startup did not log the applied migrations"
     log "Migrations applied: ${before_revision} -> ${after_revision}."
 
