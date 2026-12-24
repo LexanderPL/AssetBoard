@@ -11338,6 +11338,10 @@ msgstr ""
 msgid "Entry mode"
 msgstr ""
 
+msgctxt "entry action"
+msgid "Plan"
+msgstr ""
+
 msgid "Record"
 msgstr ""
 

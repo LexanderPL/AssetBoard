@@ -12504,6 +12504,10 @@ msgstr ""
 msgid "Entry mode"
 msgstr "Tryb wpisu"
 
+msgctxt "entry action"
+msgid "Plan"
+msgstr "Zaplanuj"
+
 msgid "Record"
 msgstr "Zaksięguj"
 

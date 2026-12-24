@@ -101,7 +101,7 @@
       <input type="hidden" name="direction" value="{{ s.direction }}">
       {{ filter_input() }}
       <div class="flex" data-entry-actions>
-        <button type="submit" data-entry-add data-label-add="{{ _('Add') }}" data-label-plan="{{ _('Plan') }}" data-label-record="{{ _('Record') }}" class="cell-button">{{ _("Add") }}</button>
+        <button type="submit" data-entry-add data-label-add="{{ _('Add') }}" data-label-plan="{{ pgettext('entry action', 'Plan') }}" data-label-record="{{ _('Record') }}" class="cell-button">{{ _("Add") }}</button>
         {{ entry_mode(s.state.entry_values.get("mode", "auto"), None, form_id, compact=true) }}
       </div>
       {% if s.state.entry_errors.get("mode") %}<p class="text-xs text-danger" role="alert">{{ s.state.entry_errors["mode"] }}</p>{% endif %}

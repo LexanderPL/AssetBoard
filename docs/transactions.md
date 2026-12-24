@@ -43,7 +43,7 @@ button that fills its cell. Type into it the way you would type into a spreadshe
    categories" or "Income categories". As everywhere in the app, such a heading only groups the
    list and cannot be chosen.
 
-Choose **Automatic**, **Plan**, or **Record** when adding or editing an entry. Automatic
+Use the arrow beside **Add** or **Save** to select **Automatic**, **Plan**, or **Record**. Automatic
 uses the workspace date: future dates become plans, and dates through today become actual
 transactions. **Plan** creates a one-time item and a pending occurrence on any date
 (see [Recurring items](recurring.md)). A past-date plan is overdue. It needs a description
@@ -51,8 +51,8 @@ to name the item. **Record** saves an actual transaction on any date. The ledger
 future actuals **Future date**. Your browser remembers the choice for new income and
 expenses separately in each workspace. Choose Automatic to restore the date rule.
 
-A pending entry shows in Expected for its month. It
-appears in the month summary's Actual column as "+ … pending" until it is confirmed; its day-of-month is shown like a posted entry. **Confirm**
+A pending entry shows in Expected for its month and in the month summary’s Actual column as
+"+ … pending" until confirmed. The ledger shows its day-of-month like a posted entry. **Confirm**
 opens the date and amount; confirm it there when it happens, or **Cancel** closes the form
 without changing anything. **Delete** removes the planned entry and its one-time item. The
 expected row of a repeating recurring item or income has **Skip** instead of Delete: the date

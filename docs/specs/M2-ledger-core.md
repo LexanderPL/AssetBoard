@@ -198,8 +198,8 @@ Tests: service rules (kind change blocked when used), role checks, tenant isolat
   `?notice=outside_filter_planned` when the category filter hides it, the HTMX status line
   "Entry planned." and `data-autofocus` on the entry day. A future edit needs a description
   (`description_required_for_plan`) and an active category (`category_archived`), as creation
-  does. Audit: `transaction.deleted` with the standard data keys (the edited values, never the
-  description) and `scheduled.created`.
+  does. Audit: `transaction.deleted` with the edited values and `entry_mode=plan`, and
+  `scheduled.created`.
 - **A payment posted from a recurring item cannot be moved into the future.** Its date belongs
   to its occurrence (`source` `recurring` / `recurring_auto`), and planning it would count the
   amount twice in Expected (the rule already has its own future occurrence). The edit is refused
@@ -208,10 +208,9 @@ Tests: service rules (kind change blocked when used), role checks, tenant isolat
   the same row while keeping its date today or in the past works as before.
 - **Undoing a conversion is refused.** The soft-deleted row is a plan's tombstone, not a posted
   entry: `undo_delete` raises `UndoFutureDated` (the row stays deleted) and `pending_undo`
-  returns `None`, so no Undo toast or no-JavaScript Undo form offers it. The real undo is editing
-  the plan's date back to today or earlier; the reverse conversion in M3 posts a manual
-  transaction. The guard applies to every future-dated tombstone, including imported or legacy
-  rows.
+  returns `None`, so the entry shows no Undo action. Edit the one-time plan and choose Record
+  to post it again through the M3 reverse conversion. Keep the future-date guard for legacy
+  tombstones that predate the explicit mode.
 - **Closed months and roles are unchanged.** The edit still locks and guards the stored date
   and the new date before any change, and the role is checked both before the write and inside
   it. A conversion in a closed month is refused and creates nothing.
