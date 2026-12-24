@@ -28,6 +28,12 @@ Screenshots: [desktop light](assets/screenshots/desktop/light/account.jpg) ·
 
 These need email, which your administrator sets up ([Email](deployment.md#email)).
 
+- **Reset password** opens a confirmation for another account. After confirming, the
+  administrator receives a temporary password on that page once and shares it with the
+  account holder. The reset ends all existing sessions and invalidates password reset links.
+  The next password sign-in requires setting a new password. Use the password page for your
+  own account. In `ASSETBOARD_OIDC_ONLY` mode, the action is available only for accounts that
+  already have a password.
 - **Create an account** (on the sign-in page, when an instance administrator turned open
   registration on): enter your email address. The page always says "Check your inbox", whether
   or not the address can be registered. The email holds a link, valid for 24 hours and usable

@@ -700,6 +700,9 @@ msgstr ""
 msgid "Two-factor authentication reset by an administrator"
 msgstr ""
 
+msgid "Password reset by an administrator"
+msgstr ""
+
 msgid "Account deleted"
 msgstr ""
 
@@ -2581,6 +2584,9 @@ msgstr ""
 msgid "Reset two-factor authentication"
 msgstr ""
 
+msgid "Reset password"
+msgstr ""
+
 msgid "Delete account"
 msgstr ""
 
@@ -2607,6 +2613,12 @@ msgid ""
 "Remove %(user)s's authenticator and recovery codes, end every session, "
 "and require them to enroll again before accessing workspaces that require"
 " two-factor authentication."
+msgstr ""
+
+#, python-format
+msgid ""
+"Replace %(user)s's password with a temporary password and end all of "
+"their sessions."
 msgstr ""
 
 #, python-format
@@ -2709,6 +2721,9 @@ msgstr[1] ""
 msgid ""
 "Open another workspace from the workspace switcher first, then manage its"
 " members."
+msgstr ""
+
+msgid "This account changed. Reload the page and try again."
 msgstr ""
 
 msgid "Command line"
@@ -6378,7 +6393,16 @@ msgstr ""
 msgid "Delete demo data"
 msgstr ""
 
+msgid "Password reset"
+msgstr ""
+
 msgid "Account created"
+msgstr ""
+
+#, python-format
+msgid ""
+"The password for %(email)s was reset. Give this temporary password to "
+"%(name)s. It is shown only now and must be changed at the next sign-in."
 msgstr ""
 
 #, python-format

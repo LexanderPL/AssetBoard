@@ -121,12 +121,14 @@ def test_admin_pages_need_an_instance_administrator(h: Harness, role: str) -> No
         "/admin/users/new",
         f"/admin/users/{target}/demote",
         f"/admin/users/{target}/delete",
+        f"/admin/users/{target}/reset_password",
     ):
         assert client.get(path).status_code == 403, path
     for path in (
         "/admin/users/new",
         f"/admin/users/{target}/demote",
         f"/admin/users/{target}/delete",
+        f"/admin/users/{target}/reset_password",
     ):
         response = client.post(path, data={"csrf_token": token, "confirm_password": LOCAL_PASSWORD})
         assert response.status_code == 403, path
@@ -773,3 +775,107 @@ def test_deactivation_warns_about_the_last_active_owner_and_still_works(h: Harne
     assert "<li>Home</li>" not in page.text
     assert act(h, client, target, "deactivate").status_code == 200
     assert not h.user(OLA).is_active
+
+
+def test_admin_password_reset_changes_credentials_and_ends_sessions(h: Harness) -> None:
+    target = add_user(h, OLA)
+    user_client = h.client()
+    h.web.sign_in(user_client, email=OLA, password=LOCAL_PASSWORD)
+    with h.app.state.session_factory.begin() as session:
+        now = h.app.state.clock.now()
+        session.add(
+            EmailToken(
+                id=uuid4(),
+                purpose="reset",
+                token_hash="e" * 64,
+                email=OLA,
+                user_id=target,
+                created_at=now,
+                expires_at=now + timedelta(hours=1),
+            )
+        )
+    client = admin(h)
+    path = f"/admin/users/{target}/reset_password"
+    assert path in client.get("/admin/users").text
+    assert 'data-admin-confirm="reset_password"' in client.get(path).text
+    refused = act(h, client, target, "reset_password", password="wrong-password")
+    assert refused.status_code == 401
+    assert "data-temporary-password" not in refused.text
+    assert user_client.get("/account").status_code == 200
+
+    with captured_log(h) as log:
+        response = act(h, client, target, "reset_password")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    password = temporary_password(response)
+    assert len(password) == 16
+    assert password not in log.getvalue()
+    assert password not in client.get(path).text
+    assert password not in client.get("/admin/users").text
+    current = h.user(OLA)
+    assert current.must_change_password
+    assert current.password_hash is not None and current.password_hash != password
+    with h.db() as session:
+        assert session.scalar(select(UserSession).where(UserSession.user_id == target)) is None
+        assert session.scalar(select(EmailToken).where(EmailToken.user_id == target)) is None
+        event = session.scalars(
+            select(AuditEvent).where(AuditEvent.action == "admin.password_reset")
+        ).one()
+        assert event.entity_id == str(target)
+        assert event.actor_user_id == h.user(h.web.admin_email).id
+        assert event.data == {"temporary_password": True, "sessions_revoked": 1}
+    history = client.get(f"/audit?scope=instance&account={target}").text
+    assert "Password reset by an administrator" in history
+    assert password not in history
+    assert user_client.get("/account", follow_redirects=False).status_code == 303
+    h.web.sign_in(user_client, email=OLA, password=password)
+    assert (
+        user_client.get("/account", follow_redirects=False)
+        .headers["location"]
+        .startswith("/account/password")
+    )
+
+
+def test_admin_password_reset_refuses_the_current_account(h: Harness) -> None:
+    client = admin(h)
+    path = f"/admin/users/{h.user(h.web.admin_email).id}/reset_password"
+    assert path not in client.get("/admin/users").text
+    assert client.get(path).status_code == 404
+    response = client.post(
+        path,
+        data={
+            "csrf_token": h.token(client, "/admin/users"),
+            "confirm_password": h.web.admin_password,
+        },
+    )
+    assert response.status_code == 404
+
+
+def test_admin_password_reset_hides_oidc_only_passwordless_targets(web: WebHarness) -> None:
+    with harness(web, oidc_only=True, allow_local_admin_login=True) as h:
+        target = add_user(h, OLA, password=None)
+        local = add_user(h, "local@example.net")
+        client = h.client()
+        client.post(
+            "/login/local",
+            data={
+                "email": h.web.admin_email,
+                "password": h.web.admin_password,
+                "csrf_token": h.web.csrf(client.get("/login/local").text),
+            },
+        )
+        path = f"/admin/users/{target}/reset_password"
+        page = client.get("/admin/users")
+        assert page.status_code == 200
+        assert path not in page.text
+        assert f"/admin/users/{local}/reset_password" in page.text
+        assert client.get(path).status_code == 404
+        response = client.post(
+            path,
+            data={
+                "csrf_token": h.token(client, "/admin/users"),
+                "confirm_password": h.web.admin_password,
+            },
+        )
+        assert response.status_code == 404
+        assert h.user(OLA).password_hash is None

@@ -160,20 +160,8 @@ breach-list lookups, ClamAV and other external services optional, and update
 
 ## Administrator password reset from the Users page
 
-Today an administrator can reset someone's password only on the command line
-(`assetboard reset-password <email>`). The Users page can create an account with a temporary
-password but cannot reset an existing one.
-
-**Acceptance**
-- A "Reset password" action on the Users page, with its own confirm page, confirmed by the
-  acting administrator like every other admin action (`run_confirmed`).
-- Generates a temporary password exactly as account creation does (16 characters, through the
-  hash gate, shown once in the response, never logged or audited), sets
-  `users.must_change_password`, and ends every session of the account.
-- Not offered for the acting administrator's own account (they use the password page), and not
-  under `OIDC_ONLY` for accounts without a password.
-- Audit action `admin.password_reset` with data keys `temporary_password` and
-  `sessions_revoked`, added to `AUDIT_DATA_KEYS` and the audit view's labels.
+Implemented. Administrators can reset another account's password from Users, issue a
+temporary password and end its sessions. See [Accounts](../accounts.md#managing-accounts-instance-administrators).
 
 ---
 
