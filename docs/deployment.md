@@ -582,7 +582,7 @@ for a private package; the workflow logs in with its own token.
 ## Releasing 1.0
 
 `release-please-config.json` uses `bump-patch-for-minor-pre-major`, so ordinary `feat` commits
-after 0.8.3 produce a 0.8.x release. To make the milestone release, include a
+on the pre-1.0 series produce a 0.x patch release. To make the milestone release, include a
 `Release-As: 1.0.0` footer in a conventional commit on `main` (for example
 `chore: release 1.0.0`) and let Release Please rebuild its pull request. Do not hand-edit the
 generated version files. The tag is `v1.0.0`; the image tags are the four listed above. The full
@@ -610,7 +610,7 @@ pre-tag and post-publish sequence, including the operator-only tag and publish s
   that an older image refuses the newer schema. See
   [Release checklist — v1.0.0](release-checklist.md) for the commands and the operator-only
   tag/publish step.
-- **No new required setting** was added for 1.0; every setting added since 0.8.3 has a default.
+- **No new required setting** was added for 1.0; upgrading from 0.9.4 uses the existing configuration.
   Review the release notes for optional features and any changed defaults.
 
 ### Unreleased: opt-in update check and account menu (ADR-0023)
