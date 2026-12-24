@@ -133,15 +133,16 @@ def test_f22_transactions_in_a_browser(tmp_path: Path) -> None:
             description = page.locator("#entry-expense-description")
             category = page.locator("#entry-expense-category")
 
-            # The Add button is the cell (owner, 2026-11-01): it fills its cell edge to edge,
-            # square, as tall as the entry row's inputs; no empty-state line above the row.
+            # The button and its compact mode control fill the cell edge to edge and
+            # keep the original row height. There is no empty-state line above the row.
             for direction in ("expense", "income"):
                 flush = page.evaluate(
                     """direction => {
                       const button = document.querySelector(`#entry-${direction} [data-entry-add]`);
                       const cell = button.closest("td");
+                      const actions = button.closest("[data-entry-actions]");
                       const input = document.getElementById(`entry-${direction}-amount`);
-                      const b = button.getBoundingClientRect();
+                      const b = actions.getBoundingClientRect();
                       const c = cell.getBoundingClientRect();
                       const i = input.getBoundingClientRect();
                       const style = getComputedStyle(button);
@@ -157,6 +158,18 @@ def test_f22_transactions_in_a_browser(tmp_path: Path) -> None:
                 assert all(flush[key] <= 1.5 for key in ("left", "right", "top", "height")), flush
                 assert flush["radius"] == "0px", flush
             expect(page.locator("[data-ledger-empty]")).to_have_count(0)
+
+            mode = page.locator("#entry-expense [data-entry-mode]")
+            submit = page.locator("#entry-expense [data-entry-add]")
+            mode.select_option("plan")
+            expect(submit).to_have_text("Plan")
+            page.reload()
+            expect(mode).to_have_value("plan")
+            expect(page.locator("#entry-income [data-entry-mode]")).to_have_value("auto")
+            mode.select_option("record")
+            expect(submit).to_have_text("Record")
+            mode.select_option("auto")
+            expect(submit).to_have_text("Add")
 
             # Type, Tab between the fields, Enter on the category select saves; the new entry
             # row is empty and the focus is back in its day field.
