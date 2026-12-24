@@ -755,3 +755,21 @@ def test_instance_settings_panels_share_one_width(h: Harness) -> None:
     assert (
         '<section class="panel p-6 sm:p-7" aria-labelledby="backups-heading" data-backup-panel>'
     ) in page
+
+
+def test_deactivation_warns_about_the_last_active_owner_and_still_works(h: Harness) -> None:
+    target = add_member(h, OLA, "owner")
+    with h.db() as session, session.begin():
+        family = Workspace(name="Solo Family", base_currency="EUR", locale="en", timezone="UTC")
+        session.add(family)
+        session.flush()
+        session.add(Membership(workspace_id=family.id, user_id=target, role="owner"))
+
+    client = admin(h)
+    page = client.get(f"/admin/users/{target}/deactivate")
+    assert page.status_code == 200
+    assert "data-owner-deactivation-warning" in page.text
+    assert "Solo Family" in page.text
+    assert "<li>Home</li>" not in page.text
+    assert act(h, client, target, "deactivate").status_code == 200
+    assert not h.user(OLA).is_active

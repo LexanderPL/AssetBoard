@@ -34,6 +34,7 @@ from assetboard.db.models.identity import ExternalIdentity, Membership, User, Wo
 from assetboard.db.models.totp import TotpFactor
 from assetboard.db.repositories.membership import MembershipRepository
 from assetboard.db.repositories.totp import TotpRepository
+from assetboard.db.repositories.user_memberships import UserMembershipReader
 from assetboard.services.auth import (
     PasswordPolicyError,
     invalidate_reset_tokens,
@@ -204,6 +205,17 @@ def get_user(factory: sessionmaker[Session], *, actor_id: UUID, user_id: UUID) -
             user,
             providers=_providers_by_user(session, [user.id]).get(user.id, set()),
             has_two_factor=bool(_two_factor_users(session, [user.id])),
+        )
+
+
+def deactivation_warning(
+    factory: sessionmaker[Session], *, actor_id: UUID, user_id: UUID
+) -> tuple[BlockingWorkspace, ...]:
+    with factory() as session:
+        require_instance_admin(session, actor_id)
+        memberships = UserMembershipReader(session, user_id).sole_active_owner_workspaces()
+        return tuple(
+            BlockingWorkspace(item.workspace_id, item.workspace_name) for item in memberships
         )
 
 

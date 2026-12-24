@@ -134,6 +134,11 @@ EXTRA_METHOD_COVERAGE: dict[tuple[str, str], str] = {
     ),
     ("MembershipRepository", "members"): "test_membership_queries_stay_in_their_workspace",
     ("MembershipRepository", "for_user"): "test_membership_queries_stay_in_their_workspace",
+    ("MembershipRepository", "is_active"): "test_membership_queries_stay_in_their_workspace",
+    (
+        "MembershipRepository",
+        "count_active_owners",
+    ): "test_membership_queries_stay_in_their_workspace",
     ("MembershipRepository", "count_owners"): "test_membership_queries_stay_in_their_workspace",
     ("AuditEventRepository", "record"): "test_audit_record_writes_into_its_own_workspace",
     ("AuditEventRepository", "page"): "test_audit_pages_stay_in_their_scope",
@@ -497,6 +502,7 @@ EXTRA_METHOD_COVERAGE: dict[tuple[str, str], str] = {
 READER_METHOD_COVERAGE: dict[str, str] = {
     "memberships": "test_user_membership_reader_returns_only_its_users_rows",
     "membership_in": "test_user_membership_reader_returns_only_its_users_rows",
+    "sole_active_owner_workspaces": "test_user_membership_reader_returns_only_its_users_rows",
     "authorization_in": "test_user_membership_reader_returns_only_its_users_rows",
 }
 

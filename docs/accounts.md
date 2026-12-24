@@ -201,7 +201,7 @@ if your account has none.
 - **Deactivate**: the person can no longer sign in, and every session of the account ends at
   once (password, identity provider and proxy sessions alike). **Activate** undoes it.
   Deactivating the only owner of a workspace leaves that workspace without an active owner
-  until the account is activated again.
+  until the account is activated again. The confirmation names each affected workspace.
 - **Delete account** (only for a deactivated account): permanently removes the account, its
   workspace memberships, sessions, linked sign-in methods, two-factor authentication, reset
   links, notification channels and dashboard preferences. Audit log entries are kept; the
