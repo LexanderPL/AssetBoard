@@ -574,6 +574,10 @@ has transactions and planned values, `M0` has paid, pending and overdue occurren
 compute without oversell; the split and dividends appear; the archive export of a built
 workspace restores into an empty one; CLI refuses a non-empty workspace.
 
+**Performance verification:** the 10-second writer test runs serially in its own
+GitHub Actions workflow. The regular suite continues to check the generated dataset in
+both supported locales.
+
 ### F9.11b Demo mode: login button, restrictions, daily reset
 
 **Acceptance**

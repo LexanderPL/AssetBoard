@@ -379,6 +379,21 @@ directory. To regenerate screenshots after a layout change, follow
 [Screenshots](screenshots.md) and [Demo workspace](demo-mode.md) instead of editing committed
 images by hand.
 
+## Demo generation benchmark
+
+The `Demo generation benchmark` workflow checks the 10-second writer budget for en/EUR and
+pl/PLN in a serial run on a dedicated runner. It runs after relevant changes reach `main`
+and supports manual runs. Run it locally on an idle machine:
+
+```bash
+make i18n-compile
+ASSETBOARD_RUN_DEMO_BENCHMARK=1 uv run pytest --no-cov -n 0 -rP \
+  tests/unit/test_demo_service.py::test_build_is_under_ten_seconds
+```
+
+The regular suite still checks the generated dataset, tenant coverage, determinism and archive
+round trips.
+
 ## Full gate
 
 The required pre-review gate is `make check`; run it single-core from the repository root:

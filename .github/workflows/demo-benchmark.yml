@@ -1,0 +1,48 @@
+name: Demo generation benchmark
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/assetboard/**'
+      - 'tests/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/demo-benchmark.yml'
+  pull_request:
+    paths:
+      - 'src/assetboard/domain/demo.py'
+      - 'src/assetboard/services/demo.py'
+      - 'tests/unit/test_demo_service.py'
+      - '.github/workflows/demo-benchmark.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo-generation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      UV_PYTHON_PREFERENCE: only-system
+      ASSETBOARD_RUN_DEMO_BENCHMARK: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: 0.8.22
+          enable-cache: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Measure demo generation serially
+        run: |
+          uv run --locked make i18n-compile
+          uv run --locked pytest --no-cov -n 0 -rP \
+            tests/unit/test_demo_service.py::test_build_is_under_ten_seconds
