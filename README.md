@@ -1,6 +1,6 @@
 # AssetBoard
 
-**Status: public beta.** AssetBoard is a self-hosted personal-finance web app for tracking monthly
+**Status: stable.** AssetBoard is a self-hosted personal-finance web app for tracking monthly
 income and expenses, comparing planned with actual spending, and planning net worth, investments,
 loans, and financial independence. It aims to give homelab users a private, user-controlled
 alternative to spreadsheets and hosted finance services.
@@ -13,9 +13,10 @@ planner; a configurable Home dashboard, reports including net-worth and portfoli
 installable web app and English/Polish UI; scheduled SQLite backups and restore; and a
 deterministic demo workspace.
 
-The public beta is available in the [0.x releases](https://github.com/LexanderPL/AssetBoard/releases).
-Back up your data before upgrading and read the release notes for changes. The first stable
-release is in preparation. See the [release checklist](docs/release-checklist.md).
+[AssetBoard 1.0.0](https://github.com/LexanderPL/AssetBoard/releases/tag/v1.0.0) is the
+first stable release. Back up your data before upgrading and read the
+[upgrade instructions](docs/deployment.md#upgrading-to-100). The
+[release checklist](docs/release-checklist.md#execution-record) records the verification results.
 
 ## Demo, backups and limitations
 

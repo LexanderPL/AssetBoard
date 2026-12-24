@@ -1,10 +1,8 @@
 # Dependency updates
 
-This runbook covers Dependabot pull requests and manual dependency changes, including the
-release-hold period tracked in [#83](https://github.com/LexanderPL/AssetBoard/issues/83)
-(open release PRs [#397](https://github.com/LexanderPL/AssetBoard/pull/397) and
-[#508](https://github.com/LexanderPL/AssetBoard/pull/508) stay untouched). Keep package changes
-in their own dependency PR; this runbook does not change versions or weaken any gate.
+This runbook covers Dependabot pull requests and manual dependency changes. Keep package
+changes in their own dependency PR, including during a release hold. For the first stable
+release, see the [v1.0 execution record](release-checklist.md#execution-record).
 
 ## Reproducible update
 
@@ -64,7 +62,6 @@ Prerequisites: Python 3.13+, `uv`, and `make setup` once on the checkout.
 - **Never hand-edit or skip gates.** Do not bypass `make check`, `make lock-check`,
   `make licenses-check`, `pip-audit`, Trivy or the Docker smoke tests; do not add
   `continue-on-error`, weaken severity thresholds or remove `ignore-unfixed` protections.
-  Keep the release hold in #83 and its draft release PRs intact.
 - **Docker base-image digests.** Dependabot updates the digest-pinned `python` and `uv` base
   images in `Dockerfile`. Base-image updates change Debian packages even when no Python package
   changed, so rebuild and let the Docker workflow run the amd64 smoke test and, for build-input
