@@ -3,6 +3,8 @@
 UV := uv
 # Parallel test workers for make check/test (pytest-xdist); PYTEST_WORKERS=0 runs serially.
 PYTEST_WORKERS ?= auto
+# Default to the project disk, while honoring an explicit TMPDIR.
+TEST_TMPDIR = $${TMPDIR:-$(CURDIR)/.cache/test-tmp}
 DEV_HOST ?= 127.0.0.1
 DEV_PORT ?= 8000
 # v1.0 translation gate; the check also fails on any missing or fuzzy Polish entry.
@@ -19,15 +21,17 @@ check: i18n-compile lock-check
 	$(UV) run pyright
 	$(MAKE) i18n-check
 	$(MAKE) licenses-check
-	$(UV) run pytest -n $(PYTEST_WORKERS)
-	@temp_dir=$$(mktemp -d); \
+	@mkdir -p "$(TEST_TMPDIR)"
+	TMPDIR="$(TEST_TMPDIR)" $(UV) run pytest -n $(PYTEST_WORKERS)
+	@temp_dir=$$(TMPDIR="$(TEST_TMPDIR)" mktemp -d) || exit; \
 	trap 'rm -rf "$$temp_dir"' EXIT; \
 	ASSETBOARD_DATA_DIR="$$temp_dir" ASSETBOARD_DATABASE_URL="sqlite:///$$temp_dir/check.db" $(UV) run assetboard migrate && \
 	ASSETBOARD_DATA_DIR="$$temp_dir" ASSETBOARD_DATABASE_URL="sqlite:///$$temp_dir/check.db" $(UV) run assetboard check-migrations
 	$(UV) run pre-commit run --all-files
 
 test: i18n-compile
-	$(UV) run pytest -n $(PYTEST_WORKERS)
+	@mkdir -p "$(TEST_TMPDIR)"
+	TMPDIR="$(TEST_TMPDIR)" $(UV) run pytest -n $(PYTEST_WORKERS)
 
 css:
 	@mkdir -p src/assetboard/static/css .cache

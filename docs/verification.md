@@ -387,8 +387,10 @@ The required pre-review gate is `make check`; run it single-core from the reposi
 PYTEST_WORKERS=1 make check
 ```
 
-Set `TMPDIR` to a fast scratch directory first if your default temporary directory is small or
-slow, for example:
+The Make targets put transient SQLite data under `.cache/test-tmp`. Pytest removes
+per-test directories after successful tests and retains failure artifacts from the latest
+retained run. Direct pytest uses the system temporary directory or the configured `TMPDIR`.
+To run the full gate with scratch data on another disk:
 
 ```bash
 TMPDIR=/path/to/scratch PYTEST_WORKERS=1 make check
