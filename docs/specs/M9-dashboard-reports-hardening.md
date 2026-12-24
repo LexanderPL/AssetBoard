@@ -775,6 +775,10 @@ test now checks `SIDEBAR_ICONS`.
 - Tag `v1.0.0`; release-please PR merged; multi-arch image published to GHCR with `latest`, `1`, `1.0`, `1.0.0`; GitHub release notes with upgrade notes.
 - Decide and apply the final project name (if renamed): package, env prefix, CLI, image, docs, via `branding.py` plus a documented migration path for existing data directories and env vars (old prefix accepted with a deprecation warning for one minor version).
 
+For later Release Please PRs, the required Docker smoke job runs the install, upgrade, and
+backup/restore rehearsals against the exact candidate before merge. The published tag also
+runs its own registry checks.
+
 **Agent prompt**
 ```
 Follow the standard workflow in docs/specs/00-overview.md §8 (plan first, wait for my go).

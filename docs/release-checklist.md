@@ -55,6 +55,11 @@ on the pre-1.0 series produce a 0.x patch release. To make the milestone release
 
 ## 2. Candidate checks before the tag
 
+For Release Please PRs, the required Docker `smoke` job checks out the exact PR head,
+builds a local image, and runs the fresh-install, previous-stable upgrade, backup/restore,
+and older-schema upgrade rehearsals before the merge. The commands below reproduce the
+rehearsals locally and record how the 1.0.0 release was verified.
+
 Build the exact release-PR commit locally; this is the safe rehearsal and never pulls a real
 data directory into the test.
 
