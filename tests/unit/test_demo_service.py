@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import os
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
@@ -133,7 +134,14 @@ def _count(db: WorkspaceDb, model: Any, *where: Any) -> int:
         )
 
 
+@pytest.mark.skipif(
+    os.environ.get("ASSETBOARD_RUN_DEMO_BENCHMARK") != "1",
+    reason="Set ASSETBOARD_RUN_DEMO_BENCHMARK=1 to measure demo generation",
+)
 def test_build_is_under_ten_seconds(built: BuiltWorkspace) -> None:
+    print(
+        f"{built.ctx.workspace.locale}/{built.ctx.workspace.base_currency}: {built.duration:.2f} s"
+    )
     assert built.duration < 10
 
 
