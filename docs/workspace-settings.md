@@ -71,3 +71,14 @@ instance allows it). Deleting the only workspace of the instance is allowed.
 
 The instance's audit log keeps one entry, "Workspace deleted", with the workspace's name, the
 date and who deleted it.
+
+## Transferring ownership and leaving
+
+An owner can choose **Transfer ownership** next to an active member on **Workspace members**.
+After confirmation the recipient is an owner and the person who made the transfer becomes an
+editor.
+
+Any member can choose **Leave workspace** in the account menu. After confirmation the member
+loses access and the app opens their oldest remaining workspace, or shows **No workspace**.
+Workspace data remains available to the other members. The last active owner must transfer
+ownership before leaving.

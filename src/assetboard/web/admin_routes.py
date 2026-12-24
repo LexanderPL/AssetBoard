@@ -46,6 +46,7 @@ from assetboard.services.admin_users import (
     OwnershipBlocked,
     UserRow,
     apply_admin_action,
+    deactivation_warning,
     generate_temporary_password,
     get_user,
     list_users,
@@ -290,6 +291,13 @@ async def _confirm_page(
     status_code: int = 200,
     blocking_workspaces: tuple[BlockingWorkspace, ...] = (),
 ) -> Response:
+    warning_workspaces = ()
+    if action == "deactivate":
+        warning_workspaces = await run_in_threadpool(
+            lambda: deactivation_warning(
+                _state(request).session_factory, actor_id=current.user_id, user_id=target.id
+            )
+        )
     response = render_template(
         request,
         "admin/confirm.html",
@@ -310,6 +318,7 @@ async def _confirm_page(
             )
             if blocking_workspaces
             else None,
+            "owner_warnings": warning_workspaces,
             "target": target,
             "confirm": await confirm_view(request, current),
             "error": error,

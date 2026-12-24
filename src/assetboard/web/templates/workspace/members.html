@@ -36,6 +36,7 @@
         </form>
         {% endif %}
         {% if member.user_id != current_user_id and not demo_session %}
+        <a class="btn" href="{{ scoped_url(request, 'workspace_member_transfer', membership_id=member.membership_id|string) }}">{{ _("Transfer ownership") }}</a>
         <form method="post" action="{{ scoped_url(request, 'workspace_member_remove', membership_id=member.membership_id|string) }}" data-confirm="{{ _('Remove %(name)s from this workspace?', name=member.display_name) }}" data-confirm-tone="danger">
           {{ csrf_input() }}
           <button type="submit" data-remove-member class="rounded-xl px-3 py-2 text-sm font-medium text-danger hover:bg-danger-soft">{{ _("Remove") }}</button>

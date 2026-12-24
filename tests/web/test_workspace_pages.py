@@ -560,3 +560,56 @@ def test_unexpected_member_errors_use_the_generic_message(
     assert response.status_code == 409
     assert "The change could not be made. Reload the page and try again." in response.text
     assert LAST_OWNER not in response.text
+
+
+def test_transferring_ownership_demotes_the_actor(owner: OwnerApp) -> None:
+    recipient = owner.join(owner.add_user("recipient"), owner.home_id, "viewer")
+    path = f"/workspace/members/{recipient}/transfer"
+
+    assert "You will become an editor" in owner.client.get(path).text
+    assert owner.post(path, {}).status_code == 303
+    assert owner.roles() == {"admin": "editor", "recipient": "owner"}
+    assert owner.post(path, {}).status_code == 403
+
+
+def test_transfer_rejects_foreign_and_inactive_members(owner: OwnerApp) -> None:
+    user_id = owner.add_user("inactive")
+    recipient = owner.join(user_id, owner.home_id, "viewer")
+    foreign = owner.join(user_id, owner.add_workspace("Foreign"), "viewer")
+    with owner.db() as session, session.begin():
+        user = session.get(User, user_id)
+        assert user is not None
+        user.is_active = False
+
+    assert owner.post(f"/workspace/members/{foreign}/transfer", {}).status_code == 404
+    assert owner.post(f"/workspace/members/{recipient}/transfer", {}).status_code == 409
+    assert owner.roles() == {"admin": "owner", "inactive": "viewer"}
+
+
+def test_leaving_falls_back_and_refuses_a_stale_confirmation(owner: OwnerApp) -> None:
+    home = owner.home_id
+    second = owner.add_workspace("Second")
+    owner.join(owner.admin_id, second, "viewer")
+    owner.join(owner.add_user("other-owner"), home, "owner")
+
+    assert owner.client.get("/workspace/leave").status_code == 200
+    assert owner.post("/workspace/leave", {"workspace_id": str(second)}).status_code == 409
+    assert owner.post("/workspace/leave", {"workspace_id": str(home)}).status_code == 303
+    assert owner.roles(home) == {"other-owner": "owner"}
+    assert "data-current-workspace>Second<" in owner.client.get("/").text
+    assert owner.post("/workspace/leave", {"workspace_id": str(second)}).status_code == 303
+    assert "No workspace" in owner.client.get("/").text
+
+
+def test_last_active_owner_cannot_leave(owner: OwnerApp) -> None:
+    other = owner.add_user("inactive-owner")
+    owner.join(other, owner.home_id, "owner")
+    with owner.db() as session, session.begin():
+        user = session.get(User, other)
+        assert user is not None
+        user.is_active = False
+
+    response = owner.post("/workspace/leave", {"workspace_id": str(owner.home_id)})
+    assert response.status_code == 409
+    assert LAST_OWNER in response.text
+    assert owner.roles()["admin"] == "owner"

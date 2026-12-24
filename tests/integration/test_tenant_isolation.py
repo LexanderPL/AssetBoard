@@ -333,6 +333,12 @@ def test_user_membership_reader_returns_only_its_users_rows(
     assert alice_reader.membership_in(ctx_b.workspace.id) is None
     assert bob_reader.membership_in(ctx_a.workspace.id) is None
     CurrentWorkspaceRepository(db_session, ctx_a).update(require_two_factor=True)
+    assert [item.workspace_id for item in alice_reader.sole_active_owner_workspaces()] == [
+        ctx_a.workspace.id
+    ]
+    assert [item.workspace_id for item in bob_reader.sole_active_owner_workspaces()] == [
+        ctx_b.workspace.id
+    ]
     assert alice_reader.authorization_in(ctx_a.workspace.id) == ("owner", True)
     assert alice_reader.authorization_in(ctx_b.workspace.id) is None
     assert bob_reader.authorization_in(ctx_a.workspace.id) is None
@@ -365,6 +371,10 @@ def test_membership_queries_stay_in_their_workspace(
     assert in_a.for_user(b_owner.user_id) is None
     assert in_b.for_user(a_viewer.user_id) is None
     assert (in_a.count_owners(), in_b.count_owners()) == (1, 2)
+    assert (in_a.count_active_owners(), in_b.count_active_owners()) == (1, 2)
+    assert in_a.is_active(a_owner.id)
+    assert not in_a.is_active(b_owner.id)
+    assert not in_b.is_active(a_viewer.id)
 
     newcomer = User(email="newcomer@example.com", display_name="Newcomer")
     db_session.add(newcomer)

@@ -40,7 +40,7 @@ from assetboard.config import (
     MIN_UPCOMING_DAYS,
 )
 from assetboard.db.engine import run_immediate
-from assetboard.db.models.identity import User
+from assetboard.db.models.identity import Membership, User
 from assetboard.db.repositories import (
     AuditEventRepository,
     CurrentWorkspaceRepository,
@@ -59,6 +59,7 @@ from assetboard.services.budget import workspace_has_budget_lines
 from assetboard.services.context import (
     Context,
     DemoRestricted,
+    PermissionDenied,
     Role,
     require_not_demo,
     require_role,
@@ -114,9 +115,13 @@ class LastOwnerError(WorkspaceError):
 
 
 class SelfRemovalError(WorkspaceError):
-    """Owners cannot remove themselves (leaving a workspace is a later feature)."""
+    """Owners leave through the dedicated self-service action."""
 
     code = "self_removal"
+
+
+class InvalidOwnershipRecipient(WorkspaceError):
+    code = "invalid_ownership_recipient"
 
 
 class InvalidWorkspaceSettings(WorkspaceError):
@@ -407,19 +412,7 @@ def change_role(
             return
         if old_role is Role.OWNER and memberships.count_owners() <= 1:
             raise LastOwnerError
-        memberships.update(target.id, role=new_role.value)
-        AuditEventRepository(session, ctx).record(
-            actor_user_id=ctx.user.id,
-            action="member.role_changed",
-            entity_type="membership",
-            entity_id=str(target.id),
-            ts=ctx.clock.now(),
-            data={
-                "user_id": str(target.user_id),
-                "from": old_role.value,
-                "to": new_role.value,
-            },
-        )
+        _set_role(session, ctx, memberships, target, new_role)
 
     run_immediate(factory, write)
 
@@ -438,19 +431,93 @@ def remove_member(factory: sessionmaker[Session], ctx: Context, *, membership_id
             raise SelfRemovalError
         if Role(target.role) is Role.OWNER and memberships.count_owners() <= 1:
             raise LastOwnerError
-        removed_role = target.role
-        memberships.delete(target)
-        # Their reminder channels hold secrets for this workspace only (ADR-0021).
-        NotificationChannelRepository(session, ctx).delete_for_user(target.user_id)
-        DashboardPreferenceRepository(session, ctx).delete_for_user(target.user_id)
-        AuditEventRepository(session, ctx).record(
-            actor_user_id=ctx.user.id,
-            action="member.removed",
-            entity_type="membership",
-            entity_id=str(target.id),
-            ts=ctx.clock.now(),
-            data={"user_id": str(target.user_id), "role": removed_role},
-        )
+        _remove_membership(session, ctx, memberships, target)
+
+    run_immediate(factory, write)
+
+
+def _set_role(
+    session: Session,
+    ctx: Context,
+    memberships: MembershipRepository,
+    target: Membership,
+    new_role: Role,
+) -> None:
+    old_role = Role(target.role)
+    memberships.update(target.id, role=new_role.value)
+    AuditEventRepository(session, ctx).record(
+        actor_user_id=ctx.user.id,
+        action="member.role_changed",
+        entity_type="membership",
+        entity_id=str(target.id),
+        ts=ctx.clock.now(),
+        data={
+            "user_id": str(target.user_id),
+            "from": old_role.value,
+            "to": new_role.value,
+        },
+    )
+
+
+def _remove_membership(
+    session: Session, ctx: Context, memberships: MembershipRepository, target: Membership
+) -> None:
+    removed_role = target.role
+    memberships.delete(target)
+    # Their reminder channels hold secrets for this workspace only (ADR-0021).
+    NotificationChannelRepository(session, ctx).delete_for_user(target.user_id)
+    DashboardPreferenceRepository(session, ctx).delete_for_user(target.user_id)
+    AuditEventRepository(session, ctx).record(
+        actor_user_id=ctx.user.id,
+        action="member.removed",
+        entity_type="membership",
+        entity_id=str(target.id),
+        ts=ctx.clock.now(),
+        data={"user_id": str(target.user_id), "role": removed_role},
+    )
+
+
+def transfer_ownership(
+    factory: sessionmaker[Session], ctx: Context, *, membership_id: UUID
+) -> None:
+    """Promote an active teammate and make the acting owner an editor."""
+    require_role(ctx, Role.OWNER)
+    require_not_demo(ctx)
+
+    def write(session: Session) -> None:
+        CurrentWorkspaceRepository(session, ctx).lock(exclusive=True)
+        _require_owner_now(session, ctx)
+        memberships = MembershipRepository(session, ctx)
+        target = memberships.get_or_raise(membership_id)
+        actor = memberships.for_user(ctx.user.id)
+        if actor is None or actor.id == target.id or not memberships.is_active(target.id):
+            raise InvalidOwnershipRecipient
+        if Role(target.role) is not Role.OWNER:
+            _set_role(session, ctx, memberships, target, Role.OWNER)
+        _set_role(session, ctx, memberships, actor, Role.EDITOR)
+
+    run_immediate(factory, write)
+
+
+def leave_workspace(
+    factory: sessionmaker[Session], ctx: Context, *, expected_workspace_id: UUID | None
+) -> None:
+    """Remove the actor's membership, keeping an active owner when the actor is an owner."""
+    require_role(ctx, Role.VIEWER)
+    require_not_demo(ctx)
+    if expected_workspace_id != ctx.workspace.id:
+        raise WorkspaceChanged
+
+    def write(session: Session) -> None:
+        CurrentWorkspaceRepository(session, ctx).lock(exclusive=True)
+        require_role_now(session, ctx, Role.VIEWER)
+        memberships = MembershipRepository(session, ctx)
+        actor = memberships.for_user(ctx.user.id)
+        if actor is None:
+            raise PermissionDenied(Role.VIEWER, Role.VIEWER)
+        if Role(actor.role) is Role.OWNER and memberships.count_active_owners() <= 1:
+            raise LastOwnerError
+        _remove_membership(session, ctx, memberships, actor)
 
     run_immediate(factory, write)
 

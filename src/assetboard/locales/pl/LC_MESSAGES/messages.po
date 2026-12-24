@@ -6269,6 +6269,9 @@ msgstr ""
 "Obszar roboczy musi mieć co najmniej jednego właściciela. Najpierw nadaj "
 "rolę właściciela innemu członkowi."
 
+msgid "Choose another active member."
+msgstr "Wybierz innego aktywnego członka."
+
 msgid "You cannot remove yourself from the workspace."
 msgstr "Nie możesz usunąć siebie z obszaru roboczego."
 
@@ -6457,6 +6460,9 @@ msgstr "Członkowie obszaru roboczego"
 
 msgid "Audit log: workspace"
 msgstr "Dziennik zdarzeń: obszar roboczy"
+
+msgid "Leave workspace"
+msgstr "Opuść obszar roboczy"
 
 msgid "Export and import"
 msgstr "Eksport i import"
@@ -6767,6 +6773,13 @@ msgstr "Plik: %(name)s"
 
 msgid "Back to instance settings"
 msgstr "Wróć do ustawień instancji"
+
+msgid ""
+"These workspaces will have no active owner until you reactivate this "
+"account."
+msgstr ""
+"Te obszary robocze pozostaną bez aktywnego właściciela do ponownej "
+"aktywacji konta."
 
 msgid "Required only if your account has two-factor authentication enabled."
 msgstr ""
@@ -14646,6 +14659,9 @@ msgstr "ty"
 msgid "Change role"
 msgstr "Zmień rolę"
 
+msgid "Transfer ownership"
+msgstr "Przekaż własność"
+
 #, python-format
 msgid "Remove %(name)s from this workspace?"
 msgstr "Usunąć użytkownika %(name)s z tego obszaru roboczego?"
@@ -14702,6 +14718,14 @@ msgstr "Odwołać ten link z zaproszeniem?"
 
 msgid "No pending invitations."
 msgstr "Brak oczekujących zaproszeń."
+
+#, python-format
+msgid "Make %(name)s an owner? You will become an editor."
+msgstr "Nadać osobie %(name)s rolę właściciela? Twoja rola zmieni się na edytora."
+
+#, python-format
+msgid "Leave %(name)s? Its data remains available to the other members."
+msgstr "Opuścić %(name)s? Dane pozostaną dostępne dla pozostałych członków."
 
 msgid ""
 "You become its owner. It starts with the suggested categories, named in "

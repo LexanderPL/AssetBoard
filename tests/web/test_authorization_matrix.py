@@ -53,6 +53,7 @@ READ_FOR_ALL = (
     "/notifications",
     "/account",
     "/account/password",
+    "/workspace/leave",
     "/account/totp",
     "/dashboard/customise",
 )

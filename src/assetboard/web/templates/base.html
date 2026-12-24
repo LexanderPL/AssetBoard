@@ -141,6 +141,9 @@
                   <a href="{{ scoped_url(request, 'workspace_members') }}" data-owner-link{% if request.url.path == scoped_url(request, 'workspace_members') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Workspace members") }}</a>
                   <a href="{{ scoped_url(request, 'audit') }}?scope=workspace" data-audit-workspace-link class="{{ menu_item }}" data-details-close>{{ _("Audit log: workspace") }}</a>
                   {% endif %}
+                  {% if not demo_session %}
+                  <a href="{{ scoped_url(request, 'workspace_leave') }}" class="{{ menu_item }}" data-details-close>{{ _("Leave workspace") }}</a>
+                  {% endif %}
                   {% if workspace_nav.role in ("owner", "editor") %}
                   <a href="{{ scoped_url(request, 'workspace_data') }}" data-workspace-data-link{% if request.url.path == scoped_url(request, 'workspace_data') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Export and import") }}</a>
                   {% endif %}

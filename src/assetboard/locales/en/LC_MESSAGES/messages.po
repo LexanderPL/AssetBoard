@@ -5770,6 +5770,9 @@ msgstr "Aqua"
 msgid "A workspace needs at least one owner. Make another member an owner first."
 msgstr ""
 
+msgid "Choose another active member."
+msgstr ""
+
 msgid "You cannot remove yourself from the workspace."
 msgstr ""
 
@@ -5937,6 +5940,9 @@ msgid "Workspace members"
 msgstr ""
 
 msgid "Audit log: workspace"
+msgstr ""
+
+msgid "Leave workspace"
 msgstr ""
 
 msgid "Export and import"
@@ -6215,6 +6221,11 @@ msgid "File: %(name)s"
 msgstr ""
 
 msgid "Back to instance settings"
+msgstr ""
+
+msgid ""
+"These workspaces will have no active owner until you reactivate this "
+"account."
 msgstr ""
 
 msgid "Required only if your account has two-factor authentication enabled."
@@ -13285,6 +13296,9 @@ msgstr ""
 msgid "Change role"
 msgstr ""
 
+msgid "Transfer ownership"
+msgstr ""
+
 #, python-format
 msgid "Remove %(name)s from this workspace?"
 msgstr ""
@@ -13333,6 +13347,14 @@ msgid "Revoke this invitation link?"
 msgstr ""
 
 msgid "No pending invitations."
+msgstr ""
+
+#, python-format
+msgid "Make %(name)s an owner? You will become an editor."
+msgstr ""
+
+#, python-format
+msgid "Leave %(name)s? Its data remains available to the other members."
 msgstr ""
 
 msgid ""

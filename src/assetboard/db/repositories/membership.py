@@ -54,6 +54,27 @@ class MembershipRepository(ScopedRepository[Membership]):
         """Add a user to this workspace (invitation acceptance)."""
         return self.add(Membership(user_id=user_id, role=role))
 
+    def is_active(self, membership_id: UUID) -> bool:
+        statement = (
+            self._scoped_select()
+            .join(User, User.id == Membership.user_id)
+            .where(Membership.id == membership_id, User.is_active.is_(True))
+        )
+        return self._session.scalars(statement).first() is not None
+
+    def count_active_owners(self) -> int:
+        statement = (
+            select(func.count())
+            .select_from(Membership)
+            .join(User, User.id == Membership.user_id)
+            .where(
+                Membership.workspace_id == self._workspace_id,
+                Membership.role == "owner",
+                User.is_active.is_(True),
+            )
+        )
+        return self._session.execute(statement).scalar_one()
+
     def count_owners(self) -> int:
         statement = (
             select(func.count())
