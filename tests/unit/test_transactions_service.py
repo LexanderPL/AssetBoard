@@ -631,6 +631,7 @@ def test_a_conversion_audits_the_deletion_and_the_plan_without_the_description(
         "category": "Food",
         "amount": "99.00",
         "currency": "EUR",
+        "entry_mode": "plan",
     }
     scheduled_events = [event for event in events if event.action == "scheduled.created"]
     assert len(scheduled_events) == 1

@@ -1,11 +1,10 @@
 {% macro entry_mode(value="auto", error=None, identifier="entry-mode", compact=false) -%}
 {% if compact %}
 <span class="relative inline-flex w-9 shrink-0 max-sm:min-h-11 max-sm:w-11 items-center justify-center border-l border-line">
-  <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="pointer-events-none h-4 w-4"><path d="M5.3 7.3a1 1 0 0 1 1.4 0l3.3 3.3 3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z"/></svg>
 {% else %}
 <label for="{{ identifier }}-mode" class="mb-1 block text-sm font-medium">{{ _("Entry mode") }}</label>
 {% endif %}
-<select id="{{ identifier }}-mode" name="mode" data-entry-mode aria-label="{{ _('Entry mode') }}"{% if compact %} title="{{ _('Entry mode') }}" class="absolute inset-0 w-full cursor-pointer appearance-none bg-transparent text-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"{% else %} class="form-control w-full px-2.5 py-1.5"{% endif %}{% if error %} aria-describedby="{{ identifier }}-mode-error" aria-invalid="true"{% endif %}>
+<select id="{{ identifier }}-mode" name="mode" data-entry-mode aria-label="{{ _('Entry mode') }}"{% if compact %} title="{{ _('Entry mode') }}" class="form-select entry-mode-select absolute inset-0 w-full cursor-pointer"{% else %} class="form-select w-full py-1.5"{% endif %}{% if error %} aria-describedby="{{ identifier }}-mode-error" aria-invalid="true"{% endif %}>
   {% for mode, label in (("auto", _("Automatic")), ("plan", pgettext("entry action", "Plan")), ("record", _("Record"))) %}
   <option value="{{ mode }}" class="text-ink"{% if value == mode or (mode == "auto" and value not in ("plan", "record")) %} selected{% endif %}>{{ label }}</option>
   {% endfor %}
