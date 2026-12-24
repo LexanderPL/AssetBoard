@@ -171,6 +171,13 @@ The plan reads the active loan schedules from **Loans** every time it is viewed 
 does not save a loan-payoff event and there is no button to create one: changing a loan's rate,
 term or overpayment plan changes the next FIRE calculation.
 
+- A tranche loan whose first drawdown is after the plan's creation date is treated as
+  scheduled spending outside the baseline. Keep those payments out of entered annual expenses.
+  FIRE adds the remaining installments (including costs and planned overpayments) in their
+  calendar years. The current year includes the remaining installments in full, and the payoff
+  year includes its final payment. Scheduled transfers leave today's balance and portfolio
+  unchanged. **Ignore** omits these scheduled payments. This treatment continues after the
+  first drawdown, so the payment is still in the projection when the loan starts.
 - **Annual payment** is twelve times the recurring part of the next installment after today.
   This includes interest, principal, costs and regular extras. A one-off overpayment can
   shorten the term or lower later installments. For example, a one-off planned for February 27
@@ -195,7 +202,7 @@ term or overpayment plan changes the next FIRE calculation.
 - Multiple loans are summed, each with its own payoff year. A badge on the payoff year marks the
   year a loan ends; the **Loans** panel shows the annual payment and its effect. The year-by-year
   table no longer repeats a separate loan-payments column. The charts mark included loan payoffs.
-- Loans in another currency, archived loans, paid-off and not-drawn loans, broken schedules and
+- Loans in another currency, archived loans, paid-off loans, loans with no drawdown or planned drawdown, broken schedules and
   installment plans are listed with a reason and are not included. They are never silently
   treated as zero. A saved ignore survives archiving the loan, so restoring it restores the
   choice; a request that tries to change an excluded loan's choice is rejected rather than

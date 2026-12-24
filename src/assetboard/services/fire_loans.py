@@ -68,6 +68,7 @@ class FireLoanRow:
     error_code: str | None = None
     interest_only: bool = False
     future_drawdown: bool = False
+    scheduled_payments: tuple[tuple[int, Money], ...] = ()
 
     @property
     def eligible(self) -> bool:
@@ -120,6 +121,7 @@ class FireLoanData:
                     annual_payment=row.annual_payment,
                     payoff_year=row.payoff_year,
                     included=row.included,
+                    scheduled_payments=row.scheduled_payments,
                 )
             )
         return tuple(result)
@@ -142,11 +144,48 @@ def _is_not_drawn(view: loans.LoanView, summary: LoanScheduleSummary) -> bool:
     )
 
 
+def _scheduled_loan(
+    base: FireLoanRow,
+    summary: LoanScheduleSummary,
+    rows: tuple[ScheduleRow, ...],
+    today: date,
+) -> FireLoanRow:
+    """Group remaining cash repayments without including the tranche transfers themselves."""
+    payments: dict[int, int] = {}
+    for row in rows:
+        if row.date > today and row.installment_total.amount_minor > 0:
+            year = row.date.year
+            payments[year] = payments.get(year, 0) + row.installment_total.amount_minor
+    if not payments:
+        return replace(base, state=LoanPlanState.NO_PAYMENT, included=False)
+    if any(amount > MAX_AMOUNT_MINOR for amount in payments.values()):
+        return replace(base, state=LoanPlanState.AMOUNT_INVALID, included=False)
+
+    yearly = tuple(
+        (year, Money(amount, base.currency)) for year, amount in sorted(payments.items())
+    )
+    next_payment = next(
+        row.installment_total
+        for row in rows
+        if row.date > today and row.installment_total.amount_minor > 0
+    )
+    return replace(
+        base,
+        current_balance=summary.remaining_principal,
+        annual_payment=yearly[0][1],
+        monthly_payment=next_payment,
+        payoff_date=summary.payoff_date,
+        payoff_year=yearly[-1][0],
+        scheduled_payments=yearly,
+    )
+
+
 def _resolve_loan(
     view: loans.LoanView,
     *,
     plan_currency: str,
     today: date,
+    baseline_date: date,
     included: bool,
 ) -> FireLoanRow:
     """Resolve one schedule loan without touching the database."""
@@ -174,6 +213,13 @@ def _resolve_loan(
         )
 
     remaining = summary.remaining_principal
+    if (
+        view.drawdown_mode.value == "tranches"
+        and view.transfers
+        and min(row.date for row in view.transfers) > baseline_date
+        and summary.next_payment_date is not None
+    ):
+        return _scheduled_loan(base, summary, actual.rows, today)
     if _is_not_drawn(view, summary):
         return replace(
             base,
@@ -270,6 +316,7 @@ def resolve_fire_loans_in_session(
     ignored_loan_ids: frozenset[UUID] = frozenset(),
     included_overrides: Mapping[UUID, bool] | None = None,
     today: date | None = None,
+    baseline_date: date | None = None,
 ) -> FireLoanData:
     """Resolve every schedule loan in the caller's transaction; never writes.
 
@@ -290,6 +337,7 @@ def resolve_fire_loans_in_session(
                 view,
                 plan_currency=currency,
                 today=as_of,
+                baseline_date=min(baseline_date or as_of, as_of),
                 included=included,
             )
         )
@@ -298,11 +346,19 @@ def resolve_fire_loans_in_session(
     included = [row for row in rows if row.eligible and row.included]
     ignored = [row for row in rows if row.eligible and not row.included]
     included_total = Money(
-        sum(row.annual_payment.amount_minor for row in included if row.annual_payment is not None),
+        sum(
+            row.annual_payment.amount_minor
+            for row in included
+            if row.annual_payment is not None and not row.scheduled_payments
+        ),
         currency,
     )
     ignored_total = Money(
-        sum(row.annual_payment.amount_minor for row in ignored if row.annual_payment is not None),
+        sum(
+            row.annual_payment.amount_minor
+            for row in ignored
+            if row.annual_payment is not None and not row.scheduled_payments
+        ),
         currency,
     )
     payoff_names: dict[int, list[str]] = {}
@@ -327,6 +383,7 @@ def load_fire_loans(
     ignored_loan_ids: frozenset[UUID] = frozenset(),
     included_overrides: Mapping[UUID, bool] | None = None,
     today: date | None = None,
+    baseline_date: date | None = None,
 ) -> FireLoanData:
     """Resolve every live loan in one bounded set of queries; never writes."""
     require_role(ctx, Role.VIEWER)
@@ -338,6 +395,7 @@ def load_fire_loans(
             ignored_loan_ids=ignored_loan_ids,
             included_overrides=included_overrides,
             today=today,
+            baseline_date=baseline_date,
         )
 
 

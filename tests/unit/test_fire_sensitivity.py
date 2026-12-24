@@ -190,6 +190,34 @@ def test_a_live_loan_scales_with_the_expense_factor_and_keeps_its_payoff(
     assert (base.fire_age, base.fire_year) == (expected.fire_age, expected.fire_year)
 
 
+def test_sensitivity_scales_the_schedule_separately_from_baseline_expenses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    inputs = _inputs(
+        loans=(
+            ProjectionLoan(
+                Money(10_000, "EUR"),
+                2029,
+                scheduled_payments=((2027, Money(10_000, "EUR")), (2029, Money(7_501, "EUR"))),
+            ),
+        ),
+    )
+    captured: list[ProjectionInputs] = []
+    real_project = fire.project
+
+    def recording(value: ProjectionInputs) -> fire.Projection:
+        captured.append(value)
+        return real_project(value)
+
+    monkeypatch.setattr(fire, "project", recording)
+    sensitivity(inputs, (0,), (5_000, 10_000))
+    scaled = next(item for item in captured if item.start_expenses.amount_minor == 1_500_000)
+    assert scaled.loans[0].scheduled_payments == (
+        (2027, Money(5_000, "EUR")),
+        (2029, Money(3_751, "EUR")),
+    )
+
+
 def test_a_zero_expense_factor_leaves_no_fixed_loan_payment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

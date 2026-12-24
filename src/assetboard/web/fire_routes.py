@@ -1374,6 +1374,7 @@ async def _render_edit(
                 ignored_loan_ids=detail.ignored_loan_ids,
                 included_overrides={item.loan_id: item.included for item in toggles},
                 today=detail.plan.valuation_date,
+                baseline_date=detail.plan.loan_baseline_date,
             )
             results = fire_projection_service.results_from_detail(detail, loans=loan_data)
     context = await run_in_threadpool(

@@ -99,6 +99,7 @@ class LoanRowView:
     note: str
     toggle_name: str
     eligible: bool
+    scheduled_year: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +111,7 @@ class LoanSectionView:
     included_total_label: str
     ignored_total_label: str
     active_total_label: str
+    baseline_loan_count: int
     first_payoff_year: int | None
     last_year: int
     expenses_understated: bool
@@ -143,6 +145,14 @@ def _note(row: FireLoanRow, locale: str) -> str:
 
 
 def _effect(row: FireLoanRow, last_year: int, locale: str) -> str:
+    if row.scheduled_payments:
+        if row.included:
+            return gettext(
+                "Scheduled payments are added in the years they fall due. "
+                "Keep them out of your entered expenses.",
+                locale,
+            )
+        return gettext("Scheduled payments are excluded from this projection.", locale)
     if row.state is LoanPlanState.IGNORED:
         return gettext("Stays in expenses through the plan horizon.", locale)
     if row.state is LoanPlanState.INCLUDED and row.payoff_year is not None:
@@ -191,6 +201,7 @@ def _row_view(row: FireLoanRow, *, currency: str, last_year: int, locale: str) -
         note=_note(row, locale),
         toggle_name=f"loan_include_{row.loan_id}",
         eligible=row.eligible,
+        scheduled_year=row.scheduled_payments[0][0] if row.scheduled_payments else None,
     )
 
 
@@ -235,6 +246,7 @@ def build_loan_section(
         included_total_label=format_money(data.included_annual_total, locale),
         ignored_total_label=format_money(data.ignored_annual_total, locale),
         active_total_label=format_money(data.active_annual_total, locale),
+        baseline_loan_count=sum(not row.scheduled_payments for row in data.eligible_rows),
         first_payoff_year=data.first_payoff_year,
         last_year=last_year,
         expenses_understated=understated,
