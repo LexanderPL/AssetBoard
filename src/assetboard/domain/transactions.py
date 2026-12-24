@@ -40,6 +40,15 @@ class TransactionDirection(StrEnum):
     INCOME = "income"
 
 
+class EntryMode(StrEnum):
+    AUTO = "auto"
+    PLAN = "plan"
+    RECORD = "record"
+
+    def plans(self, *, future: bool) -> bool:
+        return self is EntryMode.PLAN or (self is EntryMode.AUTO and future)
+
+
 class Source(StrEnum):
     """How a transaction was created. F2.2 writes ``manual``; M3 and M4 add the others."""
 

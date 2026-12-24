@@ -4479,6 +4479,12 @@ msgstr "Przeglądający"
 msgid "This email address cannot be registered."
 msgstr "Nie można zarejestrować tego adresu e-mail."
 
+msgid "Choose Automatic, Plan or Record."
+msgstr "Wybierz tryb: Automatycznie, Plan lub Zaksięguj."
+
+msgid "Keep the date and status of a payment linked to an occurrence."
+msgstr "Zachowaj datę i status płatności powiązanej z wystąpieniem."
+
 msgid ""
 "Enter a day of the month (1-31) or a date such as 2026-10-07 or "
 "07.10.2026."
@@ -5043,6 +5049,13 @@ msgid "Review"
 msgstr "Podsumowanie"
 
 msgid ""
+"This entry became a plan. Edit the plan and choose Record to bring it "
+"back."
+msgstr ""
+"Ten wpis stał się planem. Aby go przywrócić, edytuj plan i wybierz "
+"Zaksięguj."
+
+msgid ""
 "This month is closed. Its entries and planned values cannot change until "
 "an owner reopens it."
 msgstr ""
@@ -5067,13 +5080,6 @@ msgstr ""
 
 msgid "Too late to undo: the entry stays deleted."
 msgstr "Za późno na cofnięcie: wpis pozostaje usunięty."
-
-msgid ""
-"This entry was dated in the future, so it became a plan. Edit the plan's "
-"date to today or earlier to bring it back."
-msgstr ""
-"Ten wpis miał przyszłą datę, więc stał się planem. Zmień datę planu na "
-"dzisiejszą lub wcześniejszą, aby go przywrócić."
 
 msgid "This occurrence is no longer pending."
 msgstr "To wystąpienie nie jest już oczekujące."
@@ -12495,6 +12501,12 @@ msgstr ""
 "tożsamości albo otwierając dowolną stronę przez serwer proxy). Potem masz"
 " na to 10 minut."
 
+msgid "Entry mode"
+msgstr "Tryb wpisu"
+
+msgid "Record"
+msgstr "Zaksięguj"
+
 #, python-format
 msgid "Showing %(name)s only (%(num)d entry)."
 msgid_plural "Showing %(name)s only (%(num)d entries)."
@@ -12510,6 +12522,9 @@ msgstr "Dzień"
 
 msgid "Earlier descriptions"
 msgstr "Wcześniejsze opisy"
+
+msgid "Future date"
+msgstr "Przyszła data"
 
 msgid "from investment income"
 msgstr "z przychodu inwestycyjnego"
@@ -17009,4 +17024,15 @@ msgstr "Usuń obszar roboczy…"
 
 #~ msgid "Add entry"
 #~ msgstr "Dodaj wpis"
+
+#~ msgid ""
+#~ "This entry was dated in the "
+#~ "future, so it became a plan. Edit"
+#~ " the plan's date to today or "
+#~ "earlier to bring it back."
+#~ msgstr ""
+#~ "Ten wpis miał przyszłą datę, więc "
+#~ "stał się planem. Zmień datę planu "
+#~ "na dzisiejszą lub wcześniejszą, aby go"
+#~ " przywrócić."
 

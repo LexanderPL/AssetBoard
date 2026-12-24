@@ -32,6 +32,7 @@ from starlette.responses import RedirectResponse, Response
 
 from assetboard.db.repositories import NotFound
 from assetboard.domain.months import YearMonth
+from assetboard.domain.transactions import EntryMode
 from assetboard.i18n import gettext
 from assetboard.i18n.dates import format_month
 from assetboard.services.categories import get_category
@@ -66,7 +67,7 @@ from assetboard.web.ledger import (
     first_invalid,
     parse_filter,
 )
-from assetboard.web.month_routes import _parse
+from assetboard.web.month_routes import UNDO_CONVERTED_ENTRY, _parse
 from assetboard.web.rendering import render_template
 from assetboard.web.security import require_csrf
 from assetboard.web.transactions_page_routes import transactions_context, transactions_path
@@ -97,10 +98,6 @@ PLANNED_OUTSIDE_FILTER = _("Entry planned. Its category is not shown while this 
 UNDO_TOO_LATE_TITLE = _("Too late to undo")
 UNDO_TOO_LATE = _("The deletion can no longer be undone: the entry stays deleted.")
 UNDO_FUTURE_TITLE = _("Cannot undo this entry")
-UNDO_FUTURE = _(
-    "This entry was dated in the future, so it became a plan. Edit the plan's date to today "
-    "or earlier to bring it back."
-)
 NOT_SAVED_TITLE = _("Not saved")
 
 
@@ -127,6 +124,13 @@ def _category_id(value: str) -> UUID | None:
 
 def _values(day: str, amount: str, description: str, category_id: str) -> dict[str, str]:
     return {"day": day, "amount": amount, "description": description, "category_id": category_id}
+
+
+def _entry_mode(value: str) -> EntryMode:
+    try:
+        return EntryMode(value)
+    except ValueError:
+        raise InvalidTransaction({"mode": "invalid_entry_mode"}) from None
 
 
 @dataclass(frozen=True, slots=True)
@@ -291,6 +295,7 @@ async def transaction_create(
     description: FormStr = "",
     category_id: FormStr = "",
     filter: FormStr = "",
+    mode: FormStr = "auto",
 ) -> Response:
     target = _parse(month)
     await _use_filter(request, ctx, filter)
@@ -298,7 +303,7 @@ async def transaction_create(
         return error_response(
             request, 400, _t(request, NOT_SAVED_TITLE), _t(request, FALLBACK_ERROR)
         )
-    values = _values(day, amount, description, category_id)
+    values = _values(day, amount, description, category_id) | {"mode": mode}
     currency = ctx.workspace.base_currency
     try:
         saved = await run_in_threadpool(
@@ -313,6 +318,7 @@ async def transaction_create(
                 description=description,
                 category_id=_category_id(category_id),
                 locale=request.state.locale,
+                mode=_entry_mode(mode),
             )
         )
     except InvalidTransaction as exc:
@@ -355,7 +361,7 @@ async def transaction_create(
         path = _path(request, target, query, direction)
         return RedirectResponse(f"{path}#ledger-{direction}", status_code=303)
     state = SectionState(
-        entry_values={"day": kept_day},
+        entry_values={"day": kept_day, "mode": mode},
         focus="entry:day",
         **_moved(request, saved, target, planned=planned),
     )
@@ -432,11 +438,12 @@ async def transaction_update(
     description: FormStr = "",
     category_id: FormStr = "",
     filter: FormStr = "",
+    mode: FormStr = "auto",
 ) -> Response:
     target = _parse(month)
     row_id = _transaction_id(transaction_id)
     await _use_filter(request, ctx, filter)
-    values = _values(day, amount, description, category_id)
+    values = _values(day, amount, description, category_id) | {"mode": mode}
     factory = request.app.state.session_factory
     try:
         saved = await run_in_threadpool(
@@ -451,6 +458,7 @@ async def transaction_update(
                 description=description,
                 category_id=_category_id(category_id),
                 locale=request.state.locale,
+                mode=_entry_mode(mode),
             )
         )
     except NotFound:
@@ -580,7 +588,7 @@ async def transaction_undo(
     except UndoFutureDated:
         if is_htmx_fragment_request(request):
             return error_response(
-                request, 409, _t(request, UNDO_FUTURE_TITLE), _t(request, UNDO_FUTURE)
+                request, 409, _t(request, UNDO_FUTURE_TITLE), _t(request, UNDO_CONVERTED_ENTRY)
             )
         return RedirectResponse(_path(request, target, "error=undo_future_dated"), status_code=303)
     if not is_htmx_fragment_request(request):

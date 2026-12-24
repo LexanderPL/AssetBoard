@@ -13,7 +13,7 @@ from starlette.responses import RedirectResponse, Response
 from assetboard.db.repositories import NotFound
 from assetboard.domain.money import Money
 from assetboard.domain.months import MAX_YEAR, MIN_YEAR, InvalidMonth, YearMonth
-from assetboard.domain.transactions import TransactionDirection, amount_minor
+from assetboard.domain.transactions import EntryMode, TransactionDirection, amount_minor
 from assetboard.i18n import gettext
 from assetboard.i18n.dates import format_day
 from assetboard.i18n.numbers import format_amount_input, parse_amount
@@ -122,6 +122,7 @@ def _redirect(
 
 
 ONE_TIME_ERRORS = {
+    "invalid_entry_mode": _("Choose Automatic, Plan or Record."),
     "name": _("Enter a description."),
     "amount": _("Enter a positive amount in the workspace currency."),
     "day": _("Enter a valid date between 1900 and 2199."),
@@ -323,6 +324,18 @@ async def update_one_time(request: Request, ctx: CurrentContext, occurrence_id: 
     require_role(ctx, Role.EDITOR)
     values = await _values(request)
     target = _id(occurrence_id)
+    try:
+        mode = EntryMode(values.get("mode", "auto"))
+    except ValueError:
+        return await _render_with_errors(
+            request,
+            ctx,
+            {
+                "editing": target,
+                "edit_values": values,
+                "edit_errors": _error_text(request, "invalid_entry_mode"),
+            },
+        )
     data = _one_time_input(values, ctx, request.state.locale)
     if isinstance(data, scheduled.OneTimeInput):
         try:
@@ -332,6 +345,7 @@ async def update_one_time(request: Request, ctx: CurrentContext, occurrence_id: 
                 ctx,
                 target,
                 data,
+                mode=mode,
             )
         except (ValueError, MonthClosed) as exc:
             data = _one_time_code(exc)

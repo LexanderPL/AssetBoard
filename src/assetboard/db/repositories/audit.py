@@ -27,6 +27,7 @@ class AuditFilter:
     since: datetime | None = None  # inclusive
     until: datetime | None = None  # exclusive
     before: AuditCursor | None = None
+    entity_id: str | None = None
 
 
 def _filtered(statement: Select[AuditEvent], where: AuditFilter, limit: int) -> Select[AuditEvent]:
@@ -36,6 +37,8 @@ def _filtered(statement: Select[AuditEvent], where: AuditFilter, limit: int) -> 
         statement = statement.where(AuditEvent.ts >= where.since)
     if where.until is not None:
         statement = statement.where(AuditEvent.ts < where.until)
+    if where.entity_id is not None:
+        statement = statement.where(AuditEvent.entity_id == where.entity_id)
     if where.before is not None:
         statement = statement.where(
             or_(

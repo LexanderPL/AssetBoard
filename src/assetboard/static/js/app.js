@@ -1003,8 +1003,7 @@ function keptDay(text) {
 
 const submittedEntries = new Map(); // entry form id -> values sent (restored if sending fails)
 
-// A future-dated entry is planned as a one-time recurring item; the one button says so. The
-// server makes the same decision, so this only keeps the label in step while typing.
+// Match the server default in Automatic mode and show the current action on the button.
 function entryDayISO(text) {
   const value = text.trim();
   const month = document.querySelector("[data-month]")?.getAttribute("data-month") ?? "";
@@ -1038,19 +1037,47 @@ function updateEntryLabel(form) {
   if (!(button instanceof HTMLElement) || !(day instanceof HTMLInputElement)) return;
   const date = entryDayISO(day.value);
   const today = form.dataset.today ?? "";
-  button.textContent = date !== null && today !== "" && date > today
-    ? (button.dataset.labelPlan ?? "Plan")
-    : (button.dataset.labelAdd ?? "Add");
+  const mode = form.querySelector("[data-entry-mode]")?.value ?? "auto";
+  const planned = mode === "plan" || (mode === "auto" && date !== null && today !== "" && date > today);
+  button.textContent = mode === "record"
+    ? button.dataset.labelRecord
+    : planned ? button.dataset.labelPlan : button.dataset.labelAdd;
 }
 
 function updateEntryLabels(root) {
-  root.querySelectorAll("[data-entry-form]").forEach(updateEntryLabel);
+  root.querySelectorAll("[data-entry-form]").forEach((form) => {
+    if (form.dataset.modeKey && !form.hasAttribute("data-mode-echo")) {
+      try {
+        const mode = localStorage.getItem("assetboard-entry-mode:" + form.dataset.modeKey);
+        const select = form.querySelector("[data-entry-mode]");
+        if (select instanceof HTMLSelectElement && ["auto", "plan", "record"].includes(mode)) {
+          select.value = mode;
+        }
+      } catch {
+        // The native options still work with browser storage disabled.
+      }
+    }
+    updateEntryLabel(form);
+  });
 }
 
 document.addEventListener("input", (event) => {
   const input = event.target;
   if (!(input instanceof HTMLInputElement) || input.name !== "day") return;
   if (input.form instanceof HTMLFormElement) updateEntryLabel(input.form);
+});
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLSelectElement) || !input.matches("[data-entry-mode]") || !input.form) return;
+  const form = input.form;
+  if (form.dataset.modeKey) {
+    try {
+      localStorage.setItem("assetboard-entry-mode:" + form.dataset.modeKey, input.value);
+    } catch {
+      // Saving a preference is optional.
+    }
+  }
+  updateEntryLabel(form);
 });
 document.addEventListener("DOMContentLoaded", () => updateEntryLabels(document));
 document.addEventListener("htmx:load", () => updateEntryLabels(document));

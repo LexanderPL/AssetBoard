@@ -43,11 +43,15 @@ button that fills its cell. Type into it the way you would type into a spreadshe
    categories" or "Income categories". As everywhere in the app, such a heading only groups the
    list and cannot be chosen.
 
-An entry dated after today is not posted yet: the button reads **Plan**, and saving creates a
-one-time recurring item with one pending occurrence (see [Recurring items](recurring.md)). A
-planned entry needs a description, because the recurring item is named by it. Editing a saved
-entry to a future date does the same: the entry becomes that same one-time plan for its new
-date, so it leaves the posted rows (Actual) and shows as pending (Expected) in that month. It
+Choose **Automatic**, **Plan**, or **Record** when adding or editing an entry. Automatic
+uses the workspace date: future dates become plans, and dates through today become actual
+transactions. **Plan** creates a one-time item and a pending occurrence on any date
+(see [Recurring items](recurring.md)). A past-date plan is overdue. It needs a description
+to name the item. **Record** saves an actual transaction on any date. The ledger labels
+future actuals **Future date**. Your browser remembers the choice for new income and
+expenses separately in each workspace. Choose Automatic to restore the date rule.
+
+A pending entry shows in Expected for its month. It
 appears in the month summary's Actual column as "+ … pending" until it is confirmed; its day-of-month is shown like a posted entry. **Confirm**
 opens the date and amount; confirm it there when it happens, or **Cancel** closes the form
 without changing anything. **Delete** removes the planned entry and its one-time item. The
@@ -56,16 +60,10 @@ stays in the table as a greyed-out **Skipped** row, not counted as pending, with
 make it pending again. One-time payments can also be added and edited on the Upcoming payments
 page.
 
-An entry recorded from a recurring item (by **Mark paid or received**, or automatically)
-cannot be moved to a future date: its date belongs to that occurrence. The edit
-is refused with a message; skip the occurrence on the Upcoming page to drop that date, or edit
-the recurring schedule to change future dates. Keeping the date today or in the past edits the
-row normally.
-
-For now the **date decides whether an entry is planned or actual**: an entry dated today or
-earlier is an actual transaction (the payment has happened), one dated after today is a plan
-(it has not happened yet). The date is the payment date, not a separate record that the payment
-happened; an explicit **Plan**/**Record** choice is a follow-up (see the post-1.0 backlog).
+An entry recorded from a recurring occurrence cannot become a one-time plan. Explicit
+**Record** keeps the occurrence’s date. In **Automatic**, the existing edits through
+today are available. To drop an occurrence, skip it on the Upcoming page, or edit its
+schedule to change future dates.
 
 Keys:
 
@@ -97,13 +95,13 @@ Suggestions need JavaScript; without it, type the description and choose the cat
 - **Edit** turns the row into fields. Change what you need and press Enter (or **Save**); Esc
   (or **Cancel**) leaves the row unchanged. A row keeps its archived category if it has one,
   but archived categories cannot be chosen anew. Changing the date to another month moves the
-  entry there. Changing it to a future date turns the entry into a one-time plan for that date
-  (see [Adding entries](#adding-entries)); a description is required then.
+  entry there. Choose **Plan** to turn the entry into a one-time plan. In **Automatic**, a future date
+  does so as well. A plan requires a description.
 - **Delete** removes the entry at once. A message at the bottom of the page offers **Undo** for
   ten seconds and counts them down; after that the deletion stays. Anyone who can edit can undo,
   not only the person who deleted. An entry you are typing in the entry row meanwhile stays
-  there. An entry that became a future plan cannot be undone that way: the plan is the entry
-  now, and changing its date back to today or earlier posts it again.
+  there. To bring back an entry converted into a plan, edit the one-time payment on Upcoming and
+  choose **Record**.
 
 ## Closed months and viewers
 

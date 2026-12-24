@@ -54,6 +54,11 @@ def _(message: str) -> str:
     return message
 
 
+UNDO_CONVERTED_ENTRY = _(
+    "This entry became a plan. Edit the plan and choose Record to bring it back."
+)
+
+
 # Shown wherever a write is refused because its month is closed (F2.2/F2.3 reuse it; the
 # application-wide ``MonthClosed`` handler shows it too).
 MONTH_CLOSED_TITLE = _("Month closed")
@@ -70,10 +75,7 @@ ERRORS = {
         "income” link in the row."
     ),
     "undo_expired": _("Too late to undo: the entry stays deleted."),
-    "undo_future_dated": _(
-        "This entry was dated in the future, so it became a plan. Edit the plan's date to "
-        "today or earlier to bring it back."
-    ),
+    "undo_future_dated": UNDO_CONVERTED_ENTRY,
     "not_pending": _("This occurrence is no longer pending."),
     "not_planned": _("Only a one-time planned entry can be deleted here."),
     "not_skipped": _("This occurrence is not skipped."),

@@ -606,7 +606,7 @@ def _one_time_on_upcoming(owner, day: str) -> UUID:
         ).one()
 
 
-def _edit_one_time(owner, occurrence_id: UUID, day: str) -> Any:
+def _edit_one_time(owner, occurrence_id: UUID, day: str, mode: str = "auto") -> Any:
     return owner.post(
         f"/upcoming/{occurrence_id}/one-time",
         {
@@ -615,6 +615,7 @@ def _edit_one_time(owner, occurrence_id: UUID, day: str) -> Any:
             "direction": "expense",
             "category_id": _categories(owner, "expense")[0],
             "day": day,
+            "mode": mode,
         },
         token_from="/upcoming",
     )
@@ -664,3 +665,30 @@ def test_editing_an_overdue_one_time_stays_on_upcoming(owner):
         assert occurrence.id == occurrence_id
         assert (occurrence.due_date, occurrence.status) == (date(2026, 3, 1), "pending")
         assert session.scalars(select(Transaction)).all() == []
+
+
+def test_explicit_plan_keeps_a_future_one_time_pending_when_moved_to_today(owner):
+    fixed_clock(owner)
+    occurrence_id = _one_time_on_upcoming(owner, "2026-03-20")
+    response = _edit_one_time(owner, occurrence_id, "2026-03-01", mode="plan")
+    assert response.headers["location"] == "/upcoming?notice=one_time_saved"
+    with owner.db() as session:
+        [occurrence] = session.scalars(select(ScheduledOccurrence)).all()
+        assert (occurrence.id, occurrence.due_date, occurrence.status) == (
+            occurrence_id,
+            date(2026, 3, 1),
+            "pending",
+        )
+        assert not session.scalars(select(Transaction)).all()
+
+
+def test_explicit_record_posts_a_one_time_entry_with_a_future_date(owner):
+    fixed_clock(owner)
+    occurrence_id = _one_time_on_upcoming(owner, "2026-03-20")
+    response = _edit_one_time(owner, occurrence_id, "2026-03-22", mode="record")
+    assert response.headers["location"] == "/transactions/2026-03?saved_in=2026-03"
+    with owner.db() as session:
+        assert not session.scalars(select(ScheduledOccurrence)).all()
+        assert not session.scalars(select(ScheduledItem)).all()
+        [row] = session.scalars(select(Transaction)).all()
+        assert (row.date, row.source) == (date(2026, 3, 22), "manual")
