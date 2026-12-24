@@ -568,7 +568,7 @@ def test_transferring_ownership_demotes_the_actor(owner: OwnerApp) -> None:
 
     assert "You will become an editor" in owner.client.get(path).text
     assert owner.post(path, {}).status_code == 303
-    assert owner.roles() == {owner.web.admin_email: "editor", "recipient@example.com": "owner"}
+    assert owner.roles() == {"admin": "editor", "recipient": "owner"}
     assert owner.post(path, {}).status_code == 403
 
 
@@ -583,7 +583,7 @@ def test_transfer_rejects_foreign_and_inactive_members(owner: OwnerApp) -> None:
 
     assert owner.post(f"/workspace/members/{foreign}/transfer", {}).status_code == 404
     assert owner.post(f"/workspace/members/{recipient}/transfer", {}).status_code == 409
-    assert owner.roles() == {owner.web.admin_email: "owner", "inactive@example.com": "viewer"}
+    assert owner.roles() == {"admin": "owner", "inactive": "viewer"}
 
 
 def test_leaving_falls_back_and_refuses_a_stale_confirmation(owner: OwnerApp) -> None:
@@ -595,7 +595,7 @@ def test_leaving_falls_back_and_refuses_a_stale_confirmation(owner: OwnerApp) ->
     assert owner.client.get("/workspace/leave").status_code == 200
     assert owner.post("/workspace/leave", {"workspace_id": str(second)}).status_code == 409
     assert owner.post("/workspace/leave", {"workspace_id": str(home)}).status_code == 303
-    assert owner.roles(home) == {"other-owner@example.com": "owner"}
+    assert owner.roles(home) == {"other-owner": "owner"}
     assert "data-current-workspace>Second<" in owner.client.get("/").text
     assert owner.post("/workspace/leave", {"workspace_id": str(second)}).status_code == 303
     assert "No workspace" in owner.client.get("/").text
@@ -612,4 +612,4 @@ def test_last_active_owner_cannot_leave(owner: OwnerApp) -> None:
     response = owner.post("/workspace/leave", {"workspace_id": str(owner.home_id)})
     assert response.status_code == 409
     assert LAST_OWNER in response.text
-    assert owner.roles()[owner.web.admin_email] == "owner"
+    assert owner.roles()["admin"] == "owner"
