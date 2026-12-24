@@ -26,6 +26,11 @@ stays serial. Each worker is a separate process, so tests must not depend on run
 files outside `tmp_path`, and parametrize values must be deterministic: every worker has to collect
 the same test IDs.
 
+The Make targets use `.cache/test-tmp` for test scratch data by default. Set `TMPDIR` to
+put it on a different disk. Pytest removes per-test folders after successful tests and keeps
+failure artifacts from the latest retained run. A direct pytest invocation uses the system
+temporary directory or your `TMPDIR`.
+
 Translations: commit the `.po` catalogs (`make i18n-update` refreshes them from the source). The
 compiled `.mo` files are build output and are gitignored: `make setup`, `make dev`, `make test` and
 `make check` run `make i18n-compile` first, and wheel and image builds compile them too. If you
