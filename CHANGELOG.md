@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.1.0](https://github.com/LexanderPL/AssetBoard/compare/v1.0.0...v1.1.0) (2026-12-24)
+
+
+### Features
+
+* **admin:** reset account passwords from the Users page ([#563](https://github.com/LexanderPL/AssetBoard/issues/563)) ([41033b3](https://github.com/LexanderPL/AssetBoard/commit/41033b31b4a46cf4cc9ab0bc1afaf3fa0fc3d2df))
+* **api:** add workspace-scoped REST API v1 ([b434ef9](https://github.com/LexanderPL/AssetBoard/commit/b434ef97d46d470c65693914896fec313a704222)), refs [#80](https://github.com/LexanderPL/AssetBoard/issues/80)
+* **ledger:** add an explicit plan or record choice ([#562](https://github.com/LexanderPL/AssetBoard/issues/562)) ([bdcdac7](https://github.com/LexanderPL/AssetBoard/commit/bdcdac7686a71ca8b77961502fb6b2ffdcf7d4a2))
+* **workspaces:** add ownership transfer and self-service departure ([444453b](https://github.com/LexanderPL/AssetBoard/commit/444453b062fcf4ca5b5196ce2199f49fff2fdb19)), refs [#557](https://github.com/LexanderPL/AssetBoard/issues/557)
+
+
+### Bug Fixes
+
+* **release:** rehearse the exact candidate before publishing ([#568](https://github.com/LexanderPL/AssetBoard/issues/568)) ([9b36e55](https://github.com/LexanderPL/AssetBoard/commit/9b36e552b467a4aca349253e6595ecffa05a93b4))
+
+
+### Documentation
+
+* record the stable 1.0.0 release ([#555](https://github.com/LexanderPL/AssetBoard/issues/555)) ([1f5302b](https://github.com/LexanderPL/AssetBoard/commit/1f5302b6127566cf94d1407156c35825d269485e))
+
 ## [1.0.0](https://github.com/LexanderPL/AssetBoard/compare/v0.9.4...v1.0.0) (2026-12-24)
 
 
