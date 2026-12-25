@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/LexanderPL/AssetBoard/compare/v1.1.0...v1.1.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **fire:** include repayments from future tranche schedules ([#571](https://github.com/LexanderPL/AssetBoard/issues/571)) ([9a1ae2a](https://github.com/LexanderPL/AssetBoard/commit/9a1ae2a3c175b5e989f3251b154ca19ec19c8c25))
+
 ## [1.1.0](https://github.com/LexanderPL/AssetBoard/compare/v1.0.0...v1.1.0) (2026-12-24)
 
 
