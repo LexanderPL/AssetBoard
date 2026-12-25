@@ -7,13 +7,13 @@
     {% if loans_heading %}<h2 id="fire-loans-heading" class="text-base font-semibold">{{ _("Loans") }}</h2>{% endif %}
     {% if section %}<p class="text-xs text-muted" data-fire-loans-asof>{{ _("Live loan data as of %(date)s", date=section.as_of_label) }}</p>{% endif %}
   </div>
-  <p class="mt-1 text-sm text-muted" data-fire-loans-help>{{ _("Enter annual expenses that include your loan payments. We multiply the next installment by 12, including regular extras and excluding one-off overpayments. An included loan adds a fixed nominal payment through the year before its payoff, while the rest of your expenses inflates; an ignored loan stays in your entered expenses and inflates with them.") }}</p>
+  <p class="mt-1 text-sm text-muted" data-fire-loans-help>{{ _("Enter annual expenses that include your baseline loan payments. We multiply the next installment by 12, including regular extras and excluding one-off overpayments. An included loan adds a fixed nominal payment through the year before its payoff, while the rest of your expenses inflates; an ignored loan stays in your entered expenses and inflates with them.") }}</p>
   {% if loans_editable %}<p class="mt-2 text-xs text-muted" data-fire-loans-saved-note>{{ _("These cards show the saved choices and their effect. The preview above shows the choices and totals from the form before you save; Save changes applies them.") }}</p>{% endif %}
 
   {% if not section %}
   <p class="mt-3 text-sm text-muted" data-fire-loans-blocked>{% if plan.currency_mismatch %}{{ _("Loans cannot be included while the plan currency does not match the workspace currency. Reset the plan to review them in the current currency.") }}{% else %}{{ _("No loan information is available for this plan.") }}{% endif %}</p>
   {% else %}
-  {% if section.rows %}<dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3" data-fire-loans-summary>
+  {% if section.baseline_loan_count %}<dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3" data-fire-loans-summary>
     <div><dt class="text-muted">{{ _("Included in the plan") }}</dt><dd class="mt-0.5 font-semibold tabular-nums" data-fire-loans-included-total>{{ section.included_total_label }}</dd></div>
     <div><dt class="text-muted">{{ _("Ignored in the plan") }}</dt><dd class="mt-0.5 font-semibold tabular-nums" data-fire-loans-ignored-total>{{ section.ignored_total_label }}</dd></div>
     <div><dt class="text-muted">{{ _("Loan component of expenses") }}</dt><dd class="mt-0.5 font-semibold tabular-nums" data-fire-loans-active-total>{{ section.active_total_label }}</dd></div>
@@ -27,7 +27,7 @@
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0">
           <p class="font-medium"><a href="{{ scoped_url(request, 'loan_detail', loan_id=row.loan_id) }}" class="underline decoration-line-strong underline-offset-2 hover:text-primary-ink">{{ row.name }}</a></p>
-          <p class="mt-1 text-xs text-muted">{{ _("Annual payment") }} <span class="font-semibold tabular-nums text-ink" data-fire-loan-annual>{{ row.annual_label }}</span> · {{ _("monthly") }} <span class="tabular-nums" data-fire-loan-monthly>{{ row.monthly_label }}</span> · {{ _("payoff") }} <span data-fire-loan-payoff>{{ row.payoff_label }}</span></p>
+          <p class="mt-1 text-xs text-muted">{% if row.scheduled_year %}{{ _("Payments in %(year)d", year=row.scheduled_year) }}{% else %}{{ _("Annual payment") }}{% endif %} <span class="font-semibold tabular-nums text-ink" data-fire-loan-annual>{{ row.annual_label }}</span> · {% if row.scheduled_year %}{{ _("next payment") }}{% else %}{{ _("monthly") }}{% endif %} <span class="tabular-nums" data-fire-loan-monthly>{{ row.monthly_label }}</span> · {{ _("payoff") }} <span data-fire-loan-payoff>{{ row.payoff_label }}</span></p>
         </div>
         <span class="rounded-full px-2.5 py-1 text-xs font-semibold {% if row.state == 'included' %}bg-success-soft text-success-strong {% elif row.state == 'ignored' %}bg-warning-soft text-warning-strong {% else %}bg-subtle text-muted {% endif %}" data-fire-loan-badge data-fire-loan-state-label="{{ row.state }}">{{ row.state_label }}</span>
       </div>

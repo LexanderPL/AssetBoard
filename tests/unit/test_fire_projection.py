@@ -69,7 +69,9 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
             overrides[event.year] = amount
 
     loans = tuple(
-        (loan.annual_payment.amount_minor, loan.payoff_year, loan.included) for loan in inputs.loans
+        (loan.annual_payment.amount_minor, loan.payoff_year, loan.included)
+        for loan in inputs.loans
+        if not loan.scheduled_payments
     )
     included_total = sum(amount for amount, _payoff_year, included in loans if included)
 
@@ -121,11 +123,18 @@ def _oracle(inputs: ProjectionInputs) -> Projection:
                 field = "loans" if base_gross_expenses < 0 else "events"
                 raise FireProjectionError(field, "expenses_negative", year=year)
 
-            annual_spending.append(expenses)
+            scheduled = sum(
+                payment.amount_minor
+                for loan in inputs.loans
+                if loan.included
+                for payment_year, payment in loan.scheduled_payments
+                if payment_year == year
+            )
+            annual_spending.append(expenses + scheduled)
             period = current_period if offset == 0 else Fraction(1)
             income = _half_up(income * period)
-            expenses = _half_up(expenses * period)
-            loan_payment = _half_up(loan_payment * period)
+            expenses = _half_up(expenses * period) + scheduled
+            loan_payment = _half_up(loan_payment * period) + scheduled
             net = overrides.get(year, income - expenses)
             cash_amount = cash[year]
             gain = _half_up(previous_net_worth * gain_rate * period)
@@ -1627,3 +1636,40 @@ def test_max_year_is_the_last_supported_horizon_year() -> None:
     assert result.rows[0].expenses == _eur(100)
     assert result.rows[-1].year == MAX_YEAR
     assert result.rows[-1].expenses == _eur(36_500)
+
+
+@pytest.mark.parametrize("included", [True, False])
+def test_scheduled_loan_payments_are_added_once_in_their_calendar_year(included: bool) -> None:
+    planned = ProjectionLoan(
+        annual_payment=_eur(12_000),
+        payoff_year=2029,
+        included=included,
+        scheduled_payments=((2026, _eur(12_000)), (2027, _eur(45_000)), (2029, _eur(7_000))),
+    )
+    inputs = ProjectionInputs(
+        currency="EUR",
+        birth_year=1980,
+        start_year=2026,
+        valuation_date=date(2026, 10, 1),
+        horizon_age=51,
+        stop_working_age=50,
+        inflation_bp=0,
+        real_return_bp=0,
+        income_growth_bp=0,
+        rule=Rule.RETURNS_COVER_EXPENSES,
+        swr_bp=None,
+        start_income=_eur(900_000),
+        start_expenses=_eur(365_000),
+        start_portfolio=_eur(0),
+        loans=(ProjectionLoan(_eur(100_000), payoff_year=2028), planned),
+    )
+    result = _assert_matches_oracle(inputs)
+    # The legacy loan is already in the baseline. Only its own portion is removed at payoff.
+    # October through December has 92 days. Scheduled payments are added after prorating.
+    assert [row.expenses.amount_minor for row in result.rows[:5]] == [
+        92_000 + (12_000 if included else 0),
+        365_000 + (45_000 if included else 0),
+        265_000,
+        265_000 + (7_000 if included else 0),
+        265_000,
+    ]

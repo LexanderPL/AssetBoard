@@ -193,6 +193,7 @@ def results_for_detail(
             currency=plan.currency,
             ignored_loan_ids=detail.ignored_loan_ids,
             today=plan.valuation_date,
+            baseline_date=plan.loan_baseline_date,
         )
     return results_from_detail(detail, loans=loans)
 
@@ -260,6 +261,7 @@ def preview_plan_results(
             ignored_loan_ids=detail.ignored_loan_ids,
             included_overrides=overrides,
             today=saved.valuation_date,
+            baseline_date=saved.loan_baseline_date,
         )
     try:
         projection = project(inputs_from_validated(saved, validated, loans=loans))

@@ -781,11 +781,19 @@ UI. Remove the saved loan-payoff event action.
   schedule's summary gives the payoff date. The resolver returns included, ignored, archived,
   paid-off, not-drawn, currency-mismatch, schedule-error, no-payment, amount-invalid and
   installment-plan rows with totals and payoff years; it never writes. A tranche loan with no
-  drawn balance and undrawn principal is **not drawn**, even when it has a future transfer. The
+  drawn balance and without a future payment remains **not drawn**. The
   first-payoff line and payoff badges use included loans only. The #484 lifetime loan totals
   (recorded/estimated/lifetime breakdown and coverage notes on the loan overview/scenarios) do
   not change this resolver: FIRE continues to read the forward schedule rows, annual payment
   and payoff date as before.
+- **Future tranche schedules.** When the first drawdown is later than the plan's
+  workspace-local creation date, an included loan contributes the sum of its remaining
+  installments by calendar year, outside the expense baseline. The projection adds the current
+  year's payments after prorating recurring expenses. The payoff year keeps its final payment.
+  An ignored scheduled loan contributes zero. Actual balance remains calculated as of the
+  valuation date. Legacy baseline loans keep the fixed-payment and payoff behavior. The rate
+  rules use the annual baseline plus the remaining scheduled payments for the first year, and
+  sensitivity scales the schedule with other expenses.
 - **Projection.** `ProjectionInputs.loans` and `ProjectionRow.loan_payment` /
   `real_loan_payment` were added. `ProjectionRow.expenses` is the net line after included
   loans stop being paid; `loan_payment` is the part still attributable to included loans before

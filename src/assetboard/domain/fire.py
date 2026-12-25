@@ -299,12 +299,15 @@ class ProjectionLoan:
     regular overpayment and costs. Future one-off overpayments change only ``payoff_year``.
     An included loan adds this fixed nominal payment to expenses through the year before
     ``payoff_year``. An ignored loan stays in the inflating expenses baseline through the
-    horizon and has no separate fixed component.
+    horizon and has no separate fixed component. Nonempty ``scheduled_payments`` represent a
+    separate expense by calendar year outside the baseline. For these loans, ``annual_payment``
+    describes the first projected payment year, and ignoring them removes the expense.
     """
 
     annual_payment: Money
     payoff_year: int
     included: bool = True
+    scheduled_payments: tuple[tuple[int, Money], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -345,7 +348,8 @@ class ProjectionRow:
     and ignored loans for the whole horizon; it is part of ``expenses``, not subtracted twice.
     ``gain`` is the nominal investment gain on the opening net worth, using exact compounding of
     the annual inflation and real-return rates. In the first row, the recurring income,
-    expenses, reported loan payments and gain are prorated to the days remaining in the year.
+    expenses, reported baseline loan payments and gain are prorated to the days remaining in
+    the year. Scheduled payments already cover only the remaining dates and are added in full.
     Every row adds ``net`` (income minus expenses, or a saving override), ``gain`` and
     ``cash`` to its opening net worth. ``income_stopped`` indicates that base salary has stopped.
     """
@@ -455,6 +459,7 @@ class _ProjectionPlan:
     income_changes: dict[int, int]
     expense_changes: dict[int, int]
     loans: tuple[_ProjectionLoan, ...]
+    scheduled_loan_payments: dict[int, int]
 
 
 def _integer(value: object, field: str, code: str) -> int:
@@ -576,6 +581,7 @@ def _validate(inputs: ProjectionInputs) -> _ProjectionPlan:
 
     loans: list[_ProjectionLoan] = []
     included_total = 0
+    scheduled_loan_payments: dict[int, int] = {}
     for loan in inputs.loans:
         annual = _money_minor(loan.annual_payment, "loans", currency, signed=False)
         if annual <= 0:
@@ -585,6 +591,20 @@ def _validate(inputs: ProjectionInputs) -> _ProjectionPlan:
             raise FireProjectionError("loans", "invalid_payoff_year")
         if type(loan.included) is not bool:
             raise FireProjectionError("loans", "invalid_loan")
+        if loan.scheduled_payments:
+            years: set[int] = set()
+            for year, payment in loan.scheduled_payments:
+                year = _integer(year, "loans", "invalid_payoff_year")
+                if not start_year <= year <= payoff_year or year in years:
+                    raise FireProjectionError("loans", "invalid_payoff_year")
+                years.add(year)
+                minor = _money_minor(payment, "loans", currency, signed=False)
+                if loan.included:
+                    total = scheduled_loan_payments.get(year, 0) + minor
+                    if total > MAX_AMOUNT_MINOR:
+                        raise FireProjectionError("loans", "invalid_amount")
+                    scheduled_loan_payments[year] = total
+            continue
         if loan.included:
             included_total += annual
         loans.append(
@@ -621,6 +641,7 @@ def _validate(inputs: ProjectionInputs) -> _ProjectionPlan:
         income_changes=income_changes,
         expense_changes=expense_changes,
         loans=tuple(loans),
+        scheduled_loan_payments=scheduled_loan_payments,
     )
 
 
@@ -695,6 +716,9 @@ def _build_rows(
             income = round_ratio(income * days, days_in_year)
             expenses = round_ratio(expenses * days, days_in_year)
             loan_payment = round_ratio(loan_payment * days, days_in_year)
+        scheduled = plan.scheduled_loan_payments.get(year, 0)
+        expenses += scheduled
+        loan_payment += scheduled
         net = plan.overrides.get(year, income - expenses)
         cash = plan.cash_by_year.get(year, 0)
         gain = round_ratio(opening * gain_numerator * days, 100_000_000 * days_in_year)
@@ -782,7 +806,10 @@ def project(inputs: ProjectionInputs) -> Projection:
     year but leave the shown income, expenses and cash untouched. All series continue to the
     horizon after FIRE and after income stops.
 
-    A future one-off overpayment moves the payoff year but never enters the annual payment. An
+    Loans outside the baseline add scheduled payments by calendar year after proration.
+    For the partial first year, rate-based FIRE compares against the ordinary annual run rate
+    plus the remaining scheduled payments for that year. For baseline loans, a future one-off
+    overpayment moves the payoff year and leaves the annual payment unchanged. An
     included loan's payment is fixed in nominal money, disappears from the first row when its
     payoff is in the current year, and never inflates. Ignored loans stay entirely in the
     inflating baseline (no subtraction, fixed component or drop). ``loan_payment`` reports the
@@ -830,7 +857,9 @@ def project(inputs: ProjectionInputs) -> Projection:
     )
     age = age_at_start(plan.start_year, plan.birth_year)
     rows = _build_rows(plan, currency, stop_working_age=plan.stop_working_age)
-    first_annual_expenses = _annual_expenses(plan, plan.start_year, 0)
+    first_annual_expenses = _annual_expenses(
+        plan, plan.start_year, 0
+    ) + plan.scheduled_loan_payments.get(plan.start_year, 0)
     fire_index = (
         _horizon_fire_index(plan, currency, age=age)
         if plan.rule is Rule.LASTS_TO_HORIZON
@@ -940,7 +969,9 @@ def sensitivity(
 
     base_return = inputs.real_return_bp
     living_baseline = inputs.start_expenses.amount_minor - sum(
-        loan.annual_payment.amount_minor for loan in inputs.loans if loan.included
+        loan.annual_payment.amount_minor
+        for loan in inputs.loans
+        if loan.included and not loan.scheduled_payments
     )
     currency = inputs.start_expenses.currency
     scaled_expenses: dict[int, int] = {}
@@ -962,6 +993,19 @@ def sensitivity(
         loans: list[ProjectionLoan] = []
         included_total = 0
         for loan in inputs.loans:
+            if loan.scheduled_payments:
+                payments = tuple(
+                    (year, Money(amount, currency))
+                    for year, payment in loan.scheduled_payments
+                    if (amount := round_ratio(payment.amount_minor * factor, 10_000)) > 0
+                )
+                if any(payment.amount_minor > MAX_AMOUNT_MINOR for _, payment in payments):
+                    raise SensitivityError("expense_factors_bp", "expense_too_large")
+                if payments:
+                    loans.append(
+                        replace(loan, annual_payment=payments[0][1], scheduled_payments=payments)
+                    )
+                continue
             annual = round_ratio(loan.annual_payment.amount_minor * factor, 10_000)
             if annual > MAX_AMOUNT_MINOR:
                 raise SensitivityError("expense_factors_bp", "expense_too_large")

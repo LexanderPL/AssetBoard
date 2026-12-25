@@ -927,6 +927,50 @@ def test_the_view_shows_live_loans_and_their_effect(owner) -> None:
     assert "data-fire-loans-included-total" in ignored.text
 
 
+def test_future_tranche_is_visible_and_adds_spending_from_its_payment_year(owner) -> None:
+    from datetime import date
+
+    from assetboard.domain.money import Money
+    from assetboard.services import loans
+    from tests.fire_loan_helpers import create_loan, owner_context
+
+    freeze_clock(owner, "2026-06-01T12:00:00+00:00")
+    plan_id = _create(owner)
+    baseline = fire_projection_service.scenario_results(
+        owner.app.state.session_factory, owner_context(owner)
+    )
+    loan_id = create_loan(owner, name="Future mortgage", drawdown_mode="tranches")
+    loans.add_transfer(
+        owner.app.state.session_factory,
+        owner_context(owner),
+        loan_id,
+        date_value=date(2027, 2, 1),
+        amount=Money(5_000_000, "EUR"),
+        note="Planned tranche",
+    )
+    before = _snapshot(owner, plan_id)
+    page = owner.client.get("/fire")
+    assert page.status_code == 200
+    assert f'data-fire-loan="{loan_id}"' in page.text
+    assert "Payments in 2027" in page.text
+    assert "Keep them out of your entered expenses." in page.text
+    assert _snapshot(owner, plan_id) == before
+    with_loan = fire_projection_service.scenario_results(
+        owner.app.state.session_factory, owner_context(owner)
+    )
+    assert baseline.projection is not None and with_loan.projection is not None
+    result = with_loan.projection.rows
+    assert result[0].expenses == baseline.projection.rows[0].expenses
+    assert result[1].expenses.amount_minor > baseline.projection.rows[1].expenses.amount_minor
+    freeze_clock(owner, "2027-03-01T12:00:00+00:00")
+    after = fire_projection_service.scenario_results(
+        owner.app.state.session_factory, owner_context(owner)
+    )
+    assert after.loans is not None
+    assert after.loans.eligible_rows[0].scheduled_payments
+    assert after.loans.included_annual_total == Money(0, "EUR")
+
+
 def test_archived_and_paid_off_loans_show_reasons_in_the_view(owner) -> None:
     from assetboard.domain.money import Money
     from tests.fire_loan_helpers import create_loan, owner_context

@@ -269,22 +269,48 @@ def test_first_payoff_year_counts_included_loans_only(team: WorkspaceDb) -> None
     )
 
 
-def test_a_future_drawdown_only_loan_is_not_drawn_not_paid_off(team: WorkspaceDb) -> None:
+def test_planned_tranches_stay_outside_the_baseline_after_the_first_drawdown(
+    team: WorkspaceDb,
+) -> None:
     loan_id = _create(team, name="Future tranche", drawdown_mode="tranches")
+    ctx = team.ctx("owner", "owner")
     loans.add_transfer(
         team.factory,
-        team.ctx("owner", "owner"),
+        ctx,
         loan_id,
         date_value=date(2026, 9, 1),
         amount=_money(1_000_000),
+        note="First tranche",
+    )
+    loans.add_transfer(
+        team.factory,
+        ctx,
+        loan_id,
+        date_value=date(2027, 2, 1),
+        amount=_money(2_000_000),
         note="Second tranche",
     )
-    data = _load(team)
+    baseline = date(2026, 6, 1)
+    data = _load(team, today=baseline)
     row = _row(data, loan_id)
-    assert row.state is fire_loans.LoanPlanState.NOT_DRAWN
-    assert not row.eligible
-    assert row.annual_payment is None
+    assert row.state is fire_loans.LoanPlanState.INCLUDED
+    assert row.current_balance == _money(0)
     assert data.included_annual_total == _money(0)
+    payments = dict(row.scheduled_payments)
+    assert payments[2026].amount_minor > 0
+    assert payments[2027].amount_minor > payments[2026].amount_minor
+    assert data.projection_loans()[0].scheduled_payments == row.scheduled_payments
+    after = _load(team, today=date(2026, 10, 1), baseline_date=baseline)
+    after_row = _row(after, loan_id)
+    assert after_row.current_balance is not None and after_row.current_balance.amount_minor > 0
+    assert _money(0).amount_minor < dict(after_row.scheduled_payments)[2026].amount_minor
+    assert dict(after_row.scheduled_payments)[2026].amount_minor < payments[2026].amount_minor
+    assert after.included_annual_total == _money(0)
+
+
+def test_a_tranched_loan_without_any_drawdowns_is_excluded(team: WorkspaceDb) -> None:
+    loan_id = _create(team, drawdown_mode="tranches")
+    assert _row(_load(team), loan_id).state is fire_loans.LoanPlanState.NOT_DRAWN
 
 
 def test_a_drawn_tranche_with_a_future_drawdown_is_included_and_flagged(

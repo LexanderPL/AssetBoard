@@ -195,6 +195,7 @@ class FirePlanView:
     # The workspace-local year of ``updated_at``: when the starting values were last saved.
     values_year: int
     import_key: str | None = None
+    loan_baseline_date: date | None = None
 
     @property
     def current_year(self) -> int:
@@ -678,6 +679,7 @@ def _view(
         archived_event_count=archived_event_count,
         values_year=values_year,
         import_key=row.import_key,
+        loan_baseline_date=row.created_at.astimezone(ZoneInfo(timezone)).date(),
     )
 
 
@@ -996,6 +998,7 @@ def _reconcile_loan_settings(
     currency: str,
     settings: tuple[LoanSettingInput, ...] | None,
     valuation_date: date,
+    baseline_date: date,
 ) -> None:
     """Apply posted include/ignore choices; absence of the section leaves settings untouched.
 
@@ -1022,6 +1025,7 @@ def _reconcile_loan_settings(
         currency=currency,
         included_overrides=posted,
         today=valuation_date,
+        baseline_date=baseline_date,
     )
     eligible = {row.loan_id for row in data.eligible_rows}
     if set(posted) - eligible:
@@ -1115,6 +1119,7 @@ def update_fire_plan(
             currency=row.currency,
             settings=plan.loan_settings,
             valuation_date=today,
+            baseline_date=row.created_at.astimezone(ZoneInfo(ctx.workspace.timezone)).date(),
         )
         _audit(session, ctx, "fire_plan.updated", row)
         return row.id

@@ -3217,6 +3217,14 @@ msgid ""
 "payment."
 msgstr ""
 
+msgid ""
+"Scheduled payments are added in the years they fall due. Keep them out of"
+" your entered expenses."
+msgstr ""
+
+msgid "Scheduled payments are excluded from this projection."
+msgstr ""
+
 msgid "Stays in expenses through the plan horizon."
 msgstr ""
 
@@ -7264,11 +7272,12 @@ msgid "Live loan data as of %(date)s"
 msgstr ""
 
 msgid ""
-"Enter annual expenses that include your loan payments. We multiply the "
-"next installment by 12, including regular extras and excluding one-off "
-"overpayments. An included loan adds a fixed nominal payment through the "
-"year before its payoff, while the rest of your expenses inflates; an "
-"ignored loan stays in your entered expenses and inflates with them."
+"Enter annual expenses that include your baseline loan payments. We "
+"multiply the next installment by 12, including regular extras and "
+"excluding one-off overpayments. An included loan adds a fixed nominal "
+"payment through the year before its payoff, while the rest of your "
+"expenses inflates; an ignored loan stays in your entered expenses and "
+"inflates with them."
 msgstr ""
 
 msgid ""
@@ -7302,7 +7311,14 @@ msgstr ""
 msgid "Loans included or ignored in the plan"
 msgstr ""
 
+#, python-format
+msgid "Payments in %(year)d"
+msgstr ""
+
 msgid "Annual payment"
+msgstr ""
+
+msgid "next payment"
 msgstr ""
 
 msgid "monthly"
@@ -16056,5 +16072,18 @@ msgstr ""
 #~ "future, so it became a plan. Edit"
 #~ " the plan's date to today or "
 #~ "earlier to bring it back."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Enter annual expenses that include your"
+#~ " loan payments. We multiply the next"
+#~ " installment by 12, including regular "
+#~ "extras and excluding one-off "
+#~ "overpayments. An included loan adds a"
+#~ " fixed nominal payment through the "
+#~ "year before its payoff, while the "
+#~ "rest of your expenses inflates; an "
+#~ "ignored loan stays in your entered "
+#~ "expenses and inflates with them."
 #~ msgstr ""
 
