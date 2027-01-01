@@ -2427,8 +2427,8 @@ def test_notification_queries_stay_in_their_workspace(
     assert jobs_b.for_result(job_a.id) is None
     assert jobs_a.for_result(job_a.id) is job_a
     job_a.status = "failed"
-    assert not jobs_b.retry(user.id, alert_id, job_a.id, now)
-    assert jobs_a.retry(user.id, alert_id, job_a.id, now)
+    assert not jobs_b.retry(user.id, alert_id, job_a.id, now, expected_status="failed")
+    assert jobs_a.retry(user.id, alert_id, job_a.id, now, expected_status="failed")
 
     job_a.kind = job_b.kind = "reminder"
     job_a.status = job_b.status = "sent"

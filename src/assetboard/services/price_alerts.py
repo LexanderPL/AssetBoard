@@ -73,6 +73,7 @@ class AlertView:
     last_quote_date: date | None
     last_price: Decimal | None
     last_event_date: date | None
+    delivery_id: UUID | None
     delivery_status: str | None
 
 
@@ -175,6 +176,7 @@ def _view(
         last_quote_date=rule.last_quote_date,
         last_price=rule.last_price,
         last_event_date=date.fromisoformat(job.params["quote_date"]) if job is not None else None,
+        delivery_id=job.id if job is not None else None,
         delivery_status=job.status if job is not None else None,
     )
 
@@ -406,7 +408,13 @@ def _latest_delivery(rule: PriceAlert, deliveries: list[EmailDelivery]) -> Email
 
 
 def retry_price_alert(
-    factory: sessionmaker[Session], ctx: Context, alert_id: UUID, *, settings: Settings
+    factory: sessionmaker[Session],
+    ctx: Context,
+    alert_id: UUID,
+    *,
+    delivery_id: UUID,
+    delivery_status: str,
+    settings: Settings,
 ) -> None:
     from assetboard.services.notifications import email_eligible
 
@@ -420,11 +428,8 @@ def retry_price_alert(
         if not email_eligible(session, ctx, ctx.user.id, settings):
             raise PriceAlertError("email_unavailable")
         queue = EmailDeliveryRepository(session, ctx)
-        job = _latest_delivery(rule, queue.for_alerts(ctx.user.id, [rule.id]))
-        if (
-            job is None
-            or (rule.mode == "once" and rule.pending_delivery_id != job.id)
-            or not queue.retry(ctx.user.id, rule.id, job.id, ctx.clock.now())
+        if (rule.mode == "once" and rule.pending_delivery_id != delivery_id) or not queue.retry(
+            ctx.user.id, rule.id, delivery_id, ctx.clock.now(), expected_status=delivery_status
         ):
             raise PriceAlertError("no_retryable_delivery")
 

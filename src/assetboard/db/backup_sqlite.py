@@ -7,6 +7,7 @@ SQLite and returns stable short codes.
 
 from __future__ import annotations
 
+import contextlib
 import sqlite3
 from pathlib import Path
 from urllib.parse import quote
@@ -56,6 +57,14 @@ def copy_database(source: Path, destination: Path) -> None:
             destination_connection.close()
         if source_connection is not None:
             source_connection.close()
+
+
+def leave_standalone(path: Path) -> None:
+    """Checkpoint a prepared database and ensure the main file is all that must travel."""
+    with contextlib.closing(sqlite3.connect(path, timeout=30)) as connection:
+        mode = connection.execute("PRAGMA journal_mode=DELETE").fetchone()
+        if mode != ("delete",):
+            raise SQLiteFileError(ERROR_COPY_FAILED)
 
 
 def verify_integrity(path: Path) -> None:

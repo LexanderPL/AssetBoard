@@ -32,13 +32,14 @@ except ImportError:  # pragma: no cover
 
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, select, update
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from assetboard.clock import Clock
 from assetboard.config import Settings
 from assetboard.db.backup_sqlite import (
     SQLiteFileError,
+    leave_standalone,
     verify_integrity,
 )
 from assetboard.db.backup_sqlite import (
@@ -50,7 +51,7 @@ from assetboard.db.backup_sqlite import (
 from assetboard.db.engine import create_database_engine, run_immediate
 from assetboard.db.migrate import alembic_config, upgrade_database
 from assetboard.db.models.backups import BackupRun
-from assetboard.db.models.identity import User, Workspace
+from assetboard.db.models.identity import User
 from assetboard.db.models.notifications import EmailDelivery
 from assetboard.db.repositories.notifications import InstanceNotificationReader
 from assetboard.domain.backups import (
@@ -435,8 +436,13 @@ def _error_code(exc: BaseException) -> str:
 
 
 @dataclass(frozen=True)
+class _NotificationWorkspace:
+    id: UUID
+
+
+@dataclass(frozen=True)
 class _NotificationScope:
-    workspace: Workspace
+    workspace: _NotificationWorkspace
 
 
 def _notify_failure(
@@ -451,8 +457,8 @@ def _notify_failure(
 
     def queue(session: Session) -> None:
         recipients: set[UUID] = set()
-        for user_id, workspace in InstanceNotificationReader(session).admin_memberships():
-            scope = _NotificationScope(workspace)
+        for user_id, workspace_id in InstanceNotificationReader(session).admin_memberships():
+            scope = _NotificationScope(_NotificationWorkspace(workspace_id))
             if user_id in recipients or not email_eligible(session, scope, user_id, settings):
                 continue
             queue_email(
@@ -553,7 +559,8 @@ def create_backup(
             type(exc).__name__,
             exc_info=True,
         )
-        _notify_failure(factory, settings, clock, code, run_id)
+        if run_id is not None:
+            _notify_failure(factory, settings, clock, code, run_id)
         if isinstance(exc, BackupError):
             raise
         raise BackupError(ERROR_STORAGE) from exc
@@ -873,12 +880,16 @@ def _copy_file_atomically(source: Path, destination: Path) -> None:
     try:
         shutil.copyfile(source, temporary)
         os.chmod(temporary, 0o600)
-        _fsync_file(temporary)
-        os.replace(temporary, destination)
-        _remove_sqlite_sidecars(destination)
-        _fsync_directory(destination.parent)
+        _publish_database_file(temporary, destination)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _publish_database_file(prepared: Path, destination: Path) -> None:
+    _fsync_file(prepared)
+    os.replace(prepared, destination)
+    _remove_sqlite_sidecars(destination)
+    _fsync_directory(destination.parent)
 
 
 def _make_pre_restore_backup(settings: Settings, source: Path, clock: Clock) -> _PreRestore | None:
@@ -1016,6 +1027,40 @@ def _hold_restored_notifications(database_url: str, clock: Clock) -> bool:
         engine.dispose()
 
 
+def _restore_database_file(
+    source: Path, target: Path, settings: Settings, clock: Clock, *, migrate: bool
+) -> bool:
+    """Prepare a copy on the target filesystem before making it the live database."""
+    try:
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(
+            prefix=f".{target.name}.restore-", dir=target.parent
+        ) as tmp:
+            prepared = Path(tmp) / target.name
+            shutil.copyfile(source, prepared)
+            os.chmod(prepared, 0o600)
+            database_url = URL.create("sqlite", database=str(prepared)).render_as_string()
+            if migrate:
+                try:
+                    upgrade_database(settings.model_copy(update={"database_url": database_url}))
+                except Exception as exc:
+                    raise RestoreError(
+                        "migration_failed", "schema migrations failed; the database was not changed"
+                    ) from exc
+            try:
+                held = _hold_restored_notifications(database_url, clock)
+                leave_standalone(prepared)
+            except Exception as exc:
+                raise RestoreError(
+                    "notification_restore_failed",
+                    "could not hold restored email deliveries; the database was not changed",
+                ) from exc
+            _publish_database_file(prepared, target)
+            return held
+    except OSError as exc:
+        raise RestoreError("copy_failed", "could not replace the database file") from exc
+
+
 def restore_backup(
     settings: Settings,
     backup_file: str | Path,
@@ -1025,7 +1070,7 @@ def restore_backup(
 
     Refuses PostgreSQL, in-memory databases, files with a non-empty ``-wal`` sidecar and
     backups whose schema is unknown or newer than this code. A pre-restore copy is always
-    made when a database already exists; a failed migration puts it back.
+    made when a database already exists. The live file is replaced after the copy is prepared.
     """
     target = sqlite_database_path(settings)
     if target is None:
@@ -1078,47 +1123,16 @@ def restore_backup(
                 "pre_restore_failed",
                 "could not create the pre-restore backup; the database was not changed",
             ) from exc
+    migrated = inspection.state == "older"
     try:
-        _copy_file_atomically(source, target)
-    except OSError as exc:
-        raise RestoreError("copy_failed", "could not replace the database file") from exc
-    migrated = False
-    if inspection.state == "older":
-        try:
-            upgrade_database(settings)
-        except Exception as exc:
-            rolled_back = _rollback(settings, target, pre_restore.path if pre_restore else None)
-            if rolled_back and pre_restore is not None:
-                _record_pre_restore(
-                    settings, pre_restore.path, pre_restore.started, pre_restore.finished
-                )
-            raise RestoreError(
-                "migration_failed",
-                (
-                    "schema migrations failed; the pre-restore backup was put back"
-                    if rolled_back
-                    else _rollback_message(pre_restore)
-                ),
-            ) from exc
-        migrated = True
-    warnings: list[str] = []
-    try:
-        assert settings.database_url is not None
-        held = _hold_restored_notifications(settings.database_url, clock)
-    except Exception as exc:
-        rolled_back = _rollback(settings, target, pre_restore.path if pre_restore else None)
-        if rolled_back and pre_restore is not None:
+        held = _restore_database_file(source, target, settings, clock, migrate=migrated)
+    except RestoreError:
+        if pre_restore is not None:
             _record_pre_restore(
                 settings, pre_restore.path, pre_restore.started, pre_restore.finished
             )
-        raise RestoreError(
-            "notification_restore_failed",
-            (
-                "could not hold restored email deliveries; the pre-restore backup was put back"
-                if rolled_back
-                else _rollback_message(pre_restore)
-            ),
-        ) from exc
+        raise
+    warnings: list[str] = []
     if held:
         warnings.append("notification_deliveries_held")
     if pre_restore is not None and pre_restore.unverified:

@@ -13,6 +13,10 @@
   {% set current = instruments_by_id.get(alert.instrument_id) %}
   <form method="post" action="{{ scoped_url(request, 'price_alert_action', alert_id=alert.id|string, action=action) }}"{% if action == "delete" %} data-confirm="{{ _("Delete the price alert for %(instrument)s?", instrument=alert.symbol or alert.name) }}" data-confirm-tone="danger"{% elif action == "resume" and alert.state == "review" and current %} data-confirm="{{ _("Resume watching %(price)s %(currency)s using %(provider)s quotes?", price=format_quantity_input(alert.threshold, locale), currency=current.currency, provider=current.provider|upper) }}"{% elif action == "retry" and alert.delivery_status == "uncertain" %} data-confirm="{{ _("The previous email may have arrived. Send it again?") }}"{% endif %}>
     {{ csrf_input() }}
+    {% if action == "retry" %}
+    <input type="hidden" name="delivery_id" value="{{ alert.delivery_id }}">
+    <input type="hidden" name="delivery_status" value="{{ alert.delivery_status }}">
+    {% endif %}
     <button type="submit" class="btn-sm{% if action == 'delete' %} btn-danger{% endif %}" data-alert-action="{{ action }}">{{ label }}<span class="sr-only"> {{ alert.symbol or alert.name }}</span></button>
   </form>
 {%- endmacro %}

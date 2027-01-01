@@ -421,11 +421,18 @@ async def alert_action(
                     price_alerts.resume_price_alert, state.session_factory, ctx, identifier
                 )
             case "retry":
+                form = await _form_values(request)
+                try:
+                    delivery_id = UUID(form.get("delivery_id", ""))
+                except ValueError:
+                    raise PriceAlertError("no_retryable_delivery") from None
                 await run_in_threadpool(
                     price_alerts.retry_price_alert,
                     state.session_factory,
                     ctx,
                     identifier,
+                    delivery_id=delivery_id,
+                    delivery_status=form.get("delivery_status", ""),
                     settings=state.settings,
                 )
             case "delete":

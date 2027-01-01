@@ -1359,7 +1359,7 @@ def _upsert_prices(
         instruments = InstrumentRepository(session, scope)
         today = runtime.clock.today(workspace.get().timezone) if runtime is not None else None
         now = runtime.clock.now() if runtime is not None else None
-        enabled_providers = (
+        enabled_providers: set[str] = (
             {
                 row.provider_key
                 for row in PriceSourceConfigRepository(session, scope).list()

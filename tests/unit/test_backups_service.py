@@ -36,6 +36,7 @@ from assetboard.db.models.identity import (
 )
 from assetboard.db.models.notifications import EmailDelivery, NotificationPreference
 from assetboard.domain.backups import RetentionPolicy
+from assetboard.services import backups
 from assetboard.services.backups import (
     ERROR_COPY_FAILED,
     ERROR_DATABASE_MISSING,
@@ -674,7 +675,9 @@ def test_force_skips_a_scheduled_copy_from_the_last_hour(env: Env) -> None:
     assert run_scheduled_backup(env.factory, env.settings, later, force=True) is not None
 
 
-def test_restore_holds_queued_mail_and_cancels_verification(env: Env) -> None:
+def test_restore_holds_queued_mail_and_cancels_verification(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with env.factory.begin() as session:
         user = _user(session, "backup@example.com")
         workspace = _workspace(session)
@@ -703,15 +706,33 @@ def test_restore_holds_queued_mail_and_cancels_verification(env: Env) -> None:
 
     backup = create_backup(env.factory, env.settings, env.clock, origin="manual")
     env.engine.dispose()
+    publish = backups._publish_database_file
+    publish_checked = False
+    expected_statuses = {
+        "price_alert": "uncertain",
+        "backup_failure": "uncertain",
+        "verification": "cancelled",
+        "reminder": "sent",
+    }
+
+    def check_before_publish(prepared: Path, target: Path) -> None:
+        nonlocal publish_checked
+        assert target == env.database
+        with sqlite3.connect(prepared) as connection:
+            assert dict(connection.execute("SELECT kind, status FROM email_deliveries")) == (
+                expected_statuses
+            )
+        publish_checked = True
+        publish(prepared, target)
+
+    monkeypatch.setattr(backups, "_publish_database_file", check_before_publish)
     restored = restore_backup(env.settings, backup.path, env.clock)
+    assert publish_checked
     assert "notification_deliveries_held" in restored.warnings
     with env.factory() as session:
-        assert {job.kind: job.status for job in session.scalars(select(EmailDelivery))} == {
-            "price_alert": "uncertain",
-            "backup_failure": "uncertain",
-            "verification": "cancelled",
-            "reminder": "sent",
-        }
+        assert {job.kind: job.status for job in session.scalars(select(EmailDelivery))} == (
+            expected_statuses
+        )
         assert (user := session.get(User, user_id)) is not None
         assert user.notification_verified_id is not None
         assert user.notification_challenge_id is None
@@ -734,7 +755,7 @@ def test_restore_recovers_a_corrupt_live_database(env: Env) -> None:
         )
 
 
-def test_restore_migration_failure_puts_the_live_database_back(
+def test_restore_migration_failure_leaves_the_live_database_in_place(
     env: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     env.engine.dispose()

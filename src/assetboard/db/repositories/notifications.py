@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from assetboard.db.models.identity import Membership, User, Workspace
+from assetboard.db.models.identity import Membership, User
 from assetboard.db.models.notifications import EmailDelivery, NotificationPreference, ReminderSlot
 from assetboard.db.repositories.base import ScopedRepository
 
@@ -19,15 +19,14 @@ class InstanceNotificationReader:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def admin_memberships(self) -> list[tuple[UUID, Workspace]]:
+    def admin_memberships(self) -> list[tuple[UUID, UUID]]:
         query = (
-            select(User.id, Workspace)
+            select(User.id, Membership.workspace_id)
             .join(Membership, Membership.user_id == User.id)
-            .join(Workspace, Workspace.id == Membership.workspace_id)
             .where(User.is_instance_admin.is_(True), User.is_active.is_(True))
-            .order_by(User.id, Workspace.id)
+            .order_by(User.id, Membership.workspace_id)
         )
-        return [(user_id, workspace) for user_id, workspace in self._session.execute(query)]
+        return [(user_id, workspace_id) for user_id, workspace_id in self._session.execute(query)]
 
 
 class NotificationPreferenceRepository(ScopedRepository[NotificationPreference]):
@@ -134,14 +133,31 @@ class EmailDeliveryRepository(ScopedRepository[EmailDelivery]):
         for row in rows:
             row.status = "cancelled"
 
-    def retry(self, user_id: UUID, alert_id: UUID, delivery_id: UUID, now: datetime) -> bool:
+    def retry(
+        self,
+        user_id: UUID,
+        alert_id: UUID,
+        delivery_id: UUID,
+        now: datetime,
+        *,
+        expected_status: str,
+    ) -> bool:
+        if expected_status not in ("failed", "uncertain"):
+            return False
+        current_verification = (
+            select(User.notification_verified_id)
+            .where(User.id == user_id, User.notification_verified_address == User.email)
+            .scalar_subquery()
+        )
         row = self._session.scalars(
             self._scoped_select()
             .where(
                 EmailDelivery.id == delivery_id,
                 EmailDelivery.user_id == user_id,
                 EmailDelivery.alert_id == alert_id,
-                EmailDelivery.status.in_(("failed", "uncertain")),
+                EmailDelivery.kind == "price_alert",
+                EmailDelivery.verification_id == current_verification,
+                EmailDelivery.status == expected_status,
             )
             .with_for_update()
         ).one_or_none()

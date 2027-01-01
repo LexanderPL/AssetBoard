@@ -228,7 +228,14 @@ def test_once_holds_same_delivery_until_smtp_accepts(db: WorkspaceDb) -> None:
         delivery.status = "failed"
     _refresh(db, 5, 149)
     _refresh(db, 6, 151)
-    price_alerts.retry_price_alert(db.factory, viewer, rule_id, settings=SETTINGS)
+    price_alerts.retry_price_alert(
+        db.factory,
+        viewer,
+        rule_id,
+        delivery_id=delivery_id,
+        delivery_status="failed",
+        settings=SETTINGS,
+    )
     with db.factory.begin() as session:
         jobs = EmailDeliveryRepository(session, viewer).for_alerts(viewer.user.id, [rule_id])
         assert [(job.id, job.status) for job in jobs] == [(delivery_id, "pending")]
@@ -237,6 +244,49 @@ def test_once_holds_same_delivery_until_smtp_accepts(db: WorkspaceDb) -> None:
         jobs[0].status = "sent"
     assert price_alerts.list_price_alerts(db.factory, viewer)[0].state == "completed"
     assert _refresh(db, 7, 149).calls == []
+
+
+def test_repeat_retry_requires_the_displayed_delivery_and_status(db: WorkspaceDb) -> None:
+    viewer = db.ctx("viewer", "viewer")
+    rule_id = _create(db, viewer, _instrument(db), mode="repeat")
+    _refresh(db, 2, 149)
+    _refresh(db, 3, 150)
+    with db.factory.begin() as session:
+        first = EmailDeliveryRepository(session, viewer).for_alerts(viewer.user.id, [rule_id])[0]
+        first.status = "failed"
+        first_id = first.id
+    seen = price_alerts.list_price_alerts(db.factory, viewer)[0]
+    assert seen.delivery_id == first_id and seen.delivery_status == "failed"
+
+    _refresh(db, 4, 149)
+    _refresh(db, 5, 151)
+    with db.factory.begin() as session:
+        jobs = EmailDeliveryRepository(session, viewer).for_alerts(viewer.user.id, [rule_id])
+        latest = next(job for job in jobs if job.id != first_id)
+        latest.status = "uncertain"
+        latest_id = latest.id
+    assert price_alerts.list_price_alerts(db.factory, viewer)[0].delivery_id == latest_id
+
+    price_alerts.retry_price_alert(
+        db.factory,
+        viewer,
+        rule_id,
+        delivery_id=first_id,
+        delivery_status="failed",
+        settings=SETTINGS,
+    )
+    with pytest.raises(price_alerts.PriceAlertError, match="no_retryable_delivery"):
+        price_alerts.retry_price_alert(
+            db.factory,
+            viewer,
+            rule_id,
+            delivery_id=latest_id,
+            delivery_status="failed",
+            settings=SETTINGS,
+        )
+    with db.factory() as session:
+        jobs = EmailDeliveryRepository(session, viewer).for_alerts(viewer.user.id, [rule_id])
+        assert {job.id: job.status for job in jobs} == {first_id: "pending", latest_id: "uncertain"}
 
 
 def test_viewer_edits_pause_archive_and_resume_reset_rule_baseline(db: WorkspaceDb) -> None:

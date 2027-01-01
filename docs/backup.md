@@ -225,7 +225,8 @@ one opted-in workspace. The delivery uses that instance's notification SMTP sett
 backups off the host as part of your backup routine.
 
 A full restore keeps notification preferences and price alert rules. The SQLite restore command
-holds queued or in-flight deliveries for review and cancels pending verification emails. Check
+holds queued or in-flight deliveries for review and cancels pending verification emails before
+replacing the live database. Check
 your inbox before retrying an alert. When restoring PostgreSQL with `pg_restore`, keep the
 scheduler off, migrate the restored schema if needed, and run the following before starting
 workers.
