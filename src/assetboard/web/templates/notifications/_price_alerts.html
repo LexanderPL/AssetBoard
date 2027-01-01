@@ -98,7 +98,7 @@
           <a class="font-medium text-primary-ink hover:underline" href="{{ scoped_url(request, 'investments_instrument', instrument_id=alert.instrument_id|string) }}">{{ alert.symbol ~ " · " if alert.symbol else "" }}{{ alert.name }}</a>
           <p class="text-sm tabular-nums">{{ threshold_label(alert) }} · {{ _("Once") if alert.mode == "once" else _("Every crossing") }}</p>
         </div>
-        <span class="rounded-full {{ 'bg-warning-soft text-warning-strong' if alert.state in ('review', 'suspended') else 'bg-subtle text-muted' }} px-2.5 py-1 text-xs font-medium" data-alert-state="{{ alert.state }}">{{ _(alert_states.get(alert.state, _("Unknown"))) }}</span>
+        <span class="rounded-full {% if alert.state in ('review', 'suspended') %} bg-warning-soft text-warning-strong {% else %} bg-subtle text-muted {% endif %} px-2.5 py-1 text-xs font-medium" data-alert-state="{{ alert.state }}">{{ _(alert_states.get(alert.state, _("Unknown"))) }}</span>
       </div>
       {% if alert.state == "review" %}
       {% set current = instruments_by_id.get(alert.instrument_id) %}
@@ -109,7 +109,7 @@
       {% endif %}
       <dl class="flex flex-wrap gap-x-5 gap-y-1 text-xs">
         <div class="flex gap-1"><dt class="text-muted">{{ _("Last crossing") }}</dt><dd>{{ format_day(alert.last_event_date, locale) if alert.last_event_date else "—" }}</dd></div>
-        <div class="flex gap-1"><dt class="text-muted">{{ _("Delivery") }}</dt><dd class="{% if alert.delivery_status in ('failed', 'uncertain') %}text-danger{% endif %}" data-alert-delivery="{{ alert.delivery_status or '' }}">{{ _(statuses.get(alert.delivery_status, _("Unknown"))) if alert.delivery_status else "—" }}</dd></div>
+        <div class="flex gap-1"><dt class="text-muted">{{ _("Delivery") }}</dt><dd class="{% if alert.delivery_status in ('failed', 'uncertain') %} text-danger {% endif %}" data-alert-delivery="{{ alert.delivery_status or '' }}">{{ _(statuses.get(alert.delivery_status, _("Unknown"))) if alert.delivery_status else "—" }}</dd></div>
       </dl>
       {% if not demo_session %}
       <div class="flex flex-wrap gap-2">

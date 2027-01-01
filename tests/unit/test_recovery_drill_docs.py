@@ -208,7 +208,6 @@ def test_the_drill_has_one_canonical_read_only_verification_block() -> None:
         "load_item_histories",
         "loan_schedule.loan_schedule",
         "portfolio_page",
-        "decrypt_url",
         "provider_settings",
         "totp.decrypt_secret",
         "no account-opening-balance table",

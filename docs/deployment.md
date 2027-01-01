@@ -162,8 +162,8 @@ need to return to the previous version. The migration deletes Apprise addresses,
 delivery history. A downgrade recreates the old schema with empty channel tables. Members with
 one enabled channel can review its reminder settings on **Notifications**. Members with several
 channels start from the standard defaults. Each member must opt in and confirm their address.
-Remove `ASSETBOARD_NOTIFICATION_SCHEMES` and `ASSETBOARD_NOTIFICATION_TIMEOUT_SECONDS` from your
-configuration. SMTP uses the existing `ASSETBOARD_SMTP_TIMEOUT_SECONDS`.
+The old settings `ASSETBOARD_NOTIFICATION_SCHEMES` and `ASSETBOARD_NOTIFICATION_TIMEOUT_SECONDS`
+have been removed. Delete them from your configuration. SMTP uses `ASSETBOARD_SMTP_TIMEOUT_SECONDS`.
 
 ### Update check
 
@@ -638,9 +638,8 @@ pre-tag and post-publish sequence, including the operator-only tag and publish s
 
 - Migration `0021_f36` adds the `notification_channels` and `notification_log` tables and the
   optional `scheduled_items.reminder_lead_days`. Nothing is sent until a member adds a channel.
-- New dependency: Apprise. New settings: `ASSETBOARD_NOTIFICATIONS_ENABLED`,
-  `ASSETBOARD_NOTIFICATION_SCHEMES`, `ASSETBOARD_NOTIFICATION_TIMEOUT_SECONDS` and
-  `ASSETBOARD_NOTIFICATION_TICK_SECONDS`. See [Notifications](#notifications).
+- This migration originally used Apprise. See [Notifications](#notifications) for the current
+  email delivery settings.
 
 ### Unreleased: two-factor authentication (F1.6)
 
