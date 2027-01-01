@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/LexanderPL/AssetBoard/compare/v1.1.1...v1.2.0) (2027-01-01)
+
+
+### Features
+
+* **notifications:** deliver workspace reminders and price alerts by email ([#579](https://github.com/LexanderPL/AssetBoard/issues/579)) ([4d963b7](https://github.com/LexanderPL/AssetBoard/commit/4d963b7b1f920c3dbe64a23f4bb9b8b2bcebb8f0))
+* **ui:** reorganize the account menu ([#577](https://github.com/LexanderPL/AssetBoard/issues/577)) ([925c94e](https://github.com/LexanderPL/AssetBoard/commit/925c94e979562bbea53f3edef90989e51dbf2d28))
+
 ## [1.1.1](https://github.com/LexanderPL/AssetBoard/compare/v1.1.0...v1.1.1) (2026-12-25)
 
 
