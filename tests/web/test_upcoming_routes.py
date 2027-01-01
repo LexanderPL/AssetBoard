@@ -367,7 +367,9 @@ def test_upcoming_and_recurring_pages_have_no_links_to_other_sections(owner):
     main = upcoming.split("<main", 1)[1]
     assert "<h1" in main and "Upcoming payments" in main
     assert "<title>Upcoming payments" in upcoming
-    assert 'href="/recurring"' not in main and 'href="/notifications"' not in main
+    assert 'href="/recurring"' not in main
+    assert main.count('href="/notifications"') == 1
+    assert 'href="/notifications" data-notifications-link' in main
     assert "data-notifications-shortcut" not in upcoming
     recurring = owner.client.get("/recurring").text.split("<main", 1)[1]
     assert 'href="/upcoming"' not in recurring

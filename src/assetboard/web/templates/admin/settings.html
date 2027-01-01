@@ -2,6 +2,9 @@
 {% from "macros/components.html" import csrf_input, confirm_block with context %}
 {% block title %}{{ _("Instance settings") }} · {{ app_name }}{% endblock %}
 {% block heading %}{{ _("Instance settings") }}{% endblock %}
+{% block header_actions %}
+<a href="{{ scoped_url(request, 'audit') }}?scope=instance" class="btn" data-audit-instance-link>{{ _("Audit log") }}</a>
+{% endblock %}
 {% block content %}
 <div class="max-w-4xl space-y-6" data-page-width="4xl">
 <section class="panel p-6 sm:p-7" aria-labelledby="instance-settings-heading" data-instance-settings>

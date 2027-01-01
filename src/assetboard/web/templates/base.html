@@ -75,7 +75,7 @@
     </aside>
     <main id="main-content" tabindex="-1" class="min-w-0 px-4 py-6 focus:outline-none sm:px-7 lg:ml-64 lg:px-10 lg:py-9">
       <div class="mx-auto max-w-6xl">
-        {% set menu_item = "block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-subtle focus-visible:bg-subtle" %}
+        {% set menu_item = "block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-subtle focus-visible:bg-subtle max-sm:min-h-11 max-sm:content-center" %}
         {% if demo_banner %}
         <section class="mb-6 border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-strong" role="status" data-demo-banner>
           {{ _("Demo workspace: shared with other visitors and reset every day at %(time)s (%(timezone)s). Don't enter real data.", time=demo_banner.time, timezone=demo_banner.timezone) }}
@@ -94,7 +94,7 @@
             {% endif %}
           </header>
           {% if web_session %}
-          {# The user menu: workspace switch, workspace pages, administration, account. A
+          {# The user menu: workspace switch, personal, workspace and instance actions. A
              popover (app.js): a press outside or Escape closes it; without JavaScript the
              summary still opens it and every switch is a plain form. #}
           <div class="shrink-0" data-user-menu>
@@ -104,8 +104,8 @@
                 <span class="max-w-[7rem] truncate sm:max-w-[12rem] max-sm:sr-only" data-user-name>{{ web_session.display_name }}</span>
                 <span class="text-xs text-muted max-sm:hidden" aria-hidden="true">▾</span>
               </summary>
-              <div class="absolute right-0 top-full z-40 mt-2 max-h-[calc(100vh-6rem)] w-64 max-w-[calc(100vw-2rem)] divide-y divide-line overflow-y-auto popup" data-user-menu-panel>
-                {% if workspace_nav and (workspace_nav.can_switch or workspace_nav.can_create_workspace) %}
+              <div class="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-6rem)] w-64 max-w-[calc(100vw-2rem)] divide-y divide-line overflow-y-auto overscroll-contain popup" data-user-menu-panel>
+                {% if workspace_nav %}
                 <div class="p-1" role="group" aria-labelledby="user-menu-workspaces">
                   <p id="user-menu-workspaces" class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ _("Workspaces") }}</p>
                   {% if workspace_nav.can_switch %}
@@ -123,42 +123,45 @@
                     {% endfor %}
                   </div>
                   {% endif %}
+                  {% if not workspace_nav.can_switch %}
+                  <span class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary-ink" aria-current="true" data-workspace-choice-current><span class="truncate">{{ workspace_nav.current.name }}</span><span aria-hidden="true">✓</span></span>
+                  {% endif %}
                   {% if workspace_nav.can_create_workspace and not demo_session %}
                   <a href="{{ scoped_url(request, 'workspace_new') }}" data-new-workspace-link{% if request.url.path == scoped_url(request, 'workspace_new') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("New workspace") }}</a>
                   {% endif %}
                 </div>
                 {% endif %}
+                <div class="p-1" role="group" aria-labelledby="user-menu-personal" data-user-menu-account>
+                  <p id="user-menu-personal" class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ _("Personal") }}</p>
+                  {% if workspace_nav and not demo_session %}
+                  <a href="{{ scoped_url(request, 'notifications') }}" data-notifications-link{% if request.url.path == scoped_url(request, 'notifications') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Notifications") }}</a>
+                  {% endif %}
+                  <a href="{{ scoped_url(request, 'account') }}" data-profile-link{% if request.url.path == scoped_url(request, 'account') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Profile") }}</a>
+                  <a href="{{ scoped_url(request, 'account_password') }}" data-account-security-link{% if request.url.path == scoped_url(request, 'account_password') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Account security") }}</a>
+                </div>
                 {% if workspace_nav %}
-                <div class="p-1" data-user-menu-workspace>
-                  {# Categories are edited rarely, so they live here rather than in the main
-                     navigation: every member reads them, editors and owners change them. #}
+                <div class="p-1" role="group" aria-labelledby="user-menu-current-workspace" data-user-menu-workspace>
+                  <p id="user-menu-current-workspace" class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ _("Current workspace") }}</p>
                   <a href="{{ scoped_url(request, 'categories') }}" data-categories-link{% if request.url.path.endswith('/categories') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Categories") }}</a>
-                  {% if not demo_session %}
-                  <a href="{{ scoped_url(request, 'workspace_api_tokens') }}" class="{{ menu_item }}" data-details-close>{{ _("API tokens") }}</a>
+                  {% if workspace_nav.role in ("owner", "editor") %}
+                  <a href="{{ scoped_url(request, 'workspace_data') }}" data-workspace-data-link{% if request.url.path == scoped_url(request, 'workspace_data') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Export and import") }}</a>
                   {% endif %}
                   {% if workspace_nav.role == "owner" %}
                   <a href="{{ scoped_url(request, 'workspace_settings') }}" data-owner-link{% if request.url.path == scoped_url(request, 'workspace_settings') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Workspace settings") }}</a>
-                  <a href="{{ scoped_url(request, 'workspace_members') }}" data-owner-link{% if request.url.path == scoped_url(request, 'workspace_members') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Workspace members") }}</a>
-                  <a href="{{ scoped_url(request, 'audit') }}?scope=workspace" data-audit-workspace-link class="{{ menu_item }}" data-details-close>{{ _("Audit log: workspace") }}</a>
                   {% endif %}
                   {% if not demo_session %}
-                  <a href="{{ scoped_url(request, 'workspace_leave') }}" class="{{ menu_item }}" data-details-close>{{ _("Leave workspace") }}</a>
-                  {% endif %}
-                  {% if workspace_nav.role in ("owner", "editor") %}
-                  <a href="{{ scoped_url(request, 'workspace_data') }}" data-workspace-data-link{% if request.url.path == scoped_url(request, 'workspace_data') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Export and import") }}</a>
+                  <a href="{{ scoped_url(request, 'workspace_leave') }}" data-leave-workspace-link class="{{ menu_item }}" data-details-close>{{ _("Leave workspace") }}</a>
                   {% endif %}
                 </div>
                 {% endif %}
                 {% if web_session.is_instance_admin %}
-                <div class="p-1" data-user-menu-admin>
-                  <a href="{{ scoped_url(request, 'admin_users') }}" data-admin-link{% if request.url.path == scoped_url(request, 'admin_users') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Users") }}</a>
+                <div class="p-1" role="group" aria-labelledby="user-menu-instance" data-user-menu-admin>
+                  <p id="user-menu-instance" class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ _("Instance administration") }}</p>
                   <a href="{{ scoped_url(request, 'admin_settings') }}" data-admin-settings-link{% if request.url.path == scoped_url(request, 'admin_settings') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Instance settings") }}</a>
-                  <a href="{{ scoped_url(request, 'audit') }}?scope=instance" data-audit-instance-link class="{{ menu_item }}" data-details-close>{{ _("Audit log: instance") }}</a>
+                  <a href="{{ scoped_url(request, 'admin_users') }}" data-admin-link{% if request.url.path == scoped_url(request, 'admin_users') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Users") }}</a>
                 </div>
                 {% endif %}
-                <div class="p-1" data-user-menu-account>
-                  <a href="{{ scoped_url(request, 'account') }}" data-profile-link{% if request.url.path == scoped_url(request, 'account') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Profile") }}</a>
-                  <a href="{{ scoped_url(request, 'account_password') }}" data-account-security-link{% if request.url.path == scoped_url(request, 'account_password') %} aria-current="page"{% endif %} class="{{ menu_item }}" data-details-close>{{ _("Account security") }}</a>
+                <div class="p-1">
                   <form method="post" action="{{ scoped_url(request, 'logout') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
                     <button type="submit" data-sign-out class="{{ menu_item }}">{{ _("Sign out") }}</button>

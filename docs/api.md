@@ -1,7 +1,7 @@
 # REST API v1
 
 The JSON API lets automations read one workspace, add transactions and act on scheduled
-occurrences. In the account menu of that workspace, open **API tokens** and create a token.
+occurrences. In that workspace, open **Account security → API tokens** and create a token.
 Copy it when shown and store it with the client application's secrets. Send it as
 `Authorization: Bearer <token>` on each API request. Browser sessions do not authenticate
 API calls.

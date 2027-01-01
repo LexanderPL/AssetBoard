@@ -713,6 +713,7 @@ def test_archived_adjustments_are_shown_read_only(owner) -> None:
 
 
 def test_archived_adjustments_show_their_reason(owner) -> None:
+    freeze_clock(owner, "2026-01-01T12:00:00+00:00")
     plan_id = _create(owner)
     with owner.db() as session, session.begin():
         session.add_all(
