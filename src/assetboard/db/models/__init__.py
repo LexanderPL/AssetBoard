@@ -46,7 +46,8 @@ from assetboard.db.models.networth import (
     NetWorthItem,
     NetWorthSnapshot,
 )
-from assetboard.db.models.notifications import NotificationChannel, NotificationLog
+from assetboard.db.models.notifications import EmailDelivery, NotificationPreference, ReminderSlot
+from assetboard.db.models.price_alerts import LatestAlertQuote, PriceAlert
 from assetboard.db.models.prices import (
     FxRate,
     PricePoint,
@@ -65,10 +66,13 @@ __all__ = [
     "FireEvent",
     "FireLoanSetting",
     "FireScenario",
-    "NotificationChannel",
-    "NotificationLog",
+    "NotificationPreference",
+    "EmailDelivery",
+    "ReminderSlot",
     "FxRate",
     "PricePoint",
+    "LatestAlertQuote",
+    "PriceAlert",
     "PriceSourceConfig",
     "ProviderError",
     "ScheduledItem",

@@ -112,13 +112,15 @@ problem. Detailed behaviour lives in the linked guides.
 
 ## Notifications
 
-- **No reminders.** Check that `ASSETBOARD_SCHEDULER_ENABLED` is on, the channel is enabled,
-  its time in the workspace time zone has passed, and the scheme is in
-  `ASSETBOARD_NOTIFICATION_SCHEMES`. **Send test** bypasses the daily schedule and reports a
-  short error. The server must be able to reach the URL's host, including a local ntfy/Gotify.
-- **"The channel shows an error" after restoring a backup.** The URL cannot be decrypted with
-  the new secret key. Re-enter the Apprise URL; it is never shown again. See
-  [Notifications](deployment.md#notifications).
+- **No reminders.** Check SMTP readiness and the admin switch in **Instance settings → Email
+  notifications**. Confirm that the scheduler is on, the admin override is allowed by
+  `ASSETBOARD_NOTIFICATIONS_ENABLED`, and the member has verified their current account address
+  and enabled email in the active workspace. Reminder times use the workspace time zone.
+- **Price alert is waiting.** A rule compares consecutive latest provider quotes on different
+  dates. When a quote is already on the trigger side, the price must move to the other side
+  before the rule can fire.
+- **Delivery is uncertain after restore.** Check your inbox before retrying an alert. The backup
+  may have been taken before the app saved the SMTP outcome.
 
 ## Prices and investments
 

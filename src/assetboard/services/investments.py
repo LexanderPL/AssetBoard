@@ -1109,6 +1109,17 @@ def update_instrument(
             changes["provider_backfilled_at"] = None
         if changes:
             instrument_repository.update(row.id, **changes)
+        if changes.keys() & {
+            "provider_key",
+            "provider_symbol",
+            "quote_currency",
+            "unit_label",
+            "type",
+            "valuation_source",
+        }:
+            from assetboard.services.price_alerts import instrument_changed
+
+            instrument_changed(session, ctx, row.id)
         if allocations_changed:
             # Replace the set; the unique constraint is the final guard for two concurrent saves.
             for allocation in existing_rows:
@@ -1167,6 +1178,9 @@ def archive_instrument(factory: sessionmaker[Session], ctx: Context, instrument_
         if row.archived_at is not None:
             return
         repository.update(row.id, archived_at=ctx.clock.now())
+        from assetboard.services.price_alerts import instrument_changed
+
+        instrument_changed(session, ctx, row.id)
         _audit(
             session,
             ctx,

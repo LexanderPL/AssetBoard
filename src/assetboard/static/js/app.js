@@ -1583,8 +1583,8 @@ if (document.readyState === "complete") registerServiceWorker();
 else window.addEventListener("load", registerServiceWorker, { once: true });
 
 
-// The net-worth add form hides the manual value fields for a linked item, and a notification
-// channel only shows the digest time / lead days when those choices apply. Without JavaScript
+// The net-worth add form hides the manual value fields for a linked item, and the reminder
+// form shows the digest time and lead days only when those choices apply. Without JavaScript
 // every field stays visible and the server ignores the irrelevant ones.
 function syncLinkedItemFields() {
   const select = document.querySelector("[data-item-link]");
@@ -1631,7 +1631,7 @@ function setHiddenControl(wrapper, hidden) {
 }
 
 function syncNotificationFields() {
-  document.querySelectorAll("[data-notification-channel]").forEach((form) => {
+  document.querySelectorAll("[data-reminder-form]").forEach((form) => {
     if (!(form instanceof HTMLElement)) return;
     const mode = form.querySelector("[data-notification-mode]");
     const time = form.querySelector("[data-digest-time]");
@@ -1656,6 +1656,10 @@ document.addEventListener("DOMContentLoaded", syncConditionalFields);
 document.addEventListener("htmx:load", syncConditionalFields);
 document.addEventListener("change", (event) => {
   if (!(event.target instanceof HTMLElement)) return;
+  if (event.target instanceof HTMLSelectElement && event.target.matches("[data-alert-instrument]")) {
+    const quote = event.target.form?.querySelector("#alert-quote");
+    if (quote) quote.textContent = event.target.selectedOptions[0]?.dataset.alertQuote || "";
+  }
   if (
     event.target.matches("[data-item-link]") ||
     event.target.matches("[data-notification-mode]") ||

@@ -14,7 +14,7 @@
 <section class="panel p-6">
   <h2 class="text-lg font-semibold">{{ _("Download workspace archive") }}</h2>
   <p class="mt-2 text-sm text-muted">{{ _("Save this workspace’s ledger, including categories, planned values, transactions, and month status.") }}</p>
-  <p class="mt-2 text-sm text-muted">{% if is_owner %}{{ _("Recurring items, income sources, work logs, calendars, and tax rules are included. Notification channels and provider API keys are included only in the optional encrypted secrets member.") }}{% else %}{{ _("Recurring items, income sources, work logs, calendars, and tax rules are included. Notification channels and provider API keys are not included in this download.") }}{% endif %}</p>
+  <p class="mt-2 text-sm text-muted">{% if is_owner %}{{ _("Recurring items, income sources, work logs, calendars, and tax rules are included. Provider API keys are included only in the optional encrypted secrets member.") }}{% else %}{{ _("Recurring items, income sources, work logs, calendars, and tax rules are included. Provider API keys are not included in this download.") }}{% endif %}</p>
   <form method="post" action="{{ scoped_url(request, 'workspace_data_export') }}" class="mt-5 space-y-4">
     <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
     {% if is_owner %}
@@ -22,7 +22,7 @@
       <legend class="px-1 text-sm font-medium">{{ _("Secrets") }}</legend>
       <label class="flex items-start gap-2 text-sm">
         <input type="checkbox" name="include_secrets" value="true" class="mt-1">
-        <span>{{ _("Include notification URLs and provider API keys") }}<span class="block text-xs text-muted">{{ _("They are written to a separate encrypted member and need this passphrase to restore. Keep it somewhere safe; it cannot be recovered.") }}</span></span>
+        <span>{{ _("Include provider API keys") }}<span class="block text-xs text-muted">{{ _("They are written to a separate encrypted member and need this passphrase to restore. Keep it somewhere safe; it cannot be recovered.") }}</span></span>
       </label>
       <label class="block text-sm">{{ _("Archive secrets passphrase") }}
         <input type="password" name="passphrase" autocomplete="new-password" minlength="12" class="form-control mt-1 w-full px-3 py-2">
@@ -148,7 +148,7 @@
   <div class="mt-6">
     <h3 class="font-semibold">{{ _("Restore plan") }}</h3>
     {% if selected_batch.report.secrets_present %}
-    <p class="mt-2 text-sm text-muted">{{ _("This archive contains an encrypted secrets member. Enter its passphrase in the Apply import form to restore notification channels and provider keys.") }}</p>
+    <p class="mt-2 text-sm text-muted">{{ _("This archive contains an encrypted secrets member. Enter its passphrase in the Apply import form to restore provider keys.") }}</p>
     {% endif %}
     <dl class="mt-2 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
       <div><dt class="text-muted">{{ _("Archive currency") }}</dt><dd data-restore-currency>{{ selected_batch.report.archive_currency|default("", true) }}</dd></div>
@@ -177,6 +177,9 @@
       <div><dt class="text-muted">{{ _("Price points") }}</dt><dd>{{ selected_batch.report.counts.price_points_created|default(0) }}</dd></div>
       <div><dt class="text-muted">{{ _("FX rates") }}</dt><dd>{{ selected_batch.report.counts.fx_rates_created|default(0) }}</dd></div>
       <div><dt class="text-muted">{{ _("Provider settings") }}</dt><dd>{{ selected_batch.report.counts.price_source_configs_created|default(0) }}</dd></div>
+      {% if selected_batch.report.counts.legacy_notification_channels_skipped|default(0) %}
+      <div><dt class="text-muted">{{ _("Legacy notification channels skipped") }}</dt><dd>{{ selected_batch.report.counts.legacy_notification_channels_skipped }}</dd></div>
+      {% endif %}
       <div><dt class="text-muted">{{ _("Risk targets restored") }}</dt><dd>{{ selected_batch.report.counts.risk_policy_restored|default(0) }}</dd></div>
       <div><dt class="text-muted">{{ _("FIRE plan") }}</dt><dd>{{ selected_batch.report.counts.fire_plan_created|default(0) }}</dd></div>
       <div><dt class="text-muted">{{ _("FIRE events") }}</dt><dd>{{ selected_batch.report.counts.fire_events_created|default(0) }}</dd></div>

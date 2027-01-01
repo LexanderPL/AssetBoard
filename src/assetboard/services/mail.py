@@ -44,6 +44,9 @@ MailTemplate = Literal[
     "password_reset",
     "password_reset_no_password",
     "test",
+    "notification_verify",
+    "notification_message",
+    "price_alert",
 ]
 _TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "web" / "templates" / "email"
 OUTBOX_SIZE = 100
@@ -63,6 +66,9 @@ SUBJECTS: dict[MailTemplate, str] = {
     "password_reset": _("Reset your %(app)s password"),
     "password_reset_no_password": _("About your %(app)s password"),
     "test": _("Test email from %(app)s"),
+    "notification_verify": _("Confirm your notification email for %(app)s"),
+    "notification_message": _("Notification from %(app)s"),
+    "price_alert": _("Price alert from %(app)s"),
 }
 
 
@@ -71,9 +77,11 @@ class MailJob:
     """One email to send. ``params`` may hold a secret link, so it is never in the ``repr``."""
 
     template: MailTemplate
-    to: str
+    to: str = field(repr=False)
     locale: str
     params: Mapping[str, str] = field(default_factory=dict[str, str], repr=False)
+    message_key: str | None = None
+    subject: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,11 +154,14 @@ def render(job: MailJob, settings: Settings, clock: Clock) -> EmailMessage:
     )
     message = EmailMessage(policy=policy.SMTP)
     # policy.SMTP refuses line breaks in header values (no header injection).
-    message["Subject"] = gettext(SUBJECTS[job.template], locale) % {"app": APP_NAME}
+    message["Subject"] = job.subject or gettext(SUBJECTS[job.template], locale) % {"app": APP_NAME}
     message["From"] = formataddr((APP_NAME, settings.smtp_from))
     message["To"] = recipient_address(job.to)
     message["Date"] = format_datetime(clock.now())
-    message["Message-ID"] = make_msgid(domain=settings.smtp_from.rpartition("@")[2])
+    domain = settings.smtp_from.rpartition("@")[2]
+    message["Message-ID"] = (
+        f"<{job.message_key}@assetboard.invalid>" if job.message_key else make_msgid(domain=domain)
+    )
     message["Auto-Submitted"] = "auto-generated"
     message.set_content(body, charset="utf-8")
     return message
@@ -175,13 +186,59 @@ class SmtpMailer:
             if settings.smtp_security == "tls"
             else smtplib.SMTP(self._host, port, timeout=timeout)
         )
-        with client:
-            if settings.smtp_security == "starttls":
-                client.starttls(context=context)
-            if settings.smtp_username is not None and settings.smtp_password is not None:
-                client.login(settings.smtp_username, settings.smtp_password.get_secret_value())
-            # The envelope names exactly one recipient, never what the headers might say.
-            client.send_message(message, to_addrs=[recipient])
+        accepted = False
+        try:
+            with client:
+                if settings.smtp_security == "starttls":
+                    client.starttls(context=context)
+                if settings.smtp_username is not None and settings.smtp_password is not None:
+                    client.login(settings.smtp_username, settings.smtp_password.get_secret_value())
+                # The envelope names exactly one recipient, never what the headers might say.
+                try:
+                    client.send_message(message, to_addrs=[recipient])
+                except (smtplib.SMTPServerDisconnected, OSError) as exc:
+                    # An explicit SMTP rejection is not ambiguous, even though SMTPException
+                    # inherits OSError. A lost connection after DATA may have accepted it.
+                    if isinstance(
+                        exc, smtplib.SMTPResponseException | smtplib.SMTPRecipientsRefused
+                    ):
+                        raise
+                    raise DeliveryUncertain from exc
+                accepted = True
+        except (smtplib.SMTPException, OSError):
+            if not accepted:
+                raise
+            # A failed QUIT does not change the server's acceptance of the email.
+
+
+class DeliveryUncertain(Exception):
+    """The SMTP connection ended before acceptance or rejection was known."""
+
+
+def send_tracked(
+    job: MailJob, *, mailer: Mailer, settings: Settings, clock: Clock
+) -> tuple[str, str | None]:
+    """Return a queue state and a safe error category, without SMTP replies or addresses."""
+    try:
+        mailer.send(render(job, settings, clock), job.to)
+    except DeliveryUncertain:
+        return "uncertain", "interrupted"
+    except smtplib.SMTPRecipientsRefused as exc:
+        # Only one destination is sent. The SMTP reply text remains inside the exception.
+        if any(400 <= code < 500 for code, _ in exc.recipients.values()):
+            return "pending", "smtp_temporary"
+        return "failed", "smtp_rejected"
+    except smtplib.SMTPResponseException as exc:
+        if 400 <= exc.smtp_code < 500:
+            return "pending", "smtp_temporary"
+        return "failed", "smtp_rejected"
+    except ssl.SSLCertVerificationError:
+        return "failed", "smtp_security"
+    except OSError:
+        return "pending", "smtp_unavailable"
+    except Exception:  # noqa: BLE001 - unexpected SMTP/config/render errors are permanent
+        return "failed", "delivery_failed"
+    return "sent", None
 
 
 def send_now(job: MailJob, *, mailer: Mailer, settings: Settings, clock: Clock) -> str | None:

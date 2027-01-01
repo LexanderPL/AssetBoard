@@ -1,6 +1,6 @@
 """Passphrase encryption and collection of the archive's optional secrets member (F9.3).
 
-Fernet is already a runtime dependency for notification URLs and provider settings, and
+Fernet is already a runtime dependency for provider settings, and
 PBKDF2-HMAC-SHA256 derives its key from the user's passphrase. No new dependency is needed.
 """
 
@@ -19,10 +19,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from sqlalchemy.orm import Session
 
 from assetboard.config import Settings
-from assetboard.db.repositories import (
-    NotificationChannelRepository,
-    PriceSourceConfigRepository,
-)
+from assetboard.db.repositories import PriceSourceConfigRepository
 from assetboard.domain.archive import lineage_id
 from assetboard.domain.archive_secrets import (
     DEFAULT_ITERATIONS,
@@ -31,7 +28,6 @@ from assetboard.domain.archive_secrets import (
     secrets_envelope_bytes,
 )
 from assetboard.services.context import Context
-from assetboard.services.notifications import decrypt_url
 from assetboard.services.price_sources import provider_settings
 
 
@@ -101,30 +97,7 @@ def collect_archive_secrets(
     Unreadable stored secrets are omitted rather than failing the whole export; the export
     audit event records how many were skipped.
     """
-    channels: list[dict[str, object]] = []
     skipped = 0
-    for channel in NotificationChannelRepository(session, ctx).for_user(ctx.user.id):
-        url = decrypt_url(settings, channel.id, channel.url_encrypted)
-        if url is None:
-            skipped += 1
-            continue
-        channels.append(
-            {
-                "id": str(channel.id),
-                "name": channel.name,
-                "url": url,
-                "scheme": channel.scheme,
-                "service_name": channel.service_name,
-                "enabled": channel.enabled,
-                "mode": channel.mode,
-                "digest_time": channel.digest_time.strftime("%H:%M:%S"),
-                "default_lead_days": channel.default_lead_days,
-                "notify_due_soon": channel.notify_due_soon,
-                "notify_overdue": channel.notify_overdue,
-                "notify_work_logs": channel.notify_work_logs,
-                "include_amounts": channel.include_amounts,
-            }
-        )
     providers: list[dict[str, object]] = []
     for config in PriceSourceConfigRepository(session, ctx).list():
         values = provider_settings(settings, config)
@@ -141,7 +114,6 @@ def collect_archive_secrets(
             }
         )
     return {
-        "notification_channels": channels,
         "provider_settings": providers,
         "skipped": skipped,
     }

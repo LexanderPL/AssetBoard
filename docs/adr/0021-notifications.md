@@ -1,6 +1,6 @@
 # ADR-0021: Reminders through Apprise channels
 
-**Status:** Proposed
+**Status:** Superseded by [ADR-0029](0029-email-notifications.md).
 **Date:** 2026-10-25
 
 ## Context

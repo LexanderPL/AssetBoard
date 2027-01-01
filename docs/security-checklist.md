@@ -45,7 +45,7 @@ Per-deployment decisions, operator mitigations and priorities are in
 
 Reviewed 2026-12-18 (issue #496) against ADR-0012 and the current defaults. The defaults do
 not change: existing administrators are not locked out, existing passwords and sessions keep
-working, and no external service is required. SMTP, OIDC, proxy authentication, Apprise
+working, and no external service is required. SMTP, OIDC, proxy authentication, notifications
 notifications, price providers and the update check stay optional or off unless configured;
 any future breach-list lookup (for example HIBP) or antivirus scanning (for example ClamAV)
 must stay optional and off by default. Where OIDC or proxy sign-in is used, MFA at that

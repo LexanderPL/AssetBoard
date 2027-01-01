@@ -58,7 +58,6 @@ from assetboard.db.models.networth import (
     NetWorthItem,
     NetWorthSnapshot,
 )
-from assetboard.db.models.notifications import NotificationChannel
 from assetboard.db.models.prices import FxRate, PricePoint, PriceSourceConfig
 from assetboard.db.models.scheduled import ScheduledOccurrence
 from assetboard.db.repositories import (
@@ -93,7 +92,6 @@ from assetboard.db.repositories import (
     NetWorthItemRepository,
     NetWorthSnapshotRepository,
     NotFound,
-    NotificationChannelRepository,
     PricePointRepository,
     PriceSourceConfigRepository,
     ReferenceRateRepository,
@@ -1727,7 +1725,6 @@ class _RestoreRollbackPlan:
     m3_rows: dict[str, tuple[Any, ...]]
     reasons: tuple[str, ...]
     settings: dict[str, object]
-    notification_channels: tuple[NotificationChannel, ...] = ()
 
     def counts(self) -> dict[str, int]:
         return {
@@ -1752,7 +1749,6 @@ class _RestoreRollbackPlan:
             **{key: len(rows) for key, rows in self.fire_rows.items()},
             **{key: len(rows) for key, rows in self.m3_rows.items()},
             "m3_rows_deleted": sum(len(rows) for rows in self.m3_rows.values()),
-            "notification_channels": len(self.notification_channels),
         }
 
 
@@ -1970,18 +1966,6 @@ def _restore_rollback_plan(
         if any(row.updated_at > applied_at for row in rows):
             reasons.add("restore_rows_changed")
         m3_rows[key] = rows
-    raw_secret_channels = (batch.report or {}).get("restored_secret_channel_ids")
-    expected_channels: set[UUID] = set()
-    if isinstance(raw_secret_channels, list):
-        for value in cast("list[object]", raw_secret_channels):
-            with contextlib.suppress(ValueError, AttributeError):
-                expected_channels.add(UUID(str(value)))
-    all_channels = NotificationChannelRepository(session, ctx).list()
-    notification_channels = tuple(row for row in all_channels if row.id in expected_channels)
-    if len(notification_channels) != len(expected_channels):
-        reasons.add("restore_rows_added")
-    if any(row.updated_at > applied_at for row in notification_channels):
-        reasons.add("restore_rows_changed")
     month_values: list[YearMonth] = []
     for raw in cast("list[object]", raw_months or []):
         try:
@@ -2011,7 +1995,6 @@ def _restore_rollback_plan(
         fire_rows=fire_rows,
         m3_rows=m3_rows,
         reasons=tuple(sorted(reasons)),
-        notification_channels=notification_channels,
         settings=workspace_settings,
     )
 
@@ -2021,10 +2004,6 @@ def _rollback_restore(
 ) -> dict[str, int]:
     if plan.reasons:
         raise ImportRestoreRollbackBlocked(plan.reasons)
-    channels = NotificationChannelRepository(session, ctx)
-    for channel in plan.notification_channels:
-        channels.delete(channel)
-    session.flush()
     for key in (
         "scheduled_occurrences",
         "scheduled_items",
@@ -2147,7 +2126,6 @@ def _rollback_restore(
             "loans_deleted": len(plan.loan_rows.get("loans", ())),
             "loan_rows_deleted": sum(len(rows) for rows in plan.loan_rows.values()),
             "m3_rows_deleted": sum(len(rows) for rows in plan.m3_rows.values()),
-            "notification_channels_deleted": len(plan.notification_channels),
             "fire_scenarios_deleted": len(plan.fire_rows.get("fire_scenarios", ())),
             "fire_events_deleted": len(plan.fire_rows.get("fire_events", ())),
             "fire_rows_deleted": sum(len(rows) for rows in plan.fire_rows.values()),

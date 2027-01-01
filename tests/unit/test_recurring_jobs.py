@@ -13,7 +13,7 @@ from assetboard.db.models.networth import NetWorthSnapshot
 from assetboard.db.repositories.scheduled import RecurringWorkspaceReader
 from assetboard.recurring_jobs import RecurringJobs
 from assetboard.services.providers.registry import build_provider_runtime
-from tests.fake_notifier import FakeNotifier
+from tests.conftest import FakeMailer
 from tests.fake_provider_http import FailingProviderHttpClient
 from tests.tenant.workspace_db import workspace_db
 
@@ -215,19 +215,19 @@ def test_the_reminder_tick_is_scheduled_and_runs_every_workspace(db, monkeypatch
     other = db.add_workspace("Other")
     calls = []
 
-    def fake_run(_factory, scope, _clock, _settings, notifier, *, out_of_time):
-        calls.append((scope.workspace.id, notifier))
+    def fake_run(_factory, scope, _clock, _settings, mailer, *, out_of_time):
+        calls.append((scope.workspace.id, mailer))
 
     monkeypatch.setattr("assetboard.recurring_jobs.run_notifications", fake_run)
-    notifier = FakeNotifier()
+    mailer = FakeMailer()
     jobs = RecurringJobs(
-        db.factory, Settings(_env_file=None), lambda: db.clock, Mock(), notifier=lambda: notifier
+        db.factory, Settings(_env_file=None), lambda: db.clock, Mock(), notification_mailer=mailer
     )
     jobs.reconcile()
     jobs.notify()
     jobs.notify()
     assert {workspace_id for workspace_id, _ in calls} == {db.workspace_id, other}
-    assert all(passed is notifier for _, passed in calls)
+    assert all(passed is mailer for _, passed in calls)
     # The starting workspace rotates from one tick to the next.
     assert calls[0][0] != calls[2][0]
     jobs.start()
@@ -245,7 +245,7 @@ def test_the_reminder_tick_stops_at_its_time_budget_and_obeys_the_kill_switch(db
     calls = []
     now = iter([0.0, 0.0, 100.0, 100.0, 100.0])
 
-    def fake_run(_factory, scope, _clock, _settings, _notifier, *, out_of_time):
+    def fake_run(_factory, scope, _clock, _settings, _mailer, *, out_of_time):
         calls.append(scope.workspace.id)
 
     monkeypatch.setattr("assetboard.recurring_jobs.run_notifications", fake_run)
@@ -255,7 +255,7 @@ def test_the_reminder_tick_stops_at_its_time_budget_and_obeys_the_kill_switch(db
         settings,
         lambda: db.clock,
         Mock(),
-        notifier=FakeNotifier,
+        notification_mailer=FakeMailer(),
         monotonic=lambda: next(now),
     )
     jobs.reconcile()
@@ -266,7 +266,7 @@ def test_the_reminder_tick_stops_at_its_time_budget_and_obeys_the_kill_switch(db
         Settings(_env_file=None, notifications_enabled=False),
         lambda: db.clock,
         Mock(),
-        notifier=FakeNotifier,
+        notification_mailer=FakeMailer(),
     )
     off.reconcile()
     off.notify()
@@ -280,7 +280,11 @@ def test_a_failing_reminder_run_is_logged_without_data(db, monkeypatch):
     monkeypatch.setattr("assetboard.recurring_jobs.run_notifications", broken)
     logger = Mock()
     jobs = RecurringJobs(
-        db.factory, Settings(_env_file=None), lambda: db.clock, logger, notifier=FakeNotifier
+        db.factory,
+        Settings(_env_file=None),
+        lambda: db.clock,
+        logger,
+        notification_mailer=FakeMailer(),
     )
     jobs.reconcile()
     jobs.notify()

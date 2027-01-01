@@ -108,7 +108,7 @@ def save_provider_config(
 
     def write(session: Session) -> ProviderSaveResult:
         require_role_now(session, ctx, Role.OWNER)
-        CurrentWorkspaceRepository(session, ctx).lock(exclusive=False)
+        CurrentWorkspaceRepository(session, ctx).lock(exclusive=True)
         repository = PriceSourceConfigRepository(session, ctx)
         row = repository.for_provider(provider_key)
         was_enabled = bool(row is not None and row.enabled)
@@ -138,6 +138,10 @@ def save_provider_config(
             if not submitted and (clear_settings or not existing or not existing.get("api_key")):
                 raise MissingProviderKey
         row.enabled = enabled
+        if was_enabled and not enabled:
+            from assetboard.services.price_alerts import provider_disabled
+
+            provider_disabled(session, ctx, provider_key)
         session.flush()
         AuditEventRepository(session, ctx).record(
             actor_user_id=ctx.user.id,

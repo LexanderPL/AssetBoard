@@ -13,7 +13,7 @@ planned-vs-actual, recurring items, variable income, net worth, investments, loa
 - FastAPI, Pydantic v2, SQLAlchemy 2.0 (typed `Mapped[]` style), Alembic.
 - SQLite (WAL) by default; code must stay portable to PostgreSQL (no SQLite-only SQL in services).
 - Server-rendered UI: Jinja2 + HTMX + Alpine.js (CSP build) + Tailwind (standalone CLI, no Node). Charts: Apache ECharts, vendored.
-- Tooling: ruff (lint+format), pyright, pytest, pre-commit, Babel (i18n), APScheduler (in-process jobs), Apprise (notifications), Authlib (OIDC), argon2-cffi.
+- Tooling: ruff (lint+format), pyright, pytest, pre-commit, Babel (i18n), APScheduler (in-process jobs), SMTP (mail), Authlib (OIDC), argon2-cffi.
 - **No new runtime dependency without justification in the PR description** (what it does, license, maintenance status, why stdlib/existing deps are not enough). Licenses must be compatible with AGPL-3.0-or-later.
 
 ## Architecture rules

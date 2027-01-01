@@ -31,7 +31,8 @@ from assetboard.db.models.identity import (
     UserSession,
     Workspace,
 )
-from assetboard.db.models.notifications import NotificationChannel
+from assetboard.db.models.notifications import EmailDelivery, NotificationPreference
+from assetboard.db.models.price_alerts import PriceAlert
 from assetboard.db.models.prices import PriceSourceConfig
 from assetboard.db.models.totp import TotpFactor
 from assetboard.services import (
@@ -41,6 +42,7 @@ from assetboard.services import (
     invitations,
     navigation,
     notifications,
+    price_alerts,
     price_refresh,
     price_sources,
     profile,
@@ -53,12 +55,12 @@ from assetboard.services.auth import HashGate, argon2_hash
 from assetboard.services.context import Context, DemoRestricted, Role, UserRef, WorkspaceRef
 from assetboard.services.external_identity import PROXY_PROVIDER, SignInIdentity
 from assetboard.services.mail import MailRequest
-from assetboard.services.notifications import ChannelInput
+from assetboard.services.notifications import PreferencesInput
 from assetboard.services.oidc_accounts import link_identity, sign_in_external
 from assetboard.services.oidc_flow import PendingLink
 from assetboard.services.providers.registry import build_provider_runtime
 from assetboard.services.providers.transport import ProviderRuntime
-from tests.fake_notifier import FakeNotifier
+from tests.conftest import FakeMailer
 from tests.fake_provider_http import FakeProviderHttpClient
 from tests.tenant.workspace_db import WorkspaceDb, workspace_db
 
@@ -77,7 +79,7 @@ class DemoEnv:
     email: str
     settings: Settings
     runtime: ProviderRuntime
-    notifier: FakeNotifier
+    mailer: FakeMailer
     ctx: Context
 
 
@@ -156,7 +158,7 @@ def _demo_env(db: WorkspaceDb, tmp_path: Path) -> DemoEnv:
         email=DEMO_EMAIL,
         settings=settings,
         runtime=runtime,
-        notifier=FakeNotifier(),
+        mailer=FakeMailer(),
         ctx=ctx,
     )
 
@@ -175,7 +177,9 @@ WATCHED = (
     EmailToken,
     AuthThrottle,
     TotpFactor,
-    NotificationChannel,
+    EmailDelivery,
+    NotificationPreference,
+    PriceAlert,
     PriceSourceConfig,
     Invitation,
 )
@@ -358,33 +362,24 @@ def _invitation_accept(env: DemoEnv) -> None:
     )
 
 
-def _notification_create(env: DemoEnv) -> None:
-    notifications.create_channel(
-        env.db.factory,
-        env.ctx,
-        env.settings,
-        env.notifier,
-        ChannelInput(name="Phone", url="ntfys://ntfy.example.com/reminders"),
-    )
+def _notification_enable(env: DemoEnv) -> None:
+    notifications.set_member_email_enabled(env.db.factory, env.ctx, env.settings, True)
 
 
-def _notification_update(env: DemoEnv) -> None:
-    notifications.update_channel(
-        env.db.factory,
-        env.ctx,
-        env.settings,
-        env.notifier,
-        uuid4(),
-        ChannelInput(name="Phone", url="ntfys://ntfy.example.com/reminders"),
-    )
+def _notification_reminders(env: DemoEnv) -> None:
+    notifications.save_preferences(env.db.factory, env.ctx, env.settings, PreferencesInput())
 
 
-def _notification_delete(env: DemoEnv) -> None:
-    notifications.delete_channel(env.db.factory, env.ctx, uuid4())
+def _notification_verify(env: DemoEnv) -> None:
+    notifications.request_verification(env.db.factory, env.ctx, env.settings)
 
 
 def _notification_test(env: DemoEnv) -> None:
-    notifications.send_test(env.db.factory, env.ctx, env.settings, env.notifier, uuid4())
+    notifications.send_self_test(env.db.factory, env.ctx, env.settings, env.mailer)
+
+
+def _notification_delete_alert(env: DemoEnv) -> None:
+    price_alerts.delete_price_alert(env.db.factory, env.ctx, uuid4())
 
 
 def _provider_save(env: DemoEnv) -> None:
@@ -490,10 +485,11 @@ CASES: list[tuple[str, Callable[[DemoEnv], Any]]] = [
     ("workspaces.revoke_invitation", _workspace_revoke),
     ("taxes.set_taxes_enabled", _workspace_menu),
     ("invitations.accept_invitation", _invitation_accept),
-    ("notifications.create_channel", _notification_create),
-    ("notifications.update_channel", _notification_update),
-    ("notifications.delete_channel", _notification_delete),
-    ("notifications.send_test", _notification_test),
+    ("notifications.set_member_email_enabled", _notification_enable),
+    ("notifications.save_preferences", _notification_reminders),
+    ("notifications.request_verification", _notification_verify),
+    ("notifications.send_self_test", _notification_test),
+    ("price_alerts.delete_price_alert", _notification_delete_alert),
     ("price_sources.save_provider_config", _provider_save),
     ("price_refresh.refresh_now", _provider_refresh_now),
     ("price_refresh.lookup_provider", _provider_lookup),
@@ -515,7 +511,7 @@ def test_every_restricted_service_refuses_the_demo_without_writing(
     assert _row_counts(env.db) == before, f"{name} wrote something before refusing"
 
     if name.startswith("notifications."):
-        assert env.notifier.sent == []
+        assert env.mailer.sent == []
     if name.startswith("price_") or name.startswith("price_refresh."):
         fake_http = env.runtime.http.client
         assert fake_http.calls == []  # type: ignore[attr-defined]
@@ -734,10 +730,10 @@ def test_the_scheduler_helpers_skip_the_demo_workspace(env: DemoEnv) -> None:
     assert fake_http.calls == []  # type: ignore[attr-defined]
 
     stats = notifications.run_workspace(
-        env.db.factory, env.ctx, env.db.clock, env.settings, env.notifier
+        env.db.factory, env.ctx, env.db.clock, env.settings, env.mailer
     )
-    assert stats.channels == 0
-    assert env.notifier.sent == []
+    assert (stats.queued, stats.sent) == (0, 0)
+    assert env.mailer.sent == []
 
 
 def test_an_instance_admin_cannot_act_on_the_demo_user(db: WorkspaceDb, env: DemoEnv) -> None:

@@ -1,189 +1,260 @@
+"""Workspace-scoped notification queries."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy import create_engine, select, update
 from sqlalchemy.orm import Session
 
-from assetboard.db.models.identity import User, Workspace
-from assetboard.db.models.notifications import NotificationChannel, NotificationLog
+from assetboard.db.models.identity import Membership, User
+from assetboard.db.models.notifications import EmailDelivery, NotificationPreference, ReminderSlot
 from assetboard.db.repositories.base import ScopedRepository
 
 
-@dataclass(frozen=True, slots=True)
-class AdminChannel:
-    """One enabled channel of an active instance administrator, for instance-wide notices."""
-
-    id: UUID
-    user_id: UUID
-    url_encrypted: str
-    user_locale: str | None
-    workspace_locale: str
+def hold_restored_notifications(database_url: str, *, now: datetime) -> bool:
+    """Make queued deliveries safe on an offline instance restore copy before publication."""
+    engine = create_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            queued = EmailDelivery.status.in_(("pending", "sending"))
+            connection.execute(
+                update(EmailDelivery)
+                .where(queued, EmailDelivery.kind == "verification")
+                .values(
+                    status="cancelled", error="restored", updated_at=now, claimed_at=None, params={}
+                )
+            )
+            connection.execute(
+                update(User)
+                .where(User.notification_challenge_id.is_not(None))
+                .values(
+                    notification_challenge_id=None,
+                    notification_challenge_hash=None,
+                    notification_challenge_address=None,
+                    notification_challenge_expires=None,
+                )
+            )
+            pending = connection.execute(
+                update(EmailDelivery)
+                .where(queued)
+                .values(status="uncertain", error="restored", updated_at=now, claimed_at=None)
+                .returning(EmailDelivery.id)
+            )
+            return bool(pending.first())
+    finally:
+        engine.dispose()
 
 
 class InstanceNotificationReader:
-    """Channels instance-level notices may use: active administrators' own enabled channels.
-
-    Not a ``ScopedRepository``: the query spans workspaces on purpose. It returns only the
-    encrypted URL and locale, never a URL or a password, and callers cannot read another
-    member's channels through it.
-    """
+    """Read candidate memberships for instance-level backup failure emails."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def admin_channels(self) -> list[AdminChannel]:
-        statement = (
-            select(
-                NotificationChannel,
-                User.locale,
-                Workspace.locale,
+    def admin_memberships(self) -> list[tuple[UUID, UUID]]:
+        query = (
+            select(User.id, Membership.workspace_id)
+            .join(Membership, Membership.user_id == User.id)
+            .where(User.is_instance_admin.is_(True), User.is_active.is_(True))
+            .order_by(User.id, Membership.workspace_id)
+        )
+        return [(user_id, workspace_id) for user_id, workspace_id in self._session.execute(query)]
+
+
+class NotificationPreferenceRepository(ScopedRepository[NotificationPreference]):
+    model = NotificationPreference
+
+    def create(self, **values: object) -> NotificationPreference:
+        return self.add(NotificationPreference(**values))
+
+    def for_user(self, user_id: UUID) -> NotificationPreference | None:
+        return self._session.scalars(
+            self._scoped_select().where(NotificationPreference.user_id == user_id)
+        ).one_or_none()
+
+    def verified_users(self) -> set[UUID]:
+        return set(
+            self._session.scalars(
+                self._scoped_select()
+                .join(User, User.id == NotificationPreference.user_id)
+                .where(
+                    NotificationPreference.enabled.is_(True),
+                    User.is_active.is_(True),
+                    User.is_demo.is_(False),
+                    User.notification_verified_id.is_not(None),
+                    User.notification_verified_address == User.email,
+                )
+                .with_only_columns(User.id)
             )
-            .join(User, User.id == NotificationChannel.user_id)
-            .join(Workspace, Workspace.id == NotificationChannel.workspace_id)
+        )
+
+
+class EmailDeliveryRepository(ScopedRepository[EmailDelivery]):
+    model = EmailDelivery
+
+    def create(self, **values: object) -> EmailDelivery:
+        return self.add(EmailDelivery(**values))
+
+    def for_event(self, user_id: UUID, dedupe_key: str) -> EmailDelivery | None:
+        return self._session.scalars(
+            self._scoped_select().where(
+                EmailDelivery.user_id == user_id,
+                EmailDelivery.dedupe_key == dedupe_key,
+            )
+        ).one_or_none()
+
+    def for_alerts(self, user_id: UUID, alert_ids: list[UUID]) -> list[EmailDelivery]:
+        return list(
+            self._session.scalars(
+                self._scoped_select()
+                .where(EmailDelivery.user_id == user_id, EmailDelivery.alert_id.in_(alert_ids))
+                .order_by(EmailDelivery.created_at.desc(), EmailDelivery.id.desc())
+            )
+        )
+
+    def recent(self, user_id: UUID, limit: int) -> list[EmailDelivery]:
+        return list(
+            self._session.scalars(
+                self._scoped_select()
+                .where(EmailDelivery.user_id == user_id)
+                .order_by(EmailDelivery.created_at.desc(), EmailDelivery.id.desc())
+                .limit(limit)
+            )
+        )
+
+    def next_due(self, now: datetime) -> EmailDelivery | None:
+        return self._session.scalars(
+            self._scoped_select()
+            .where(EmailDelivery.status == "pending", EmailDelivery.available_at <= now)
+            .order_by(EmailDelivery.available_at, EmailDelivery.id)
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        ).one_or_none()
+
+    def stale_claims(self, cutoff: datetime) -> list[EmailDelivery]:
+        return list(
+            self._session.scalars(
+                self._scoped_select()
+                .where(EmailDelivery.status == "sending", EmailDelivery.claimed_at <= cutoff)
+                .order_by(EmailDelivery.id)
+                .with_for_update(skip_locked=True)
+            )
+        )
+
+    def for_result(self, delivery_id: UUID) -> EmailDelivery | None:
+        return self._session.scalars(
+            self._scoped_select().where(EmailDelivery.id == delivery_id).with_for_update()
+        ).one_or_none()
+
+    def cancel_pending(self, *, user_id: UUID | None = None, kind: str | None = None) -> None:
+        query = self._scoped_select().where(EmailDelivery.status.in_(("pending", "sending")))
+        if user_id is not None:
+            query = query.where(EmailDelivery.user_id == user_id)
+        if kind is not None:
+            query = query.where(EmailDelivery.kind == kind)
+        for row in self._session.scalars(query.order_by(EmailDelivery.id).with_for_update()):
+            row.status = "cancelled"
+            if row.kind == "verification":
+                row.params = {}
+
+    def cancel_for_alert(self, user_id: UUID, alert_id: UUID) -> None:
+        rows = self._session.scalars(
+            self._scoped_select()
             .where(
-                User.is_instance_admin.is_(True),
-                User.is_active.is_(True),
-                User.is_demo.is_(False),
-                NotificationChannel.enabled.is_(True),
+                EmailDelivery.user_id == user_id,
+                EmailDelivery.alert_id == alert_id,
+                EmailDelivery.status.in_(("pending", "sending", "failed", "uncertain")),
             )
-            .order_by(NotificationChannel.id)
+            .order_by(EmailDelivery.id)
+            .with_for_update()
         )
-        return [
-            AdminChannel(
-                id=channel.id,
-                user_id=channel.user_id,
-                url_encrypted=channel.url_encrypted,
-                user_locale=user_locale,
-                workspace_locale=workspace_locale,
+        for row in rows:
+            row.status = "cancelled"
+
+    def retry(
+        self,
+        user_id: UUID,
+        alert_id: UUID,
+        delivery_id: UUID,
+        now: datetime,
+        *,
+        expected_status: str,
+    ) -> bool:
+        if expected_status not in ("failed", "uncertain"):
+            return False
+        current_verification = (
+            select(User.notification_verified_id)
+            .where(User.id == user_id, User.notification_verified_address == User.email)
+            .scalar_subquery()
+        )
+        row = self._session.scalars(
+            self._scoped_select()
+            .where(
+                EmailDelivery.id == delivery_id,
+                EmailDelivery.user_id == user_id,
+                EmailDelivery.alert_id == alert_id,
+                EmailDelivery.kind == "price_alert",
+                EmailDelivery.verification_id == current_verification,
+                EmailDelivery.status == expected_status,
             )
-            for channel, user_locale, workspace_locale in self._session.execute(statement)
-        ]
+            .with_for_update()
+        ).one_or_none()
+        if row is None:
+            return False
+        row.status = "pending"
+        row.attempts = 0
+        row.error = None
+        row.available_at = now
+        row.claimed_at = None
+        return True
 
-
-class NotificationChannelRepository(ScopedRepository[NotificationChannel]):
-    """Channels of the current workspace. User-facing reads always name the owning user."""
-
-    model = NotificationChannel
-
-    def create(self, **values: object) -> NotificationChannel:
-        return self.add(NotificationChannel(**values))
-
-    def for_user(self, user_id: UUID) -> list[NotificationChannel]:
-        statement = self._scoped_select().where(NotificationChannel.user_id == user_id)
-        return list(
-            self._session.scalars(
-                statement.order_by(NotificationChannel.name, NotificationChannel.id)
+    def prune(self, before: datetime) -> None:
+        rows = self._session.scalars(
+            self._scoped_select()
+            .where(
+                EmailDelivery.kind != "price_alert",
+                EmailDelivery.status.in_(("sent", "failed", "cancelled", "uncertain")),
+                EmailDelivery.created_at < before,
+                ~select(ReminderSlot.id)
+                .where(
+                    ReminderSlot.workspace_id == self._workspace_id,
+                    ReminderSlot.delivery_id == EmailDelivery.id,
+                )
+                .exists(),
             )
+            .with_for_update(skip_locked=True)
         )
-
-    def owned(self, channel_id: UUID, user_id: UUID) -> NotificationChannel | None:
-        statement = self._scoped_select().where(
-            NotificationChannel.id == channel_id, NotificationChannel.user_id == user_id
-        )
-        return self._session.scalars(statement).one_or_none()
-
-    def count_for_user(self, user_id: UUID) -> int:
-        statement = select(func.count()).where(
-            NotificationChannel.workspace_id == self._workspace_id,
-            NotificationChannel.user_id == user_id,
-        )
-        return int(self._session.execute(statement).scalar_one())
-
-    def enabled(self) -> list[NotificationChannel]:
-        statement = self._scoped_select().where(NotificationChannel.enabled.is_(True))
-        return list(
-            self._session.scalars(
-                statement.order_by(NotificationChannel.created_at, NotificationChannel.id)
-            )
-        )
-
-    def delete_for_user(self, user_id: UUID) -> int:
-        """Remove a former member's channels (their log rows go with them)."""
-        rows = self.for_user(user_id)
         for row in rows:
             self._session.delete(row)
-        self._session.flush()
-        return len(rows)
 
 
-class NotificationLogRepository(ScopedRepository[NotificationLog]):
-    model = NotificationLog
+class ReminderSlotRepository(ScopedRepository[ReminderSlot]):
+    model = ReminderSlot
 
-    def create(self, **values: object) -> NotificationLog:
-        return self.add(NotificationLog(**values))
+    def create(self, **values: object) -> ReminderSlot:
+        return self.add(ReminderSlot(**values))
 
-    def since(self, channel_id: UUID, first_slot: date) -> list[NotificationLog]:
-        statement = self._scoped_select().where(
-            NotificationLog.channel_id == channel_id, NotificationLog.sent_on >= first_slot
-        )
-        return list(self._session.scalars(statement.order_by(NotificationLog.id)))
-
-    def overdue_sent_counts(self, channel_id: UUID) -> dict[str, int]:
-        rows = self._session.execute(
-            select(NotificationLog.subject_key, func.count())
-            .where(
-                NotificationLog.workspace_id == self._workspace_id,
-                NotificationLog.channel_id == channel_id,
-                NotificationLog.kind == "overdue",
-                NotificationLog.status == "sent",
-            )
-            .group_by(NotificationLog.subject_key)
-        )
-        return {key: int(count) for key, count in rows}
-
-    def slot(
-        self, channel_id: UUID, kind: str, subject_key: str, sent_on: date
-    ) -> NotificationLog | None:
-        statement = self._scoped_select().where(
-            NotificationLog.channel_id == channel_id,
-            NotificationLog.kind == kind,
-            NotificationLog.subject_key == subject_key,
-            NotificationLog.sent_on == sent_on,
-        )
-        return self._session.scalars(statement).one_or_none()
-
-    def stale_sending(self, attempted_before: datetime) -> list[NotificationLog]:
-        statement = self._scoped_select().where(
-            NotificationLog.status == "sending", NotificationLog.attempted_at < attempted_before
-        )
-        return list(self._session.scalars(statement.order_by(NotificationLog.id)))
-
-    def recent_for_user(self, user_id: UUID, limit: int) -> list[tuple[NotificationLog, str]]:
-        statement = (
-            select(NotificationLog, NotificationChannel.name)
-            .join(
-                NotificationChannel,
-                and_(
-                    NotificationChannel.workspace_id == self._workspace_id,
-                    NotificationChannel.id == NotificationLog.channel_id,
-                ),
+    def for_user(self, user_id: UUID) -> list[tuple[ReminderSlot, str | None]]:
+        query = (
+            select(ReminderSlot, EmailDelivery.status)
+            .outerjoin(
+                EmailDelivery,
+                (EmailDelivery.workspace_id == self._workspace_id)
+                & (EmailDelivery.id == ReminderSlot.delivery_id),
             )
             .where(
-                NotificationLog.workspace_id == self._workspace_id,
-                NotificationChannel.user_id == user_id,
+                ReminderSlot.workspace_id == self._workspace_id,
+                ReminderSlot.user_id == user_id,
             )
-            .order_by(NotificationLog.attempted_at.desc(), NotificationLog.id)
-            .limit(limit)
         )
-        return [(row, name) for row, name in self._session.execute(statement)]
+        return [(slot, status) for slot, status in self._session.execute(query)]
 
-    def prune(self, before: date) -> int:
-        """Delete this workspace's log rows with a slot before ``before`` that no rule needs.
-
-        Sent overdue reminders stay: they count toward the overdue cap for as long as their
-        occurrence is pending (at most seven per occurrence and channel).
-        """
-        result = self._session.scalars(
-            delete(NotificationLog)
-            .where(
-                NotificationLog.workspace_id == self._workspace_id,
-                NotificationLog.sent_on < before,
-                or_(NotificationLog.kind != "overdue", NotificationLog.status != "sent"),
-            )
-            .returning(NotificationLog.id)
-            .execution_options(synchronize_session=False)
-        ).all()
-        return len(result)
+    def prune(self, before: date, keep_overdue_keys: set[str]) -> None:
+        query = self._scoped_select().where(
+            ReminderSlot.sent_on < before,
+            ~((ReminderSlot.kind == "overdue") & ReminderSlot.subject_key.in_(keep_overdue_keys)),
+        )
+        for row in self._session.scalars(query):
+            self._session.delete(row)

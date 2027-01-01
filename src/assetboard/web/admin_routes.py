@@ -9,8 +9,8 @@
 * ``GET /admin/settings`` and ``POST``: instance settings (pre-release A): who may create a
   workspace, open registration and the opt-in update check (ADR-0023).
 
-Only active instance administrators get these pages (403 otherwise); every POST is confirmed
-by the acting administrator through ``web.confirm.run_confirmed``, the one confirmation path.
+Only active instance administrators get these pages (403 otherwise). Account changes and
+general instance settings are confirmed through ``web.confirm``.
 """
 
 from __future__ import annotations
@@ -37,6 +37,7 @@ from assetboard.domain.identity import (
 )
 from assetboard.i18n import gettext, ngettext
 from assetboard.i18n.dates import format_day, format_time
+from assetboard.services import notifications
 from assetboard.services.admin_users import (
     ADMIN_ACTIONS,
     ActionStatus,
@@ -68,6 +69,7 @@ from assetboard.services.instance_settings import (
     registration_blocker,
     update_settings,
 )
+from assetboard.services.notifications import NotificationError
 from assetboard.services.profile import ConfirmMethod
 from assetboard.web.confirm import Refusal, confirm_only, confirm_view, refusal, run_confirmed
 from assetboard.web.errors import BUSY_RETRY_AFTER
@@ -150,6 +152,15 @@ SETTINGS_RESULTS: dict[str, str] = {
     ),
 }
 SETTINGS_INVALID = _("Choose a value for each setting.")
+EMAIL_ERRORS = {
+    "disabled": _("The server configuration has turned off notifications."),
+    "email_unavailable": _("Configure SMTP before sending a test email."),
+    "smtp_unavailable": _("Configure SMTP before sending a test email."),
+    "invalid_address": _("Add a valid email address to your account."),
+    "throttled": _("Too many test emails. Try again in a few minutes."),
+    "delivery_failed": _("The email server did not accept the test. Check the SMTP configuration."),
+    "demo": _("Not available in the demo workspace."),
+}
 BACKUP_NOTICES = {
     "created": _("Backup created."),
     "failed": _("The backup failed. Check the log for the reason."),
@@ -649,6 +660,8 @@ async def _settings_page(
     notice: str | None = None,
     backup_notice: str | None = None,
     backup_notice_tone: str = "success",
+    email_notice: str | None = None,
+    email_error: str | None = None,
     error: str | None = None,
     status_code: int = 200,
 ) -> Response:
@@ -671,6 +684,9 @@ async def _settings_page(
         build_panel, state.session_factory, state.settings, state.clock
     )
     blocker = registration_blocker(state.settings)
+    email_status = await run_in_threadpool(
+        notifications.admin_email_status, state.session_factory, current.user_id, state.settings
+    )
     response = render_template(
         request,
         "admin/settings.html",
@@ -682,6 +698,9 @@ async def _settings_page(
             "backup_weekly_retention": weekly,
             "backup_monthly_retention": monthly,
             "backup_panel": panel,
+            "email_status": email_status,
+            "email_notice": email_notice,
+            "email_error": email_error,
             # Turning registration on is impossible; turning it off stays possible.
             "registration_locked": blocker is not None and not stored.allow_registration,
             "registration_blocker": _t(request, SETTINGS_RESULTS[blocker]) if blocker else None,
@@ -708,6 +727,54 @@ async def settings_form(request: Request) -> Response:
     )
     return await _settings_page(
         request, _require_admin(request), backup_notice=notice, backup_notice_tone=tone
+    )
+
+
+@router.post("/admin/settings/email", name="admin_notification_email")
+async def notification_email(request: Request, enabled: FormStr = "") -> Response:
+    current = _require_admin(request)
+    state = _state(request)
+    if enabled not in {"on", "off"}:
+        return await _settings_page(
+            request, current, email_error=_t(request, SETTINGS_INVALID), status_code=400
+        )
+    try:
+        await run_in_threadpool(
+            notifications.set_email_enabled,
+            state.session_factory,
+            current.user_id,
+            state.clock,
+            state.settings,
+            enabled == "on",
+        )
+    except NotificationError as exc:
+        message = EMAIL_ERRORS.get(exc.code, _("Email notification settings could not be saved."))
+        return await _settings_page(
+            request, current, email_error=_t(request, message), status_code=400
+        )
+    return await _settings_page(request, current, email_notice=_t(request, _("Settings saved.")))
+
+
+@router.post("/admin/settings/email/test", name="admin_notification_test")
+async def notification_test(request: Request) -> Response:
+    current = _require_admin(request)
+    state = _state(request)
+    try:
+        await run_in_threadpool(
+            notifications.send_admin_test,
+            state.session_factory,
+            current.user_id,
+            state.clock,
+            state.settings,
+            state.notification_mailer,
+        )
+    except NotificationError as exc:
+        message = EMAIL_ERRORS.get(exc.code, EMAIL_ERRORS["delivery_failed"])
+        return await _settings_page(
+            request, current, email_error=_t(request, message), status_code=400
+        )
+    return await _settings_page(
+        request, current, email_notice=_t(request, _("The email server accepted the test email."))
     )
 
 

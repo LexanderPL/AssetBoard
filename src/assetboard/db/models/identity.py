@@ -86,9 +86,26 @@ class User(IdMixin, TimestampMixin, Base):
         Boolean, nullable=False, default=False, server_default=false()
     )
 
+    notification_verified_id: Mapped[UUID | None] = mapped_column(Uuid(), nullable=True)
+    notification_verified_address: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    notification_challenge_id: Mapped[UUID | None] = mapped_column(Uuid(), nullable=True)
+    notification_challenge_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    notification_challenge_address: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    notification_challenge_expires: Mapped[datetime | None] = mapped_column(
+        UtcDateTime(), nullable=True
+    )
+
     @validates("email")
     def _normalize_email(self, _key: str, value: str) -> str:
-        return normalize_email(value)
+        address = normalize_email(value)
+        if self.email is not None and address != self.email:
+            self.notification_verified_id = None
+            self.notification_verified_address = None
+            self.notification_challenge_id = None
+            self.notification_challenge_hash = None
+            self.notification_challenge_address = None
+            self.notification_challenge_expires = None
+        return address
 
 
 class ExternalIdentity(IdMixin, TimestampMixin, Base):
@@ -363,6 +380,12 @@ class InstanceSettings(Base):
     # Any signed-in user may create a workspace (instance administrators always may).
     allow_workspace_creation: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
+    )
+    email_notifications_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    notification_transport_available: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
     )
     # Open self-registration with a verified email (pre-release B, ADR-0017); effective only
     # with SMTP configured and without OIDC_ONLY.

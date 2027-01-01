@@ -68,6 +68,7 @@ from assetboard.services.investment_transactions import (
     update_transaction,
 )
 from assetboard.services.investments import InstrumentView, investment_page
+from assetboard.services.price_alerts import can_create_price_alert
 from assetboard.services.price_refresh import provider_status
 from assetboard.services.price_sources import provider_enabled
 from assetboard.services.prices import (
@@ -690,6 +691,11 @@ def _history_page(
             field: _t(request, message) for field, message in (bond_errors or {}).items()
         },
         "provider_status": provider_state,
+        "can_create_price_alert": can_create_price_alert(
+            request.app.state.session_factory, ctx, history.instrument.id
+        )
+        if provider_state is not None and not history.instrument.archived
+        else False,
         "provider_error_days": provider_error_days,
         "price_values": price_values or {"price_id": "", "date": today.isoformat(), "price": ""},
         "price_errors": {

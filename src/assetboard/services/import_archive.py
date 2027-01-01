@@ -17,7 +17,7 @@ import json
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -64,7 +64,6 @@ from assetboard.db.repositories import (
     NetWorthCategoryRepository,
     NetWorthItemRepository,
     NetWorthSnapshotRepository,
-    NotificationChannelRepository,
     PricePointRepository,
     PriceSourceConfigRepository,
     ReferenceRateRepository,
@@ -107,7 +106,6 @@ from assetboard.domain.income import pay_date
 from assetboard.domain.ledger_csv import plain_amount
 from assetboard.domain.money import minor_unit_for
 from assetboard.domain.months import YearMonth
-from assetboard.domain.notifications import MAX_LEAD_DAYS
 from assetboard.domain.providers import PROVIDERS
 from assetboard.domain.text import text_key
 from assetboard.domain.transactions import EntryError, description_key
@@ -136,12 +134,6 @@ from assetboard.services.imports import (
     ImportSecretsPassphraseRequired,
 )
 from assetboard.services.imports import ImportError as ImportServiceError
-from assetboard.services.notifications import (
-    MAX_CHANNELS_PER_MEMBER,
-    MAX_URL_LENGTH,
-    encrypt_url,
-    url_scheme,
-)
 from assetboard.services.price_sources import encrypt_provider_settings
 from assetboard.services.workspace_options import WorkspaceOptionError, validate_workspace_options
 from assetboard.services.workspaces import MAX_WORKSPACE_NAME_LENGTH
@@ -230,7 +222,7 @@ def _restore_counts(**values: int) -> dict[str, int]:
         "work_logs_created": 0,
         "work_days_created": 0,
         "secrets_included": 0,
-        "notification_channels_created": 0,
+        "legacy_notification_channels_skipped": 0,
         "provider_keys_restored": 0,
         "secrets_skipped": 0,
         **values,
@@ -2939,17 +2931,16 @@ def _restore_investments(
 def _restore_secrets(
     session: Session,
     ctx: Context,
-    batch: ImportBatch,
     archive: ParsedArchive,
     *,
     settings: Settings | None,
     passphrase: str | None,
     restore_now: datetime,
 ) -> dict[str, int]:
-    """Restore notification channels and provider keys from the encrypted member."""
+    """Restore provider keys and skip legacy notification channels."""
     if archive.secrets is None:
         return {
-            "notification_channels_created": 0,
+            "legacy_notification_channels_skipped": 0,
             "provider_keys_restored": 0,
             "secrets_skipped": 0,
         }
@@ -2966,84 +2957,8 @@ def _restore_secrets(
     if not isinstance(raw_channels, list) or not isinstance(raw_providers, list):
         raise ImportServiceError("the archive's secrets payload is invalid")
 
-    channels = NotificationChannelRepository(session, ctx)
-    channel_ids: set[UUID] = set()
-    created_channel_ids: list[str] = []
-    created_channels = 0
-    skipped = 0
-    existing_channels = len(channels.for_user(ctx.user.id))
-    for value in cast("list[object]", raw_channels):
-        if not isinstance(value, dict):
-            raise ImportServiceError("the archive's secrets payload is invalid")
-        row = cast("dict[object, object]", value)
-        raw_id = row.get("id")
-        name = row.get("name")
-        url = row.get("url")
-        mode = row.get("mode")
-        digest_text = row.get("digest_time")
-        if (
-            not isinstance(raw_id, str)
-            or not isinstance(name, str)
-            or not isinstance(url, str)
-            or mode not in {"digest", "per_item"}
-            or not isinstance(digest_text, str)
-        ):
-            raise ImportServiceError("the archive's secrets payload is invalid")
-        try:
-            channel_id = UUID(raw_id)
-            digest_time = time.fromisoformat(digest_text)
-        except ValueError:
-            raise ImportServiceError("the archive's secrets payload is invalid") from None
-        if (
-            not name
-            or len(name) > 100
-            or not url
-            or len(url) > MAX_URL_LENGTH
-            or any(char.isspace() for char in url)
-            or url_scheme(url) not in settings.notification_schemes
-            or existing_channels + created_channels >= MAX_CHANNELS_PER_MEMBER
-        ):
-            skipped += 1
-            continue
-        lead = row.get("default_lead_days", 3)
-        if type(lead) is not int or not 0 <= lead <= MAX_LEAD_DAYS:
-            raise ImportServiceError("the archive's secrets payload is invalid")
-        flags: dict[str, bool] = {}
-        for key, default in (
-            ("enabled", True),
-            ("notify_due_soon", True),
-            ("notify_overdue", True),
-            ("notify_work_logs", True),
-            ("include_amounts", False),
-        ):
-            flag = row.get(key, default)
-            if type(flag) is not bool:
-                raise ImportServiceError("the archive's secrets payload is invalid")
-            flags[key] = flag
-        if channel_id in channel_ids:
-            raise ImportServiceError("the archive's secrets payload is invalid")
-        channel_ids.add(channel_id)
-        new_id = uuid4()
-        channels.create(
-            id=new_id,
-            user_id=ctx.user.id,
-            name=name,
-            url_encrypted=encrypt_url(settings, new_id, url, restore_now),
-            scheme=url_scheme(url),
-            service_name=str(row.get("service_name") or url_scheme(url))[:100],
-            mode=mode,
-            digest_time=digest_time.replace(second=0, microsecond=0, tzinfo=None),
-            default_lead_days=lead,
-            **flags,
-            created_at=restore_now,
-            updated_at=restore_now,
-        )
-        created_channel_ids.append(str(new_id))
-        created_channels += 1
-    batch.report = {
-        **(batch.report or {}),
-        "restored_secret_channel_ids": created_channel_ids,
-    }
+    skipped_channels = len(cast("list[object]", raw_channels))
+    skipped = skipped_channels
 
     configs = PriceSourceConfigRepository(session, ctx).list()
     archived_configs = {UUID(row.id): row for row in archive.rows.price_source_configs}
@@ -3093,7 +3008,7 @@ def _restore_secrets(
         restored_keys += 1
     session.flush()
     return {
-        "notification_channels_created": created_channels,
+        "legacy_notification_channels_skipped": skipped_channels,
         "provider_keys_restored": restored_keys,
         "secrets_skipped": skipped,
     }
@@ -3316,7 +3231,6 @@ def _apply_restore(
     secret_counts = _restore_secrets(
         session,
         ctx,
-        batch,
         archive,
         settings=instance_settings,
         passphrase=secrets_passphrase,
@@ -3363,7 +3277,9 @@ def _apply_restore(
             "work_logs": len(archive.rows.work_logs),
             "work_days": len(archive.rows.work_days),
             "secrets_included": 1 if archive.secrets is not None else 0,
-            "notification_channels_created": secret_counts["notification_channels_created"],
+            "legacy_notification_channels_skipped": secret_counts[
+                "legacy_notification_channels_skipped"
+            ],
             "provider_keys_restored": secret_counts["provider_keys_restored"],
             "secrets_skipped": secret_counts["secrets_skipped"],
             "networth_categories": len(archive.rows.networth_categories),
@@ -3417,7 +3333,9 @@ def _apply_restore(
         "income_source_tax_rules_created": len(archive.rows.income_source_tax_rules),
         "work_logs_created": len(archive.rows.work_logs),
         "work_days_created": len(archive.rows.work_days),
-        "notification_channels_created": secret_counts["notification_channels_created"],
+        "legacy_notification_channels_skipped": secret_counts[
+            "legacy_notification_channels_skipped"
+        ],
         "provider_keys_restored": secret_counts["provider_keys_restored"],
         "secrets_skipped": secret_counts["secrets_skipped"],
         "deleted_transactions": deleted,

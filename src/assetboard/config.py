@@ -19,7 +19,7 @@ from assetboard.branding import ENV_PREFIX
 # Proxy authentication (F1.4, ADR-0015): the narrowest TRUSTED_PROXIES entries allowed.
 PROXY_AUTH_MIN_PREFIX = {4: 24, 6: 64}
 # An operator-supplied SECRET_KEY (environment or *_FILE) feeds every derived key: CSRF,
-# OIDC state/link cookies, TOTP-secret and notification/provider encryption (SEC-07).
+# OIDC state/link cookies, TOTP-secret and provider encryption (SEC-07).
 MIN_SECRET_KEY_LENGTH = 32
 DEFAULT_RECURRENCE_HORIZON_MONTHS = 13
 # The Upcoming window (instance default and per-workspace setting), in days.
@@ -54,32 +54,6 @@ _RESERVED_PROXY_AUTH_HEADERS = frozenset(
 )
 _RESERVED_PROXY_AUTH_PREFIXES = ("hx-", "sec-")
 _DEMO_RESET_TIME = re.compile(r"([01][0-9]|2[0-3]):([0-5][0-9])")
-
-
-# Apprise URL schemes members may use by default (ADR-0021): services with a fixed protocol.
-# Generic webhooks (json, xml, form) and schemes acting on the server itself are left out.
-DEFAULT_NOTIFICATION_SCHEMES = (
-    "ntfy",
-    "ntfys",
-    "gotify",
-    "gotifys",
-    "tgram",
-    "mailto",
-    "mailtos",
-    "discord",
-    "slack",
-    "matrix",
-    "matrixs",
-    "pover",
-    "signal",
-    "signals",
-    "rocket",
-    "rockets",
-    "mmost",
-    "mmosts",
-    "apprise",
-    "apprises",
-)
 
 
 # Settings that can also be read from a file named by ``<PREFIX>_<NAME>_FILE`` (Docker and
@@ -185,12 +159,8 @@ class Settings(BaseSettings):
     mail_email_limit: int = Field(default=3, ge=1)
     mail_ip_limit: int = Field(default=10, ge=1)
     mail_window_minutes: int = Field(default=60, ge=1, le=1440)
-    # Reminders through Apprise channels (F3.6, ADR-0021).
+    # Operator-level stop for workspace notification email.
     notifications_enabled: bool = True
-    notification_schemes: Annotated[list[str], NoDecode] = Field(
-        default_factory=lambda: list(DEFAULT_NOTIFICATION_SCHEMES)
-    )
-    notification_timeout_seconds: int = Field(default=10, ge=1, le=60)
     notification_tick_seconds: int = Field(default=45, ge=5, le=600)
 
     def __init__(self, *, _env_file: str | Path | None = ".env", **values: Any) -> None:
@@ -436,19 +406,6 @@ class Settings(BaseSettings):
         if not cleaned:
             raise ValueError("OIDC_GROUPS_CLAIM must not be empty")
         return cleaned
-
-    @field_validator("notification_schemes", mode="before")
-    @classmethod
-    def split_notification_schemes(cls, value: list[str] | str) -> list[str]:
-        if isinstance(value, str):
-            value = value.split(",")
-        if not isinstance(value, list):
-            raise ValueError("NOTIFICATION_SCHEMES must be a comma-separated list")
-        schemes = [scheme.strip().lower() for scheme in value if scheme.strip()]
-        for scheme in schemes:
-            if not scheme.isascii() or not scheme.replace("+", "").replace("-", "").isalnum():
-                raise ValueError("NOTIFICATION_SCHEMES must list URL schemes such as ntfys")
-        return schemes
 
     @field_validator("oidc_allowed_domains", mode="before")
     @classmethod

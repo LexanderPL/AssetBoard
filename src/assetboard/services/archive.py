@@ -169,12 +169,6 @@ ARCHIVE_INCLUDED_MODELS = frozenset(
         "FireLoanSetting",
     }
 )
-ARCHIVE_SECRET_MODELS = {
-    "NotificationChannel": (
-        "Apprise URLs are secrets; exported only when the owner includes the encrypted "
-        "secrets member"
-    ),
-}
 ARCHIVE_EXCLUDED_MODELS = {
     "ApiToken": "API credentials belong to instance membership, not portable data",
     "ApiTransactionKey": "API retry state belongs to a specific credential and instance",
@@ -188,7 +182,11 @@ ARCHIVE_EXCLUDED_MODELS = {
     "DashboardPreference": (
         "the Home widget layout is a per-user interface preference, not financial data"
     ),
-    "NotificationLog": "notification delivery history is not portable",
+    "NotificationPreference": "notification preferences belong to instance membership",
+    "ReminderSlot": "reminder deduplication belongs to the instance",
+    "EmailDelivery": "notification delivery history is not portable",
+    "LatestAlertQuote": "alert evaluation state belongs to this instance",
+    "PriceAlert": "personal alert rules belong to instance membership",
     "ProviderError": "provider error logs are operational and not portable",
 }
 
@@ -1991,11 +1989,6 @@ def export_workspace(
             # field is named here, so it is never a silent zero (see docs/archive-format.md).
             "fire_plan_zeroed_fields": ", ".join(sorted(fire_zeroed_fields)),
             "secrets_included": 1 if secrets_payload is not None else 0,
-            "notification_channels_in_secrets": (
-                len(cast("list[object]", secrets_payload["notification_channels"]))
-                if secrets_payload is not None
-                else 0
-            ),
             "provider_settings_in_secrets": (
                 len(cast("list[object]", secrets_payload["provider_settings"]))
                 if secrets_payload is not None

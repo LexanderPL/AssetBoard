@@ -210,7 +210,7 @@ if your account has none.
   until the account is activated again. The confirmation names each affected workspace.
 - **Delete account** (only for a deactivated account): permanently removes the account, its
   workspace memberships, sessions, linked sign-in methods, two-factor authentication, reset
-  links, notification channels and dashboard preferences. Audit log entries are kept; the
+  links, notification preferences, delivery records, price alerts and dashboard preferences. Audit log entries are kept; the
   account then shows as "Deleted user" in the instance log. An account that is the only owner
   of a workspace cannot be deleted until another member there is made an owner; the confirmation
   page lists the blocking workspaces. You cannot delete your own account or the demo account.

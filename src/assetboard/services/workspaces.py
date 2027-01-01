@@ -47,7 +47,6 @@ from assetboard.db.repositories import (
     DashboardPreferenceRepository,
     InvitationRepository,
     MembershipRepository,
-    NotificationChannelRepository,
     WorkspaceMember,
     create_owned_workspace,
 )
@@ -464,8 +463,6 @@ def _remove_membership(
 ) -> None:
     removed_role = target.role
     memberships.delete(target)
-    # Their reminder channels hold secrets for this workspace only (ADR-0021).
-    NotificationChannelRepository(session, ctx).delete_for_user(target.user_id)
     DashboardPreferenceRepository(session, ctx).delete_for_user(target.user_id)
     AuditEventRepository(session, ctx).record(
         actor_user_id=ctx.user.id,

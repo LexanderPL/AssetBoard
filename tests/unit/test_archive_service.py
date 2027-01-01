@@ -161,7 +161,6 @@ def test_export_complete_scoped_deterministic_and_lineage(team: WorkspaceDb) -> 
             "fire_legacy_scenarios_skipped": 0,
             "fire_plan_zeroed_fields": "",
             "secrets_included": 0,
-            "notification_channels_in_secrets": 0,
             "provider_settings_in_secrets": 0,
             "secrets_skipped": 0,
         }

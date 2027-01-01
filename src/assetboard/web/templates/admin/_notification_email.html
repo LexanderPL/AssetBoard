@@ -1,0 +1,48 @@
+<section id="email-notifications" class="panel p-6 sm:p-7" aria-labelledby="admin-email-heading" data-admin-email>
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <h2 id="admin-email-heading" class="text-base font-semibold">{{ _("Email notifications") }}</h2>
+    {% if not email_status.operator_allowed %}
+    <span class="rounded-full bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning-strong">{{ _("Disabled by server configuration") }}</span>
+    {% elif email_status.smtp_available %}
+    <span class="rounded-full bg-success-soft px-2.5 py-1 text-xs font-medium text-success-strong">{{ _("SMTP configured") }}</span>
+    {% else %}
+    <span class="rounded-full bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning-strong">{{ _("SMTP needs setup") }}</span>
+    {% endif %}
+  </div>
+  {% if email_error %}
+  <p role="alert" class="mt-3 border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-strong" data-admin-email-error>{{ email_error }}</p>
+  {% elif email_notice %}
+  <p role="status" class="mt-3 border border-success-line bg-success-soft px-4 py-3 text-sm text-success-strong" data-admin-email-notice>{{ email_notice }}</p>
+  {% endif %}
+  <p class="mt-2 text-sm text-muted">{{ _("Enable email reminders and price alerts for members who opt in. Password resets and registration emails have their own settings.") }}</p>
+  <details class="mt-4 border border-line bg-subtle px-4 py-3 text-sm">
+    <summary class="cursor-pointer font-medium">{{ _("Set up the email server") }}</summary>
+    <div class="mt-3 space-y-3 text-muted">
+      <p>{{ _("Set the SMTP host and sender in the environment, then restart the app.") }}</p>
+      <dl class="space-y-2">
+        <div><dt class="break-all font-mono text-xs font-medium text-ink">ASSETBOARD_SMTP_HOST</dt><dd>{{ _("SMTP server hostname") }}</dd></div>
+        <div><dt class="break-all font-mono text-xs font-medium text-ink">ASSETBOARD_SMTP_FROM</dt><dd>{{ _("Sender email address") }}</dd></div>
+        <div><dt class="break-all font-mono text-xs font-medium text-ink">ASSETBOARD_SMTP_PORT · ASSETBOARD_SMTP_SECURITY</dt><dd>{{ _("Port and TLS mode supported by your mail server") }}</dd></div>
+        <div><dt class="break-all font-mono text-xs font-medium text-ink">ASSETBOARD_SMTP_USERNAME · ASSETBOARD_SMTP_PASSWORD_FILE</dt><dd>{{ _("Username and path to the password secret, if authentication is required") }}</dd></div>
+      </dl>
+      <p>{{ _("Send a test email, then enable delivery.") }}</p>
+    </div>
+  </details>
+  {% if not demo_session %}
+  <div class="mt-4 flex flex-wrap items-center gap-2">
+    <form method="post" action="{{ scoped_url(request, 'admin_notification_email') }}#email-notifications">
+      {{ csrf_input() }}
+      <input type="hidden" name="enabled" value="{{ 'off' if email_status.enabled else 'on' }}">
+      <button type="submit" role="switch" aria-checked="{{ 'true' if email_status.enabled else 'false' }}" aria-label="{{ _("Instance email notifications") }}" class="{{ 'btn' if email_status.enabled else 'btn-primary' }}"{% if not email_status.enabled and (not email_status.operator_allowed or not email_status.smtp_available) %} disabled{% endif %}>{{ _("Disable email notifications") if email_status.enabled else _("Enable email notifications") }}</button>
+    </form>
+    <form method="post" action="{{ scoped_url(request, 'admin_notification_test') }}#email-notifications">
+      {{ csrf_input() }}
+      <button type="submit" class="btn"{% if not email_status.operator_allowed or not email_status.smtp_available or not email_status.email_address %} disabled{% endif %}>{{ _("Send test email") }}</button>
+    </form>
+  </div>
+  <p class="mt-2 text-xs text-muted">
+    {% if email_status.email_address %}{{ _("The test goes to your account address (%(address)s).", address=email_status.email_address) }}
+    {% else %}{{ _("Add a valid email address to your account to send a test.") }}{% endif %}
+  </p>
+  {% endif %}
+</section>

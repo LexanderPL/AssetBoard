@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "macros/components.html" import csrf_input with context %}
+{% block title %}{{ _("Open instrument") }} · {{ app_name }}{% endblock %}
+{% block heading %}{{ _("Open instrument") }}{% endblock %}
+{% block content %}
+<section class="panel max-w-xl space-y-4 p-5 sm:p-6" data-alert-instrument-link>
+  <p class="text-sm">{{ _("Open %(instrument)s in the %(workspace)s workspace.", instrument=target.instrument_name, workspace=target.workspace_name) }}</p>
+  <form method="post" action="{{ scoped_url(request, 'notification_open_instrument') }}">
+    {{ csrf_input() }}
+    <input type="hidden" name="workspace_id" value="{{ workspace_id }}">
+    <input type="hidden" name="instrument_id" value="{{ instrument_id }}">
+    <button class="btn-primary" type="submit">{{ _("Switch workspace and open") }}</button>
+  </form>
+</section>
+{% endblock %}

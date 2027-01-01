@@ -8,7 +8,7 @@ import sqlite3
 import subprocess
 import sys
 from dataclasses import replace
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -21,12 +21,10 @@ from assetboard.config import Settings
 from assetboard.db.backup_sqlite import copy_database
 from assetboard.db.engine import create_database_engine
 from assetboard.db.models.identity import User, Workspace
-from assetboard.db.models.notifications import NotificationChannel
 from assetboard.db.models.prices import PriceSourceConfig
 from assetboard.db.models.totp import TotpFactor
 from assetboard.services.backups import create_backup, restore_backup
 from assetboard.services.demo import build_demo_workspace, plan_for_workspace
-from assetboard.services.notifications import encrypt_url
 from assetboard.services.price_sources import encrypt_provider_settings
 from assetboard.services.totp import encrypt_secret as encrypt_totp_secret
 from tests.tenant.workspace_db import workspace_db
@@ -104,22 +102,6 @@ def _add_encrypted_settings(factory: sessionmaker[Session], settings: Settings) 
     with factory.begin() as session:
         workspace = session.scalars(select(Workspace)).one()
         owner = session.scalars(select(User).where(User.email == "owner@example.com")).one()
-        channel_id = uuid4()
-        session.add(
-            NotificationChannel(
-                id=channel_id,
-                workspace_id=workspace.id,
-                user_id=owner.id,
-                name="Drill notification",
-                url_encrypted=encrypt_url(settings, channel_id, NOTIFICATION_URL, NOW),
-                scheme="ntfy",
-                service_name="ntfy",
-                enabled=True,
-                mode="digest",
-                digest_time=time(8, 0),
-                default_lead_days=3,
-            )
-        )
         config_id = uuid4()
         session.add(
             PriceSourceConfig(
@@ -216,7 +198,7 @@ def test_sidecar_backup_restore_passes_read_only_without_leaking_secrets(
         "PASS sqlite integrity_check: ok",
         "PASS sqlite foreign_key_check: 0 violations",
         "PASS alembic revision:",
-        "PASS encrypted settings: 3 rows decrypted",
+        "PASS encrypted settings: 2 rows decrypted",
         "key source: sidecar secret_key file",
         "Opening-balance assumption: AssetBoard has no account-opening-balance table",
         "PASS net-worth opening valuations:",
@@ -280,10 +262,6 @@ def test_unreadable_encrypted_values_fail_nonzero_without_leaking_secrets(
     database = scratch / "assetboard.db"
     with sqlite3.connect(database) as connection:
         connection.execute(
-            "UPDATE notification_channels SET url_encrypted = ?",
-            ("unreadable-token-111",),
-        )
-        connection.execute(
             "UPDATE price_source_configs SET settings_encrypted = ?",
             ("unreadable-token-222",),
         )
@@ -297,7 +275,7 @@ def test_unreadable_encrypted_values_fail_nonzero_without_leaking_secrets(
 
     assert result.returncode != 0
     assert "PASS sqlite integrity_check: ok" in result.stdout
-    assert "FAIL encrypted settings: 3 of 3 rows unreadable" in result.stdout
+    assert "FAIL encrypted settings: 2 of 2 rows unreadable" in result.stdout
     assert "Recovery check FAILED" in result.stdout
     combined = result.stdout + result.stderr
     assert "unreadable-token-" not in combined

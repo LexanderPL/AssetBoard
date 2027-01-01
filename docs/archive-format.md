@@ -122,7 +122,7 @@ A 2.3 archive requires every new file (header only when empty). Format 2.4 (addi
 optional passphrase-encrypted `secrets.json.enc` member. Format 2.5 (additive): adds the optional
 `default_units_per_click` column to `income_sources.csv`; a 2.4 archive reads every source with
 the unit default. A 2.4 archive without secrets restores
-normally with no notification channels or provider keys; an older reader ignores it as an
+normally without provider keys; an older reader ignores it as an
 unknown member. Format 2.6 adds the optional `planned_overpayment_id` column to
 `loan_payments.csv`. Older archives restore all payments as independent. Restore a linked
 payment with a 2.6 or newer reader to preserve reconciliation. A reader that ignores the new
@@ -175,15 +175,12 @@ envelope, itself not secret:
 ```
 
 `data` decrypts with a key derived from the passphrase and salt to a compact JSON payload:
-`notification_channels` (the exporting owner's channels: name, Apprise URL, scheme, service
-name, enabled, mode, digest time, lead days and notification switches) and
-`provider_settings` (provider key and its plain settings, including the API key). The member is listed in the manifest and checksummed like
-every other file.
+`provider_settings` contains each provider's key and settings, including its API key. The
+manifest includes the member and its checksum.
 
-Restore needs the passphrase; a missing or wrong passphrase leaves the workspace untouched.
-Notification-channel ownership is not archived: restored channels belong to the restoring
-owner. Provider settings are re-encrypted with the target instance's secret key. A merge
-ignores the member and reports `secrets_restore_only`.
+Restore requires the passphrase and re-encrypts provider settings with the target instance's
+secret key. The reader counts and skips legacy `notification_channels` entries. A merge skips
+the entire secrets member and reports `secrets_restore_only`.
 
 ## `workspace.json` (restore only)
 

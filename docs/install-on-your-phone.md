@@ -5,7 +5,7 @@ own icon and opens it without the browser's address bar, like a native app. Ther
 mobile app to download, and the app keeps using the same address, account and data.
 
 The app still needs a network connection: the offline page explains that you are offline, but it
-never shows cached financial data. Reminders keep going through the notification channels set up
+never shows cached financial data. Reminders keep going by email if enabled
 in AssetBoard; web push is not used.
 
 ## Before you start

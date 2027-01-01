@@ -43,7 +43,11 @@ COMPOSE_ONLY = {
     "ASSETBOARD_HOST_PORT",
     "ASSETBOARD_IMAGE",
 }
-RETIRED_ENV = "ASSETBOARD_ALLOW_REGISTRATION"
+RETIRED_ENV = {
+    "ASSETBOARD_ALLOW_REGISTRATION",
+    "ASSETBOARD_NOTIFICATION_SCHEMES",
+    "ASSETBOARD_NOTIFICATION_TIMEOUT_SECONDS",
+}
 TEST_ONLY_ENV = {"ASSETBOARD_RUN_BROWSER_TESTS"}
 GAP_IDS = (
     "2.1.1",
@@ -92,7 +96,7 @@ def test_every_setting_named_in_changed_docs_is_a_real_setting_or_file_or_compos
         text = _read(relative)
         for line_number, line in enumerate(text.splitlines(), start=1):
             for name in documented_env_names(line):
-                if name == RETIRED_ENV:
+                if name in RETIRED_ENV:
                     lowered = line.lower()
                     assert any(
                         word in lowered for word in ("removed", "no longer exists", "old")

@@ -1,0 +1,8 @@
+{{ _("Price alert for %(instrument)s", instrument=instrument) }}
+
+{{ _("Target: %(direction)s %(threshold)s", direction=direction, threshold=threshold) }}
+{{ _("Observed price: %(price)s", price=price) }}
+{{ _("Quote date: %(date)s", date=quote_date) }}
+{{ _("Provider: %(provider)s", provider=provider) }}
+
+{{ link }}

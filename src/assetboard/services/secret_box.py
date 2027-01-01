@@ -1,4 +1,4 @@
-"""Bound secret encryption shared by notifications and provider settings (ADR-0019 pattern).
+"""Bound secret encryption for provider settings (ADR-0019 pattern).
 
 A secret is encrypted with Fernet under a purpose-specific subkey of the instance secret and
 bound to the owning row. The binding is part of the plaintext, so a token from one row cannot be
