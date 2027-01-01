@@ -94,7 +94,8 @@ def test_home_shows_owner_links_only_to_owners(owner: OwnerApp) -> None:
     page = owner.client.get("/").text
     assert "data-owner-link" in page
     assert "data-recurring-link" in page
-    assert ">Workspace members</a>" in page
+    assert ">Workspace members</a>" not in page
+    assert "data-manage-members" in owner.client.get("/workspace/settings").text
     owner.set_admin_role("viewer")
     viewer_page = owner.client.get("/").text
     assert "data-owner-link" not in viewer_page
@@ -144,7 +145,7 @@ def test_settings_cards_share_one_column(owner: OwnerApp) -> None:
 
 def test_workspace_members_naming_and_settings_panel(owner: OwnerApp) -> None:
     home = owner.client.get("/").text
-    assert ">Workspace members</a>" in home
+    assert ">Workspace members</a>" not in home
     members = owner.client.get("/workspace/members")
     assert members.status_code == 200
     assert "<title>Workspace members · " in members.text

@@ -124,6 +124,12 @@ def test_the_user_menu_in_a_browser(tmp_path: Path) -> None:
             page.wait_for_url(f"{base}/")
             expect(page.locator("[data-current-workspace]")).to_have_text("Browser Home")
             expect(menu).not_to_have_attribute("open", "")
+            summary.click()
+            menu.get_by_role("link", name="Notifications", exact=True).click()
+            page.wait_for_url(f"{base}/notifications")
+            expect(page.locator("[data-notifications-workspace]")).to_have_text(
+                "Your notifications for Browser Home"
+            )
 
             # Keyboard: Enter on the summary opens it, Tab reaches the items, Escape closes it
             # and returns the focus to the summary.
@@ -157,9 +163,21 @@ def test_the_user_menu_in_a_browser(tmp_path: Path) -> None:
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
                 ), path
+            page.set_viewport_size({"width": 390, "height": 520})
             summary.click()
+            menu_panel = menu.locator("[data-user-menu-panel]")
+            expect(menu_panel).to_have_css("overflow-y", "auto")
+            expect(
+                menu_panel.get_by_role("link", name="Notifications", exact=True)
+            ).to_be_in_viewport()
             panel = _box(page, "[data-user-menu-panel]")
             assert panel["x"] >= 0 and panel["x"] + panel["width"] <= 390
+            assert panel["y"] + panel["height"] <= 520
+            document_scroll = page.evaluate("window.scrollY")
+            assert menu_panel.evaluate("el => el.scrollHeight > el.clientHeight")
+            menu_panel.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+            expect(menu.get_by_role("button", name="Sign out")).to_be_in_viewport()
+            assert page.evaluate("window.scrollY") == document_scroll
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
             )

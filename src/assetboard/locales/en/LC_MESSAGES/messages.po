@@ -5962,31 +5962,31 @@ msgstr ""
 msgid "New workspace"
 msgstr ""
 
-msgid "API tokens"
+msgid "Personal"
 msgstr ""
 
-msgid "Workspace members"
-msgstr ""
-
-msgid "Audit log: workspace"
-msgstr ""
-
-msgid "Leave workspace"
-msgstr ""
-
-msgid "Export and import"
-msgstr ""
-
-msgid "Users"
-msgstr ""
-
-msgid "Audit log: instance"
+msgid "Notifications"
 msgstr ""
 
 msgid "Profile"
 msgstr ""
 
 msgid "Account security"
+msgstr ""
+
+msgid "Current workspace"
+msgstr ""
+
+msgid "Export and import"
+msgstr ""
+
+msgid "Leave workspace"
+msgstr ""
+
+msgid "Instance administration"
+msgstr ""
+
+msgid "Users"
 msgstr ""
 
 msgid "Sign out"
@@ -6132,17 +6132,6 @@ msgstr ""
 msgid "Without JavaScript, moving a page saves the new order immediately."
 msgstr ""
 
-msgid "Notifications"
-msgstr ""
-
-msgid ""
-"Your own reminder channels in this workspace: upcoming and overdue "
-"payments and days worked."
-msgstr ""
-
-msgid "Notification settings"
-msgstr ""
-
 msgid "Sign-in methods"
 msgstr ""
 
@@ -6261,6 +6250,9 @@ msgid "Required only if your account has two-factor authentication enabled."
 msgstr ""
 
 msgid "Back to users"
+msgstr ""
+
+msgid "Audit log"
 msgstr ""
 
 msgid "Who can create workspaces"
@@ -6494,7 +6486,10 @@ msgstr ""
 msgid "You"
 msgstr ""
 
-msgid "Audit log"
+msgid "Audit log: instance"
+msgstr ""
+
+msgid "Audit log: workspace"
 msgstr ""
 
 msgid "Events"
@@ -6656,6 +6651,13 @@ msgid "Two-factor authentication is not enabled."
 msgstr ""
 
 msgid "Manage two-factor authentication"
+msgstr ""
+
+msgid "API tokens"
+msgstr ""
+
+#, python-format
+msgid "Manage your API tokens for %(workspace)s."
 msgstr ""
 
 msgid ""
@@ -12009,6 +12011,10 @@ msgid ""
 "amounts."
 msgstr ""
 
+#, python-format
+msgid "Your notifications for %(workspace)s"
+msgstr ""
+
 msgid ""
 "Reminders for this workspace reach you through Apprise: ntfy, Gotify, "
 "Telegram, email and many other services. Your channels are yours alone; "
@@ -13341,6 +13347,9 @@ msgid "The remaining history for %(instrument)s would oversell on %(date)s."
 msgstr ""
 
 msgid "Confirm rollback"
+msgstr ""
+
+msgid "Workspace members"
 msgstr ""
 
 msgid "Invite"
@@ -16085,5 +16094,14 @@ msgstr ""
 #~ "rest of your expenses inflates; an "
 #~ "ignored loan stays in your entered "
 #~ "expenses and inflates with them."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Your own reminder channels in this "
+#~ "workspace: upcoming and overdue payments "
+#~ "and days worked."
+#~ msgstr ""
+
+#~ msgid "Notification settings"
 #~ msgstr ""
 

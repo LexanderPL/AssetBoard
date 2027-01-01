@@ -166,7 +166,7 @@ occurrence.
 
 ## Reminders
 
-Open **Notifications** from your **Profile** (owners also find it in **Workspace settings**) to
+Open **Notifications** directly from the account menu to
 get reminders on your phone or by email. Add a channel with an
 [Apprise](https://github.com/caronc/apprise) URL, for
 example `ntfys://ntfy.sh/your-topic` for ntfy, `gotifys://gotify.example.com/token` for Gotify,

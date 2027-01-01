@@ -66,8 +66,7 @@ def test_create_mask_test_send_edit_and_delete(owner):
     assert "No notification channels yet." in page.text
     assert "data-no-channels" in page.text and "data-empty-state" in page.text
     assert "Include amounts" in page.text and "pass through the service you choose" in page.text
-    # Not in the account menu any more: in Workspace settings (owners) and on the Profile page.
-    assert "data-notifications-link" not in page.text
+    assert 'data-notifications-link aria-current="page"' in page.text
 
     created = owner.post("/notifications", channel_form())
     assert created.status_code == 303 and created.headers["location"].endswith("notice=created")
@@ -178,15 +177,13 @@ def test_the_page_is_translated(owner):
     assert "Powiadomienia" in page and "Nowy kanał" in page and "Dołączaj kwoty" in page
 
 
-def test_notifications_are_linked_from_the_profile_only(owner):
+def test_every_member_can_open_notifications_from_the_account_menu(owner):
     settings = owner.client.get("/workspace/settings").text
     assert "data-settings-notifications" not in settings
-    assert 'href="/notifications" data-notifications-link' not in settings
-    assert 'href="/notifications" data-notifications-link' in owner.client.get("/account").text
-    # Editors and viewers keep their own channels: the Profile page links them.
-    for role in ("editor", "viewer"):
+    assert settings.count("data-notifications-link") == 1
+    for role in ("owner", "editor", "viewer"):
         owner.set_admin_role(role)
-        assert owner.client.get("/workspace/settings").status_code == 403
         profile = owner.client.get("/account").text
-        assert 'href="/notifications" data-notifications-link' in profile
+        assert profile.count('href="/notifications" data-notifications-link') == 1
+        assert "data-profile-notifications" not in profile
         assert owner.client.get("/notifications").status_code == 200
