@@ -1,5 +1,4 @@
-"""Notification channels in Chromium (F3.6): add a channel, see only the masked URL, send a test
-message to a fake notifier, edit and delete it (confirmation dialog). No CSP violations."""
+"""Confirm the shared price-alert editor works in Chromium without CSP violations."""
 
 from __future__ import annotations
 
@@ -15,8 +14,9 @@ from playwright.sync_api import expect, sync_playwright
 
 from assetboard.app import create_app
 from assetboard.config import Settings
+from assetboard.db.migrate import upgrade_database
 from assetboard.services.auth import run_initial_setup
-from tests.fake_notifier import FakeNotifier
+from tests.web.test_notification_routes import seed_priced_instrument
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("ASSETBOARD_RUN_BROWSER_TESTS") != "1",
@@ -24,7 +24,6 @@ pytestmark = pytest.mark.skipif(
 )
 
 PASSWORD = "Correct Horse Battery!"
-URL = "ntfys://ntfy.example.com/browser-secret-topic"
 VIOLATION_RECORDER = """
 window.__cspViolations = [];
 document.addEventListener("securitypolicyviolation", (event) => {
@@ -33,17 +32,15 @@ document.addEventListener("securitypolicyviolation", (event) => {
 """
 
 
-def test_notification_channels_in_a_browser(tmp_path: Path) -> None:
-    notifier = FakeNotifier()
-    app = create_app(
-        Settings(
-            _env_file=None,
-            data_dir=tmp_path,
-            database_url=f"sqlite:///{tmp_path / 'browser.db'}",
-            secret_key="test-key-5d364b22dfd4d0ff6f63873",
-        ),
-        notifier=notifier,
+def test_price_alert_editor_in_a_browser(tmp_path: Path) -> None:
+    settings = Settings(
+        _env_file=None,
+        data_dir=tmp_path,
+        database_url=f"sqlite:///{tmp_path / 'browser.db'}",
+        secret_key="test-key-5d364b22dfd4d0ff6f63873",
     )
+    upgrade_database(settings)
+    app = create_app(settings)
     listener = socket.socket()
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind(("127.0.0.1", 0))
@@ -58,7 +55,7 @@ def test_notification_channels_in_a_browser(tmp_path: Path) -> None:
 
     try:
         assert server.started
-        run_initial_setup(
+        _, workspace = run_initial_setup(
             app.state.session_factory,
             email="admin@example.com",
             display_name="Browser Admin",
@@ -67,6 +64,7 @@ def test_notification_channels_in_a_browser(tmp_path: Path) -> None:
             settings=app.state.settings,
             clock=app.state.clock,
         )
+        instrument_id = seed_priced_instrument(app, workspace.id)
         base = f"http://127.0.0.1:{port}"
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
@@ -79,46 +77,31 @@ def test_notification_channels_in_a_browser(tmp_path: Path) -> None:
             page.get_by_role("button", name="Sign in").click()
             page.wait_for_url(f"{base}/")
 
-            page.goto(f"{base}/notifications", wait_until="networkidle")
-            expect(page.locator("[data-no-channels]")).to_be_visible()
-            dialog = page.locator("#channel-dialog")
-            expect(dialog).to_be_hidden()
-            page.locator("[data-new-channel-open]").click()
-            expect(dialog).to_be_visible()
-            form = dialog.locator("[data-new-channel]")
-            form.get_by_label("Name").fill("Phone")
-            form.get_by_label("Apprise URL").fill(URL)
-            form.get_by_label("Daily at").fill("07:15")
-            # A hidden required field must not block submission. Clear the values, hide both,
-            # and let the server use its defaults / keep the posted value.
-            form.get_by_label("Daily at").fill("")
-            form.get_by_label("Delivery").select_option("per_item")
-            expect(form.get_by_label("Daily at")).to_be_hidden()
-            form.get_by_label("Remind days before the due date").fill("90")
-            form.get_by_label("Items due soon").uncheck()
-            expect(form.get_by_label("Remind days before the due date")).to_be_hidden()
-            form.get_by_role("button", name="Add channel").click()
-            expect(page.locator("#toast-container [data-toast]")).to_be_visible()
-            expect(page.locator("[data-masked-url]")).to_have_text("ntfys://••••••")
-            assert "browser-secret-topic" not in page.content()
+            page.goto(f"{base}/investments/instruments/{instrument_id}", wait_until="networkidle")
+            page.locator("[data-instrument-price-alert]").click()
+            form = page.locator("[data-alert-editor]")
+            expect(form).to_be_visible()
+            expect(form.get_by_label("Instrument")).to_have_value(str(instrument_id))
+            expect(form.locator("#alert-quote")).to_contain_text("384.12 PLN")
+            form.get_by_label("Price threshold").fill("390.25")
+            form.get_by_label("Every crossing").check()
+            form.get_by_role("button", name="Create price alert").click()
+            alert = page.locator("[data-alert-id]")
+            expect(alert).to_contain_text("Rises to or above 390.25 PLN")
+            expect(alert).to_contain_text("Every crossing")
 
-            page.locator("[data-send-test]").click()
-            expect(page.locator("#toast-container [data-toast]")).to_contain_text(
-                "Test message sent"
+            alert.get_by_role("link", name="Edit").click()
+            expect(form.get_by_label("Price threshold")).to_have_value("390.25")
+            form.get_by_label("Price threshold").fill("399.25")
+            form.get_by_role("button", name="Save price alert").click()
+            expect(alert).to_contain_text("Rises to or above 399.25 PLN")
+
+            alert.get_by_role("button", name="Delete").click()
+            expect(page.locator("#confirm-dialog")).to_contain_text(
+                "Delete the price alert for XAU?"
             )
-            assert [message.url for message in notifier.sent] == [URL]
-
-            channel = page.locator("[data-channel]")
-            channel.locator("summary").click()
-            channel.get_by_label("Name").fill("Phone 2")
-            channel.get_by_role("button", name="Save channel").click()
-            expect(page.locator("[data-channel] h2")).to_have_text("Phone 2")
-
-            page.locator("[data-channel]").get_by_role("button", name="Delete").click()
-            confirm = page.locator("#confirm-dialog")
-            expect(confirm).to_contain_text("Delete the channel Phone 2?")
             page.get_by_role("button", name="Continue").click()
-            expect(page.locator("[data-no-channels]")).to_be_visible()
+            expect(page.locator("[data-no-price-alerts]")).to_be_visible()
             assert page.evaluate("window.__cspViolations") == []
             browser.close()
     finally:

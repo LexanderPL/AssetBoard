@@ -34,6 +34,7 @@ from assetboard.db.repositories import (
 from assetboard.db.repositories.base import WorkspaceScope
 from assetboard.db.repositories.scheduled import RecurringWorkspaceReader
 from assetboard.domain.holdings import compute_holdings
+from assetboard.domain.price_alerts import AlertQuote
 from assetboard.domain.prices import (
     FxProvider,
     PriceProvider,
@@ -63,6 +64,7 @@ from assetboard.services.context import (
     require_role_now,
 )
 from assetboard.services.holding_rows import cost_basis_method, holding_transaction
+from assetboard.services.price_alerts import latest_target_ids, record_latest_quote
 from assetboard.services.price_sources import provider_settings
 from assetboard.services.providers.transport import (
     ProviderPayloadError,
@@ -124,6 +126,7 @@ class _Targets:
     base_currency: str
     timezone: str
     price_targets: list[_InstrumentTarget]
+    history_targets: list[_InstrumentTarget]
     fx_currencies: set[str]
     first_transaction_dates: dict[UUID, date]
     currency_first_dates: dict[str, date]
@@ -175,6 +178,7 @@ def refresh_provider(
                 scope,
                 provider_key,
                 _parse_fx_backfilled(config.fx_backfilled if config is not None else None),
+                runtime,
             )
             if enabled
             else None
@@ -235,7 +239,7 @@ def refresh_provider(
                 options,
             )
         if mode == "full":
-            if prices_ok and targets.price_targets and hasattr(provider, "fetch_history"):
+            if prices_ok and targets.history_targets and hasattr(provider, "fetch_history"):
                 _backfill_prices(
                     factory,
                     scope,
@@ -505,6 +509,7 @@ def _targets(
     scope: WorkspaceScope,
     provider_key: str,
     fx_backfilled: dict[str, date],
+    runtime: ProviderRuntime,
 ) -> _Targets:
     workspace = CurrentWorkspaceRepository(session, scope).get()
     instruments = [
@@ -539,6 +544,7 @@ def _targets(
         previous = currency_first_dates.get(row.quote_currency)
         if previous is None or first < previous:
             currency_first_dates[row.quote_currency] = first
+    alert_targets = latest_target_ids(session, scope, provider_key, runtime.settings)
     price_targets = [
         _InstrumentTarget(
             id=row.id,
@@ -550,15 +556,18 @@ def _targets(
             provider_backfilled_at=row.provider_backfilled_at,
         )
         for row in instruments
-        if row.id in held
+        if (row.id in held or row.id in alert_targets)
         and row.provider_key == provider_key
         and row.valuation_source == "provider"
         and row.type != "currency"
     ]
+    # Preserve the previous quota order for held positions before adding alert-only tickers.
+    price_targets.sort(key=lambda target: target.id not in held)
     return _Targets(
         base_currency=base,
         timezone=workspace.timezone,
         price_targets=price_targets,
+        history_targets=[target for target in price_targets if target.id in held],
         fx_currencies=fx_currencies,
         first_transaction_dates=first_dates,
         currency_first_dates=currency_first_dates,
@@ -678,6 +687,7 @@ def _refresh_latest_prices(
             run.errors += 1
             return False
         points: list[tuple[UUID, date, Decimal, str]] = []
+        latest: dict[UUID, tuple[_InstrumentTarget, date]] = {}
         for target, symbol in rows:
             quote = quotes.get(symbol)
             if quote is None:
@@ -711,9 +721,10 @@ def _refresh_latest_prices(
                 run.errors += 1
                 continue
             points.append((target.id, day, price, provider_key))
+            latest[target.id] = (target, quote.date)
         if points:
             try:
-                _upsert_prices(factory, scope, points)
+                _upsert_prices(factory, scope, points, latest=latest, runtime=runtime)
             except (IntegrityError, ProviderTransportError):
                 _record_error(
                     factory,
@@ -775,6 +786,7 @@ def _refresh_quota_latest(
             continue
         groups.setdefault((symbol, target.quote_currency.upper()), []).append(target)
     points: list[tuple[UUID, date, Decimal, str]] = []
+    latest: dict[UUID, tuple[_InstrumentTarget, date]] = {}
     ordered = list(groups.items())
     for index, ((symbol, quote_currency), group) in enumerate(ordered):
         if not _reserve_quota(factory, scope, provider_key, today_utc):
@@ -854,9 +866,10 @@ def _refresh_quota_latest(
                 run.errors += 1
                 continue
             points.append((target.id, day, price, provider_key))
+            latest[target.id] = (target, quote.date)
     if points:
         try:
-            _upsert_prices(factory, scope, points)
+            _upsert_prices(factory, scope, points, latest=latest, runtime=runtime)
         except (IntegrityError, ProviderTransportError):
             _record_error(
                 factory,
@@ -1013,7 +1026,7 @@ def _backfill_prices(
     options: Mapping[str, str],
 ) -> None:
     today_utc = runtime.clock.today("UTC")
-    for target in targets.price_targets:
+    for target in targets.history_targets:
         if target.provider_backfilled_at is not None:
             continue
         first = targets.first_transaction_dates.get(target.id)
@@ -1336,11 +1349,42 @@ def _upsert_prices(
     rows: Sequence[tuple[UUID, date, Decimal, str]],
     *,
     overwrite: bool = True,
+    latest: Mapping[UUID, tuple[_InstrumentTarget, date]] | None = None,
+    runtime: ProviderRuntime | None = None,
 ) -> None:
     def write(session: Session) -> None:
-        CurrentWorkspaceRepository(session, scope).lock(exclusive=False)
+        workspace = CurrentWorkspaceRepository(session, scope)
+        workspace.lock(exclusive=False)
         repository = PricePointRepository(session, scope)
-        for instrument_id, day, price, provider_key in rows:
+        instruments = InstrumentRepository(session, scope)
+        today = runtime.clock.today(workspace.get().timezone) if runtime is not None else None
+        now = runtime.clock.now() if runtime is not None else None
+        enabled_providers = (
+            {
+                row.provider_key
+                for row in PriceSourceConfigRepository(session, scope).list()
+                if row.enabled
+            }
+            if latest is not None
+            else set()
+        )
+        # The fixed lock order lets simultaneous refreshes and instrument edits serialize safely.
+        for instrument_id, day, price, provider_key in sorted(rows):
+            instrument = None
+            if latest is not None:
+                target, _ = latest[instrument_id]
+                instrument = instruments.get_for_update(instrument_id)
+                if (
+                    instrument is None
+                    or instrument.archived_at is not None
+                    or instrument.valuation_source != "provider"
+                    or instrument.provider_key != provider_key
+                    or instrument.provider_symbol != target.provider_symbol
+                    or instrument.quote_currency != target.quote_currency
+                    or instrument.unit_label != target.unit_label
+                    or instrument.type != target.type
+                ):
+                    continue
             existing = repository.provider_on(instrument_id, day)
             if existing is None:
                 repository.create(
@@ -1353,6 +1397,18 @@ def _upsert_prices(
             elif overwrite:
                 existing.price = price
                 existing.provider_key = provider_key
+            if latest is not None and instrument is not None and provider_key in enabled_providers:
+                assert runtime is not None and today is not None and now is not None
+                _, observed_on = latest[instrument_id]
+                record_latest_quote(
+                    session,
+                    scope,
+                    instrument,
+                    AlertQuote(observed_on, price),
+                    today=today,
+                    now=now,
+                    settings=runtime.settings,
+                )
         session.flush()
 
     try:

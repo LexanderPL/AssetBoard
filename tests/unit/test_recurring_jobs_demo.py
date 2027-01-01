@@ -12,7 +12,7 @@ from assetboard.config import Settings
 from assetboard.db.models.identity import Workspace
 from assetboard.db.repositories.scheduled import RecurringWorkspaceReader
 from assetboard.recurring_jobs import RecurringJobs
-from tests.fake_notifier import FakeNotifier
+from tests.conftest import FakeMailer
 from tests.tenant.workspace_db import workspace_db
 
 
@@ -74,12 +74,16 @@ def test_the_reminder_tick_skips_the_demo_workspace(db, monkeypatch):
     demo_id = _add_demo_workspace(db)
     called: list[object] = []
 
-    def fake_run(_factory, scope, _clock, _settings, notifier, *, out_of_time):
+    def fake_run(_factory, scope, _clock, _settings, mailer, *, out_of_time):
         called.append(scope.workspace.id)
 
     monkeypatch.setattr("assetboard.recurring_jobs.run_notifications", fake_run)
     jobs = RecurringJobs(
-        db.factory, Settings(_env_file=None), lambda: db.clock, Mock(), notifier=FakeNotifier
+        db.factory,
+        Settings(_env_file=None),
+        lambda: db.clock,
+        Mock(),
+        notification_mailer=FakeMailer(),
     )
     jobs.reconcile()
     assert demo_id not in jobs.zones

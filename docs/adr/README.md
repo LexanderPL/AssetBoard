@@ -27,7 +27,7 @@ The decisions below are accepted unless noted otherwise.
 | [0018](0018-recurring-items.md) | Structured recurrence and in-process generation | Accepted |
 | [0019](0019-local-totp.md) | Local TOTP and workspace enforcement | Accepted |
 | [0020](0020-hard-workspace-deletion.md) | Hard workspace deletion | Accepted |
-| [0021](0021-notifications.md) | Reminders through Apprise channels | Accepted |
+| [0021](0021-notifications.md) | Reminders through Apprise channels | Superseded by [ADR-0029](0029-email-notifications.md) |
 | [0022](0022-tax-kinds-and-payment-schedule.md) | Tax kinds and payment schedule | Accepted |
 | [0023](0023-opt-in-update-check.md) | Opt-in update check | Accepted |
 | [0024](0024-price-providers.md) | Price and FX providers | Accepted |
@@ -35,6 +35,7 @@ The decisions below are accepted unless noted otherwise.
 | [0026](0026-fire-real-return-coverage.md) | FIRE real-return coverage and exact nominal compounding | Accepted |
 | [0027](0027-fire-horizon-rule.md) | Optional horizon-based FIRE independence rule | Accepted |
 | [0028](0028-fire-fixed-loan-payments.md) | Separate fixed loan payments from inflation in FIRE projections | Accepted |
+| [0029](0029-email-notifications.md) | Workspace notifications through instance SMTP | Accepted |
 
 New records should use [the ADR template](template.md), the next available number, and include
 Context, Decision, and Consequences sections.

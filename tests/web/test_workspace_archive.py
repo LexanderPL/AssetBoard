@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from datetime import date, time, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from io import BytesIO
 from typing import Any
@@ -17,7 +17,7 @@ from assetboard.db.models.identity import AuditEvent, Workspace
 from assetboard.db.models.import_batch import ImportBatch
 from assetboard.db.models.investments import AssetClass, Instrument, InvestmentTransaction
 from assetboard.db.models.ledger import BudgetLine, Category, MonthState, Transaction
-from assetboard.db.models.notifications import NotificationChannel
+from assetboard.db.models.prices import PriceSourceConfig
 from assetboard.db.repositories import (
     BudgetLineRepository,
     CategoryRepository,
@@ -46,7 +46,7 @@ from assetboard.services.imports import (
     cleanup_expired_imports,
     report_message,
 )
-from assetboard.services.notifications import encrypt_url
+from assetboard.services.price_sources import encrypt_provider_settings
 from tests.conftest import OwnerApp
 from tests.tenant.harness import context_for
 
@@ -266,26 +266,22 @@ def _install(owner: OwnerApp, adapter: ImportAdapter | None = None) -> TrivialIm
 
 def test_owner_can_include_an_encrypted_secrets_member(owner: OwnerApp) -> None:
     settings = owner.app.state.settings
-    channel_id = uuid4()
+    config_id = uuid4()
     with owner.db() as session, session.begin():
         session.add(
-            NotificationChannel(
-                id=channel_id,
+            PriceSourceConfig(
+                id=config_id,
                 workspace_id=owner.home_id,
-                user_id=owner.admin_id,
-                name="Phone",
-                url_encrypted=encrypt_url(
+                provider_key="eodhd",
+                enabled=True,
+                settings_encrypted=encrypt_provider_settings(
                     settings,
-                    channel_id,
-                    "discord://webhook/secret-token",
+                    config_id,
+                    "eodhd",
+                    {"api_key": "synthetic-secret-token"},
                     owner.app.state.clock.now(),
                 ),
-                scheme="discord",
-                service_name="Discord",
-                enabled=True,
-                mode="digest",
-                digest_time=time(8, 0),
-                default_lead_days=3,
+                daily_call_budget=20,
             )
         )
     passphrase = "correct horse battery staple"
@@ -299,7 +295,7 @@ def test_owner_can_include_an_encrypted_secrets_member(owner: OwnerApp) -> None:
         token_from="/workspace/data",
     )
     assert response.status_code == 200
-    assert b"discord://webhook/secret-token" not in response.content
+    assert b"synthetic-secret-token" not in response.content
     parsed, errors = parse_archive(response.content)
     assert errors == () and parsed is not None
     assert parsed.secrets is not None
@@ -438,7 +434,6 @@ def test_editor_can_download_and_audit_workspace_archive(owner: OwnerApp) -> Non
             "fire_legacy_scenarios_skipped",
             "fire_plan_zeroed_fields",
             "secrets_included",
-            "notification_channels_in_secrets",
             "provider_settings_in_secrets",
             "secrets_skipped",
         }

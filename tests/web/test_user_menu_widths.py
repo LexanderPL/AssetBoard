@@ -19,7 +19,7 @@ PAGES = [
     ("/audit?scope=workspace", "data-audit-filters"),
     ("/audit?scope=instance", "data-audit-filters"),
     ("/workspace/data", 'id="import-upload"'),
-    ("/notifications", "data-new-channel-open"),
+    ("/notifications", "data-notification-email"),
     ("/account", "data-profile-form"),
     ("/account/password", "data-account-totp"),
     ("/admin/users", "data-users"),

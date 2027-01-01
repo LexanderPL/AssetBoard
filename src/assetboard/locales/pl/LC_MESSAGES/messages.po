@@ -79,6 +79,13 @@ msgstr ""
 "kluczem; upewnij się, że to klucz, którym wykonano kopię zapasową."
 
 msgid ""
+"Queued notification emails were held for review because they may already "
+"have arrived."
+msgstr ""
+"Wstrzymano wiadomości z kolejki do sprawdzenia, ponieważ mogły już "
+"dotrzeć."
+
+msgid ""
 "The previous database could not be verified; a raw copy was saved as the "
 "pre-restore backup. Check it before relying on it."
 msgstr ""
@@ -2561,6 +2568,18 @@ msgid "Test email from %(app)s"
 msgstr "Testowy e-mail z %(app)s"
 
 #, python-format
+msgid "Confirm your notification email for %(app)s"
+msgstr "Potwierdź adres e-mail do powiadomień z %(app)s"
+
+#, python-format
+msgid "Notification from %(app)s"
+msgstr "Powiadomienie z %(app)s"
+
+#, python-format
+msgid "Price alert from %(app)s"
+msgstr "Alert cenowy z %(app)s"
+
+#, python-format
 msgid "Enter days worked for %(month)s for %(name)s."
 msgstr ""
 "Wprowadź liczbę przepracowanych dni w miesiącu %(month)s dla źródła "
@@ -2609,6 +2628,12 @@ msgid ""
 msgstr ""
 "To wiadomość testowa z %(app)s. Przypomnienia będą przychodzić na ten "
 "kanał."
+
+msgid "at or above"
+msgstr "na poziomie lub powyżej"
+
+msgid "at or below"
+msgstr "na poziomie lub poniżej"
 
 msgid "Asset class"
 msgstr "Klasa aktywów"
@@ -2844,6 +2869,24 @@ msgstr ""
 msgid "Choose a value for each setting."
 msgstr "Wybierz wartość każdego ustawienia."
 
+msgid "The server configuration has turned off notifications."
+msgstr "Konfiguracja serwera wyłącza powiadomienia."
+
+msgid "Configure SMTP before sending a test email."
+msgstr "Skonfiguruj SMTP przed wysłaniem wiadomości testowej."
+
+msgid "Add a valid email address to your account."
+msgstr "Dodaj prawidłowy adres e-mail do konta."
+
+msgid "Too many test emails. Try again in a few minutes."
+msgstr "Zbyt wiele wiadomości testowych. Spróbuj ponownie za kilka minut."
+
+msgid "The email server did not accept the test. Check the SMTP configuration."
+msgstr "Serwer pocztowy odrzucił wiadomość testową. Sprawdź konfigurację SMTP."
+
+msgid "Not available in the demo workspace."
+msgstr "Niedostępne w obszarze demonstracyjnym."
+
 msgid "Backup created."
 msgstr "Utworzono kopię zapasową."
 
@@ -2899,6 +2942,15 @@ msgstr ""
 
 msgid "This account changed. Reload the page and try again."
 msgstr "To konto się zmieniło. Odśwież stronę i spróbuj ponownie."
+
+msgid "Email notification settings could not be saved."
+msgstr "Nie udało się zapisać ustawień powiadomień e-mail."
+
+msgid "Settings saved."
+msgstr "Zapisano ustawienia."
+
+msgid "The email server accepted the test email."
+msgstr "Serwer pocztowy przyjął wiadomość testową."
 
 msgid "Command line"
 msgstr "Wiersz poleceń"
@@ -5358,19 +5410,8 @@ msgstr "Zobowiązania stanowią %(rate)s aktywów; zielona część to majątek 
 msgid "Liabilities are %(rate)s of assets; they exceed assets by %(amount)s."
 msgstr "Zobowiązania stanowią %(rate)s aktywów; przekraczają aktywa o %(amount)s."
 
-msgid "Enter a name of up to 100 characters."
-msgstr "Podaj nazwę o długości do 100 znaków."
-
-msgid "Enter one valid Apprise URL, such as ntfys://ntfy.sh/your-topic."
-msgstr ""
-"Podaj jeden prawidłowy adres URL Apprise, na przykład ntfys://ntfy.sh"
-"/twoj-temat."
-
-msgid "This kind of URL is not allowed on this server."
-msgstr "Ten rodzaj adresu URL jest niedozwolony na tym serwerze."
-
-msgid "Choose one digest a day or one message per reminder."
-msgstr "Wybierz jedno podsumowanie dziennie albo jedną wiadomość na przypomnienie."
+msgid "Choose one of the available delivery options."
+msgstr "Wybierz jedną z dostępnych opcji wysyłki."
 
 msgid "Enter a number of days from 0 to 60."
 msgstr "Podaj liczbę dni od 0 do 60."
@@ -5378,52 +5419,56 @@ msgstr "Podaj liczbę dni od 0 do 60."
 msgid "Enter a time such as 08:00."
 msgstr "Podaj godzinę, na przykład 08:00."
 
-msgid "You have reached the limit of 10 channels in this workspace."
-msgstr "Osiągnięto limit 10 kanałów w tym obszarze roboczym."
-
-msgid "Too many test messages. Try again in a few minutes."
-msgstr "Zbyt wiele wiadomości testowych. Spróbuj ponownie za kilka minut."
+msgid "Too many email requests. Try again in a few minutes."
+msgstr "Zbyt wiele prób wysłania wiadomości. Spróbuj ponownie za kilka minut."
 
 msgid "The administrator has turned notifications off on this server."
 msgstr "Administrator wyłączył powiadomienia na tym serwerze."
 
-msgid ""
-"The saved URL can no longer be read (the server's secret key changed). "
-"Enter the URL again."
-msgstr ""
-"Zapisanego adresu URL nie da się już odczytać (zmienił się tajny klucz "
-"serwera). Podaj adres URL ponownie."
+msgid "An administrator needs to configure the email server first."
+msgstr "Administrator musi najpierw skonfigurować serwer pocztowy."
 
-msgid "The service did not answer in time."
-msgstr "Usługa nie odpowiedziała na czas."
+msgid "Email delivery is paused. Check the email setup above."
+msgstr "Wysyłka wiadomości jest wstrzymana. Sprawdź powyższe ustawienia poczty."
 
-msgid "The service refused the message or could not be reached."
-msgstr "Usługa odrzuciła wiadomość albo nie udało się z nią połączyć."
+msgid "Check the delivery options and try again."
+msgstr "Sprawdź opcje wysyłki i spróbuj ponownie."
 
-msgid "The daily run ran out of time; the next daily run retries it."
-msgstr ""
-"Dzienne uruchomienie nie zdążyło; następne dzienne uruchomienie ponowi "
-"wysyłkę."
+msgid "Enter a positive price within the supported precision."
+msgstr "Podaj dodatnią cenę z obsługiwaną dokładnością."
 
-msgid "The last delivery was interrupted; the next daily run retries it."
-msgstr ""
-"Ostatnie doręczenie zostało przerwane; następne codzienne uruchomienie "
-"ponowi próbę."
+msgid "Choose which direction the price should cross the threshold."
+msgstr "Wybierz kierunek przekroczenia progu ceny."
 
-msgid "The channel could not be saved. Check the form and try again."
-msgstr "Nie udało się zapisać kanału. Sprawdź formularz i spróbuj ponownie."
+msgid "Choose an active instrument with an available price provider."
+msgstr "Wybierz aktywny instrument z dostępnym dostawcą notowań."
 
-msgid "Channel saved. Send a test message to check it."
-msgstr "Zapisano kanał. Wyślij wiadomość testową, aby go sprawdzić."
+msgid "This alert has no delivery to retry."
+msgstr "Dla tego alertu nie ma wiadomości do ponownego wysłania."
 
-msgid "Channel saved."
-msgstr "Zapisano kanał."
+msgid "The change could not be saved. Check the form and try again."
+msgstr "Nie udało się zapisać zmiany. Sprawdź formularz i spróbuj ponownie."
 
-msgid "Channel deleted."
-msgstr "Usunięto kanał."
+msgid "Confirmation email requested. Check your inbox."
+msgstr "Zlecono wysłanie wiadomości z potwierdzeniem. Sprawdź skrzynkę odbiorczą."
 
-msgid "Test message sent. Check your device."
-msgstr "Wysłano wiadomość testową. Sprawdź swoje urządzenie."
+msgid "Price alert created."
+msgstr "Utworzono alert cenowy."
+
+msgid "Price alert updated."
+msgstr "Zaktualizowano alert cenowy."
+
+msgid "Price alert paused."
+msgstr "Wstrzymano alert cenowy."
+
+msgid "Price alert resumed."
+msgstr "Wznowiono alert cenowy."
+
+msgid "Price alert delivery queued again."
+msgstr "Ponownie dodano wiadomość z alertem do kolejki."
+
+msgid "Price alert deleted."
+msgstr "Usunięto alert cenowy."
 
 msgid "Due soon"
 msgstr "Wkrótce termin"
@@ -5434,14 +5479,56 @@ msgstr "Zaległe"
 msgid "Work log"
 msgstr "Dziennik pracy"
 
+msgid "Reminder"
+msgstr "Przypomnienie"
+
+msgid "Price alert"
+msgstr "Alert cenowy"
+
+msgid "Address confirmation"
+msgstr "Potwierdzenie adresu"
+
+msgid "Queued"
+msgstr "W kolejce"
+
 msgid "Sent"
 msgstr "Wysłano"
 
 msgid "Failed"
 msgstr "Niepowodzenie"
 
+msgid "Waiting to retry"
+msgstr "Oczekuje na ponowną próbę"
+
 msgid "Sending"
 msgstr "Wysyłanie"
+
+msgid "Delivery uncertain"
+msgstr "Nieznany wynik wysyłki"
+
+msgid "Cancelled"
+msgstr "Anulowano"
+
+msgid "Watching for a crossing"
+msgstr "Oczekuje na osiągnięcie progu"
+
+msgid "Waiting for the next crossing"
+msgstr "Oczekuje na ponowne osiągnięcie progu"
+
+msgid "Waiting for the first quote"
+msgstr "Oczekuje na pierwsze notowanie"
+
+msgid "Paused"
+msgstr "Wstrzymany"
+
+msgid "Needs review"
+msgstr "Do sprawdzenia"
+
+msgid "Suspended"
+msgstr "Zawieszony"
+
+msgid "Completed"
+msgstr "Ukończona"
 
 msgid ""
 "This sign-in expired, or another sign-in was started in a different tab. "
@@ -6577,9 +6664,6 @@ msgstr "Przejdź do dostawcy %(provider)s"
 msgid "Your details"
 msgstr "Twoje dane"
 
-msgid "Not available in the demo workspace."
-msgstr "Niedostępne w obszarze demonstracyjnym."
-
 msgid "Display name"
 msgstr "Wyświetlana nazwa"
 
@@ -6787,6 +6871,70 @@ msgstr "Obszar roboczy"
 msgid "Switch"
 msgstr "Przełącz"
 
+msgid "Email notifications"
+msgstr "Powiadomienia e-mail"
+
+msgid "Disabled by server configuration"
+msgstr "Wyłączone przez konfigurację serwera"
+
+msgid "SMTP configured"
+msgstr "SMTP skonfigurowane"
+
+msgid "SMTP needs setup"
+msgstr "SMTP wymaga konfiguracji"
+
+msgid ""
+"Enable email reminders and price alerts for members who opt in. Password "
+"resets and registration emails have their own settings."
+msgstr ""
+"Włącz przypomnienia i alerty cenowe dla osób, które wyrażą zgodę. "
+"Wiadomości dotyczące rejestracji i resetowania hasła mają osobne "
+"ustawienia."
+
+msgid "Set up the email server"
+msgstr "Skonfiguruj serwer pocztowy"
+
+msgid "Set the SMTP host and sender in the environment, then restart the app."
+msgstr ""
+"Ustaw host SMTP i adres nadawcy w zmiennych środowiskowych, a następnie "
+"uruchom aplikację ponownie."
+
+msgid "SMTP server hostname"
+msgstr "Nazwa hosta serwera SMTP"
+
+msgid "Sender email address"
+msgstr "Adres e-mail nadawcy"
+
+msgid "Port and TLS mode supported by your mail server"
+msgstr "Port i tryb TLS obsługiwane przez serwer pocztowy"
+
+msgid "Username and path to the password secret, if authentication is required"
+msgstr ""
+"Nazwa użytkownika i ścieżka do pliku z hasłem, jeśli serwer wymaga "
+"logowania"
+
+msgid "Send a test email, then enable delivery."
+msgstr "Wyślij wiadomość testową, a następnie włącz wysyłkę."
+
+msgid "Instance email notifications"
+msgstr "Powiadomienia e-mail w instancji"
+
+msgid "Disable email notifications"
+msgstr "Wyłącz powiadomienia e-mail"
+
+msgid "Enable email notifications"
+msgstr "Włącz powiadomienia e-mail"
+
+msgid "Send test email"
+msgstr "Wyślij wiadomość testową"
+
+#, python-format
+msgid "The test goes to your account address (%(address)s)."
+msgstr "Wiadomość testowa trafi na adres przypisany do konta (%(address)s)."
+
+msgid "Add a valid email address to your account to send a test."
+msgstr "Dodaj prawidłowy adres e-mail do konta, aby wysłać wiadomość testową."
+
 #, python-format
 msgid "File: %(name)s"
 msgstr "Plik: %(name)s"
@@ -6924,9 +7072,6 @@ msgstr "Ręczna"
 
 msgid "Pre-restore"
 msgstr "Sprzed przywrócenia"
-
-msgid "Completed"
-msgstr "Ukończona"
 
 msgid "Running"
 msgstr "W toku"
@@ -7578,6 +7723,13 @@ msgstr ""
 "Brak zaległych pozycji i pozycji z terminem w ciągu kolejnych %(days)d "
 "dni."
 
+#, python-format
+msgid "Confirm this address to receive notifications from %(app)s."
+msgstr "Potwierdź ten adres, aby otrzymywać powiadomienia z %(app)s."
+
+msgid "If you did not request this confirmation, you can ignore this message."
+msgstr "Jeśli nie proszono o potwierdzenie, możesz zignorować tę wiadomość."
+
 msgid "Hello,"
 msgstr "Dzień dobry,"
 
@@ -7616,6 +7768,26 @@ msgstr "Zaloguj się:"
 
 msgid "If you did not ask for this, ignore this email: nothing was changed."
 msgstr "Jeśli to nie Ty, zignoruj tę wiadomość: nic nie zostało zmienione."
+
+#, python-format
+msgid "Price alert for %(instrument)s"
+msgstr "Alert cenowy dla %(instrument)s"
+
+#, python-format
+msgid "Target: %(direction)s %(threshold)s"
+msgstr "Próg: %(direction)s %(threshold)s"
+
+#, python-format
+msgid "Observed price: %(price)s"
+msgstr "Zaobserwowana cena: %(price)s"
+
+#, python-format
+msgid "Quote date: %(date)s"
+msgstr "Data notowania: %(date)s"
+
+#, python-format
+msgid "Provider: %(provider)s"
+msgstr "Dostawca: %(provider)s"
 
 #, python-format
 msgid ""
@@ -10396,6 +10568,9 @@ msgstr "Ten instrument nie ma jeszcze zapisanej ceny."
 #, python-format
 msgid "older than %(days)s days"
 msgstr "starsza niż %(days)s dni"
+
+msgid "Set price alert"
+msgstr "Ustaw alert cenowy"
 
 msgid "Price history"
 msgstr "Historia cen"
@@ -13204,26 +13379,188 @@ msgstr ""
 "Dla tego zakresu nie są liczone żadne wartości. Ostrzeżenia poniżej "
 "wyjaśniają pozycje, które nie zostały uwzględnione."
 
-msgid "New channel"
-msgstr "Nowy kanał"
-
-msgid "Apprise URL"
-msgstr "Adres URL Apprise"
+#, python-format
+msgid "Rises to or above %(price)s %(currency)s"
+msgstr "Wzrośnie do %(price)s %(currency)s lub wyżej"
 
 #, python-format
-msgid "Saved: %(url)s (%(service)s). Leave empty to keep it."
-msgstr "Zapisano: %(url)s (%(service)s). Pozostaw puste, aby go zachować."
+msgid "Falls to or below %(price)s %(currency)s"
+msgstr "Spadnie do %(price)s %(currency)s lub niżej"
 
-msgid ""
-"For example ntfys://ntfy.sh/your-topic or tgram://bot-token/chat-id. It "
-"is stored encrypted and never shown again."
+#, python-format
+msgid "Latest provider quote: %(price)s %(currency)s on %(date)s"
+msgstr "Ostatnie notowanie dostawcy: %(price)s %(currency)s z %(date)s"
+
+#, python-format
+msgid "Quote currency: %(currency)s. No provider quote yet."
+msgstr "Waluta notowania: %(currency)s. Brak notowania od dostawcy."
+
+#, python-format
+msgid "Delete the price alert for %(instrument)s?"
+msgstr "Usunąć alert cenowy dla %(instrument)s?"
+
+#, python-format
+msgid "Resume watching %(price)s %(currency)s using %(provider)s quotes?"
 msgstr ""
-"Na przykład ntfys://ntfy.sh/twoj-temat albo tgram://token-bota/id-czatu. "
-"Jest przechowywany w postaci zaszyfrowanej i nigdy więcej nie zostanie "
-"wyświetlony."
+"Wznowić obserwację ceny %(price)s %(currency)s na podstawie notowań "
+"%(provider)s?"
+
+msgid "The previous email may have arrived. Send it again?"
+msgstr "Poprzednia wiadomość mogła już dotrzeć. Wysłać ją ponownie?"
+
+msgid "Price alerts"
+msgstr "Alerty cenowe"
+
+msgid "Get an email when a provider quote crosses your threshold."
+msgstr "Otrzymasz e-mail, gdy notowanie dostawcy osiągnie ustawiony próg."
+
+msgid "New price alert"
+msgstr "Nowy alert cenowy"
+
+msgid "You can save alerts while email delivery is paused."
+msgstr "Możesz zapisać alerty także wtedy, gdy wysyłka wiadomości jest wstrzymana."
+
+msgid "Check email setup"
+msgstr "Sprawdź ustawienia poczty"
+
+msgid "Edit price alert"
+msgstr "Edytuj alert cenowy"
+
+msgid "Trigger when the quote"
+msgstr "Wyślij alert, gdy cena"
+
+msgid "Rises to or above the threshold"
+msgstr "Wzrośnie do progu lub wyżej"
+
+msgid "Falls to or below the threshold"
+msgstr "Spadnie do progu lub niżej"
+
+msgid "Price threshold"
+msgstr "Próg ceny"
+
+msgid "Enter the price of one unit in its quote currency."
+msgstr "Podaj cenę za jedną jednostkę w walucie notowania."
+
+msgid "Send an email"
+msgstr "Wyślij wiadomość"
+
+msgid "Once"
+msgstr "Jednorazowo"
+
+msgid "Every crossing"
+msgstr "Przy każdym osiągnięciu progu"
+
+msgid "Save price alert"
+msgstr "Zapisz alert cenowy"
+
+msgid "Create price alert"
+msgstr "Utwórz alert cenowy"
+
+#, python-format
+msgid ""
+"Review the threshold for the current quote source (%(provider)s, "
+"%(currency)s) before resuming."
+msgstr ""
+"Przed wznowieniem sprawdź próg dla bieżącego źródła notowań "
+"(%(provider)s, %(currency)s)."
+
+msgid "Restore an eligible quote source before resuming this alert."
+msgstr "Przywróć obsługiwane źródło notowań przed wznowieniem tego alertu."
+
+msgid "Last crossing"
+msgstr "Ostatnie osiągnięcie progu"
 
 msgid "Delivery"
 msgstr "Doręczanie"
+
+msgid "Pause"
+msgstr "Wstrzymaj"
+
+msgid "Resume"
+msgstr "Wznów"
+
+msgid "Retry email"
+msgstr "Ponów wysyłkę"
+
+msgid "No price alerts yet."
+msgstr "Brak alertów cenowych."
+
+msgid "Price alerts are available for active instruments with a price provider."
+msgstr "Alerty cenowe są dostępne dla aktywnych instrumentów z dostawcą notowań."
+
+msgid "Go to instruments"
+msgstr "Przejdź do instrumentów"
+
+#, python-format
+msgid "Your notifications for %(workspace)s"
+msgstr "Twoje powiadomienia dla obszaru roboczego %(workspace)s"
+
+msgid "Notifications now use email"
+msgstr "Powiadomienia są teraz wysyłane e-mailem"
+
+msgid ""
+"We copied your reminder preferences. Review them below, then confirm your"
+" address and turn on email."
+msgstr ""
+"Skopiowaliśmy Twoje ustawienia przypomnień. Sprawdź je poniżej, a "
+"następnie potwierdź adres i włącz wysyłkę."
+
+msgid ""
+"Your old channels had separate settings, so reminders start with the "
+"defaults below. Confirm your address and turn on email when you are "
+"ready."
+msgstr ""
+"Poprzednie kanały miały osobne ustawienia, dlatego przypomnienia "
+"korzystają teraz z domyślnych ustawień poniżej. Potwierdź adres i włącz "
+"wysyłkę, gdy będziesz gotowy."
+
+msgid "Address confirmed"
+msgstr "Adres potwierdzony"
+
+msgid "Address unconfirmed"
+msgstr "Adres niepotwierdzony"
+
+msgid ""
+"Email delivery is paused until an administrator configures the email "
+"server."
+msgstr ""
+"Wysyłka wiadomości jest wstrzymana do czasu skonfigurowania serwera "
+"pocztowego przez administratora."
+
+msgid "Email delivery is paused until an administrator enables it."
+msgstr ""
+"Wysyłka wiadomości jest wstrzymana do czasu włączenia jej przez "
+"administratora."
+
+msgid ""
+"Confirm your address once to use email notifications in any of your "
+"workspaces."
+msgstr ""
+"Potwierdź adres raz, aby korzystać z powiadomień e-mail w swoich "
+"obszarach roboczych."
+
+msgid "Email delivery is on for this workspace."
+msgstr "Wysyłka wiadomości jest włączona dla tego obszaru roboczego."
+
+msgid "Turn on email for this workspace to receive reminders and price alerts."
+msgstr ""
+"Włącz wysyłkę dla tego obszaru roboczego, aby otrzymywać przypomnienia i "
+"alerty cenowe."
+
+msgid "Send confirmation email"
+msgstr "Wyślij wiadomość z potwierdzeniem"
+
+msgid "Workspace email notifications"
+msgstr "Powiadomienia e-mail w obszarze roboczym"
+
+msgid "Turn email off"
+msgstr "Wyłącz wysyłkę"
+
+msgid "Turn email on"
+msgstr "Włącz wysyłkę"
+
+msgid "Reminders"
+msgstr "Przypomnienia"
 
 msgid "One digest a day"
 msgstr "Jedno podsumowanie dziennie"
@@ -13238,12 +13575,6 @@ msgstr "Codziennie o"
 msgid "In the workspace time zone (%(zone)s)."
 msgstr "W strefie czasowej obszaru roboczego (%(zone)s)."
 
-msgid "Remind days before the due date"
-msgstr "Przypominaj tyle dni przed terminem"
-
-msgid "Recurring items can set their own number of days."
-msgstr "Pozycje cykliczne mogą mieć własną liczbę dni."
-
 msgid "Remind me about"
 msgstr "Przypominaj mi o"
 
@@ -13256,74 +13587,59 @@ msgstr "Zaległych pozycjach (raz dziennie, najwyżej 7 razy)"
 msgid "Entering days worked"
 msgstr "Wpisaniu przepracowanych dni"
 
-msgid "Include amounts"
-msgstr "Dołączaj kwoty"
+msgid "Remind days before the due date"
+msgstr "Przypominaj tyle dni przed terminem"
 
-msgid ""
-"Messages pass through the service you choose and any push or mail servers"
-" on the way. Without this option they name the item and its date, but no "
-"amounts."
-msgstr ""
-"Wiadomości przechodzą przez wybraną usługę oraz serwery push lub pocztowe"
-" po drodze. Bez tej opcji zawierają nazwę pozycji i jej datę, ale nie "
-"kwoty."
+msgid "Recurring items can set their own number of days."
+msgstr "Pozycje cykliczne mogą mieć własną liczbę dni."
 
-#, python-format
-msgid "Your notifications for %(workspace)s"
-msgstr "Twoje powiadomienia dla obszaru roboczego %(workspace)s"
+msgid "Include amounts in reminder emails"
+msgstr "Uwzględniaj kwoty w wiadomościach z przypomnieniami"
 
-msgid ""
-"Reminders for this workspace reach you through Apprise: ntfy, Gotify, "
-"Telegram, email and many other services. Your channels are yours alone; "
-"other members never see them."
-msgstr ""
-"Przypomnienia z tego obszaru roboczego docierają do Ciebie przez Apprise:"
-" ntfy, Gotify, Telegram, e-mail i wiele innych usług. Twoje kanały należą"
-" tylko do Ciebie; inni członkowie ich nie widzą."
-
-msgid ""
-"The administrator has turned notifications off on this server. Channels "
-"are kept, but nothing is sent."
-msgstr ""
-"Administrator wyłączył powiadomienia na tym serwerze. Kanały zostają "
-"zachowane, ale nic nie jest wysyłane."
-
-msgid "Send test"
-msgstr "Wyślij test"
-
-#, python-format
-msgid "Delete the channel %(name)s?"
-msgstr "Usunąć kanał %(name)s?"
-
-msgid "Edit channel"
-msgstr "Edytuj kanał"
-
-msgid "Save channel"
-msgstr "Zapisz kanał"
-
-msgid "No notification channels yet."
-msgstr "Nie ma jeszcze kanałów powiadomień."
-
-msgid "Add a channel to get reminders about upcoming and overdue payments."
-msgstr ""
-"Dodaj kanał, aby otrzymywać przypomnienia o nadchodzących i zaległych "
-"płatnościach."
-
-#, python-format
-msgid "Allowed services on this server: %(schemes)s."
-msgstr "Dozwolone usługi na tym serwerze: %(schemes)s."
-
-msgid "Add channel"
-msgstr "Dodaj kanał"
+msgid "Save reminders"
+msgstr "Zapisz przypomnienia"
 
 msgid "Recent deliveries"
 msgstr "Ostatnie doręczenia"
 
-msgid "Channel"
-msgstr "Kanał"
+msgid "Notification"
+msgstr "Powiadomienie"
 
-msgid "Reminder"
-msgstr "Przypomnienie"
+msgid "Open instrument"
+msgstr "Otwórz instrument"
+
+#, python-format
+msgid "Open %(instrument)s in the %(workspace)s workspace."
+msgstr "Otwórz %(instrument)s w obszarze roboczym %(workspace)s."
+
+msgid "Switch workspace and open"
+msgstr "Zmień obszar roboczy i otwórz"
+
+msgid "Confirm your email address"
+msgstr "Potwierdź swój adres e-mail"
+
+msgid ""
+"Confirm this address to receive notifications when you opt in to a "
+"workspace."
+msgstr ""
+"Potwierdź ten adres, aby otrzymywać powiadomienia po włączeniu wysyłki w "
+"obszarze roboczym."
+
+msgid "Confirm email address"
+msgstr "Potwierdź adres e-mail"
+
+msgid "Your email address is confirmed."
+msgstr "Twój adres e-mail został potwierdzony."
+
+msgid ""
+"This confirmation link is invalid, expired or already used. Request a new"
+" link from Notifications."
+msgstr ""
+"Ten link jest nieprawidłowy, wygasł lub został już użyty. Poproś o nowy w"
+" sekcji Powiadomienia."
+
+msgid "Back to notifications"
+msgstr "Wróć do powiadomień"
 
 msgid "No values to chart in this range."
 msgstr "Brak wartości do pokazania na wykresie w tym zakresie."
@@ -13717,12 +14033,6 @@ msgstr "wstrzymana"
 msgid "From loan"
 msgstr "Z kredytu"
 
-msgid "Resume"
-msgstr "Wznów"
-
-msgid "Pause"
-msgstr "Wstrzymaj"
-
 #, python-format
 msgid ""
 "Delete the recurring item %(name)s? Its planned dates are removed. "
@@ -14086,9 +14396,6 @@ msgstr "Co kwartał"
 msgid "Every month"
 msgstr "Co miesiąc"
 
-msgid "Once"
-msgstr "Jednorazowo"
-
 msgid "Next due date"
 msgstr "Najbliższy termin"
 
@@ -14177,27 +14484,26 @@ msgstr ""
 
 msgid ""
 "Recurring items, income sources, work logs, calendars, and tax rules are "
-"included. Notification channels and provider API keys are included only "
-"in the optional encrypted secrets member."
+"included. Provider API keys are included only in the optional encrypted "
+"secrets member."
 msgstr ""
-"Pozycje cykliczne, źródła przychodu, dzienniki pracy, kalendarze i reguły"
-" podatkowe są uwzględnione. Kanały powiadomień i klucze API dostawców są "
-"uwzględniane tylko w opcjonalnym zaszyfrowanym elemencie z sekretami."
+"Archiwum zawiera pozycje cykliczne, źródła przychodów, ewidencję pracy, "
+"kalendarze i reguły podatkowe. Klucze API dostawców trafiają wyłącznie do"
+" opcjonalnego zaszyfrowanego pliku."
 
 msgid ""
 "Recurring items, income sources, work logs, calendars, and tax rules are "
-"included. Notification channels and provider API keys are not included in"
-" this download."
+"included. Provider API keys are not included in this download."
 msgstr ""
-"Pozycje cykliczne, źródła przychodu, dzienniki pracy, kalendarze i reguły"
-" podatkowe są uwzględnione. Kanały powiadomień i klucze API dostawców nie"
-" są uwzględnione w tym pobraniu."
+"Archiwum zawiera pozycje cykliczne, źródła przychodów, ewidencję pracy, "
+"kalendarze i reguły podatkowe. Pobierany plik pomija klucze API "
+"dostawców."
 
 msgid "Secrets"
 msgstr "Sekrety"
 
-msgid "Include notification URLs and provider API keys"
-msgstr "Dołącz adresy powiadomień i klucze API dostawców"
+msgid "Include provider API keys"
+msgstr "Dołącz klucze API dostawców"
 
 msgid ""
 "They are written to a separate encrypted member and need this passphrase "
@@ -14273,9 +14579,6 @@ msgstr "Ostatnie importy"
 msgid "Uploaded"
 msgstr "Przesłano"
 
-msgid "Cancelled"
-msgstr "Anulowano"
-
 msgid "Applied"
 msgstr "Zastosowano"
 
@@ -14333,12 +14636,10 @@ msgstr "Nierozwiązane mapowania kategorii"
 
 msgid ""
 "This archive contains an encrypted secrets member. Enter its passphrase "
-"in the Apply import form to restore notification channels and provider "
-"keys."
+"in the Apply import form to restore provider keys."
 msgstr ""
-"To archiwum zawiera zaszyfrowany element z sekretami. Podaj jego hasło w "
-"formularzu zastosowania importu, aby przywrócić kanały powiadomień i "
-"klucze dostawców."
+"Archiwum zawiera zaszyfrowany plik. Podaj jego hasło w formularzu "
+"importu, aby przywrócić klucze dostawców."
 
 msgid "Archive currency"
 msgstr "Waluta archiwum"
@@ -14384,6 +14685,9 @@ msgstr "Kursy walutowe"
 
 msgid "Provider settings"
 msgstr "Ustawienia dostawcy"
+
+msgid "Legacy notification channels skipped"
+msgstr "Pominięte kanały powiadomień ze starszej wersji"
 
 msgid "Risk targets restored"
 msgstr "Przywrócone cele ryzyka"
@@ -17105,4 +17409,206 @@ msgstr "Usuń obszar roboczy…"
 
 #~ msgid "Notification settings"
 #~ msgstr "Ustawienia powiadomień"
+
+#~ msgid "Enter a name of up to 100 characters."
+#~ msgstr "Podaj nazwę o długości do 100 znaków."
+
+#~ msgid "Enter one valid Apprise URL, such as ntfys://ntfy.sh/your-topic."
+#~ msgstr ""
+#~ "Podaj jeden prawidłowy adres URL "
+#~ "Apprise, na przykład ntfys://ntfy.sh/twoj-"
+#~ "temat."
+
+#~ msgid "This kind of URL is not allowed on this server."
+#~ msgstr "Ten rodzaj adresu URL jest niedozwolony na tym serwerze."
+
+#~ msgid "Choose one digest a day or one message per reminder."
+#~ msgstr ""
+#~ "Wybierz jedno podsumowanie dziennie albo "
+#~ "jedną wiadomość na przypomnienie."
+
+#~ msgid "You have reached the limit of 10 channels in this workspace."
+#~ msgstr "Osiągnięto limit 10 kanałów w tym obszarze roboczym."
+
+#~ msgid "Too many test messages. Try again in a few minutes."
+#~ msgstr "Zbyt wiele wiadomości testowych. Spróbuj ponownie za kilka minut."
+
+#~ msgid ""
+#~ "The saved URL can no longer be "
+#~ "read (the server's secret key changed)."
+#~ " Enter the URL again."
+#~ msgstr ""
+#~ "Zapisanego adresu URL nie da się "
+#~ "już odczytać (zmienił się tajny klucz"
+#~ " serwera). Podaj adres URL ponownie."
+
+#~ msgid "The service did not answer in time."
+#~ msgstr "Usługa nie odpowiedziała na czas."
+
+#~ msgid "The service refused the message or could not be reached."
+#~ msgstr "Usługa odrzuciła wiadomość albo nie udało się z nią połączyć."
+
+#~ msgid "The daily run ran out of time; the next daily run retries it."
+#~ msgstr ""
+#~ "Dzienne uruchomienie nie zdążyło; następne "
+#~ "dzienne uruchomienie ponowi wysyłkę."
+
+#~ msgid "The last delivery was interrupted; the next daily run retries it."
+#~ msgstr ""
+#~ "Ostatnie doręczenie zostało przerwane; "
+#~ "następne codzienne uruchomienie ponowi próbę."
+
+#~ msgid "The channel could not be saved. Check the form and try again."
+#~ msgstr "Nie udało się zapisać kanału. Sprawdź formularz i spróbuj ponownie."
+
+#~ msgid "Channel saved. Send a test message to check it."
+#~ msgstr "Zapisano kanał. Wyślij wiadomość testową, aby go sprawdzić."
+
+#~ msgid "Channel saved."
+#~ msgstr "Zapisano kanał."
+
+#~ msgid "Channel deleted."
+#~ msgstr "Usunięto kanał."
+
+#~ msgid "Test message sent. Check your device."
+#~ msgstr "Wysłano wiadomość testową. Sprawdź swoje urządzenie."
+
+#~ msgid "New channel"
+#~ msgstr "Nowy kanał"
+
+#~ msgid "Apprise URL"
+#~ msgstr "Adres URL Apprise"
+
+#~ msgid "Saved: %(url)s (%(service)s). Leave empty to keep it."
+#~ msgstr "Zapisano: %(url)s (%(service)s). Pozostaw puste, aby go zachować."
+
+#~ msgid ""
+#~ "For example ntfys://ntfy.sh/your-topic or "
+#~ "tgram://bot-token/chat-id. It is stored"
+#~ " encrypted and never shown again."
+#~ msgstr ""
+#~ "Na przykład ntfys://ntfy.sh/twoj-temat albo"
+#~ " tgram://token-bota/id-czatu. Jest "
+#~ "przechowywany w postaci zaszyfrowanej i "
+#~ "nigdy więcej nie zostanie wyświetlony."
+
+#~ msgid "Include amounts"
+#~ msgstr "Dołączaj kwoty"
+
+#~ msgid ""
+#~ "Messages pass through the service you"
+#~ " choose and any push or mail "
+#~ "servers on the way. Without this "
+#~ "option they name the item and its"
+#~ " date, but no amounts."
+#~ msgstr ""
+#~ "Wiadomości przechodzą przez wybraną usługę "
+#~ "oraz serwery push lub pocztowe po "
+#~ "drodze. Bez tej opcji zawierają nazwę"
+#~ " pozycji i jej datę, ale nie "
+#~ "kwoty."
+
+#~ msgid ""
+#~ "Reminders for this workspace reach you"
+#~ " through Apprise: ntfy, Gotify, Telegram,"
+#~ " email and many other services. Your"
+#~ " channels are yours alone; other "
+#~ "members never see them."
+#~ msgstr ""
+#~ "Przypomnienia z tego obszaru roboczego "
+#~ "docierają do Ciebie przez Apprise: ntfy,"
+#~ " Gotify, Telegram, e-mail i wiele "
+#~ "innych usług. Twoje kanały należą tylko"
+#~ " do Ciebie; inni członkowie ich nie"
+#~ " widzą."
+
+#~ msgid ""
+#~ "The administrator has turned notifications "
+#~ "off on this server. Channels are "
+#~ "kept, but nothing is sent."
+#~ msgstr ""
+#~ "Administrator wyłączył powiadomienia na tym"
+#~ " serwerze. Kanały zostają zachowane, ale"
+#~ " nic nie jest wysyłane."
+
+#~ msgid "Send test"
+#~ msgstr "Wyślij test"
+
+#~ msgid "Delete the channel %(name)s?"
+#~ msgstr "Usunąć kanał %(name)s?"
+
+#~ msgid "Edit channel"
+#~ msgstr "Edytuj kanał"
+
+#~ msgid "Save channel"
+#~ msgstr "Zapisz kanał"
+
+#~ msgid "No notification channels yet."
+#~ msgstr "Nie ma jeszcze kanałów powiadomień."
+
+#~ msgid "Add a channel to get reminders about upcoming and overdue payments."
+#~ msgstr ""
+#~ "Dodaj kanał, aby otrzymywać przypomnienia "
+#~ "o nadchodzących i zaległych płatnościach."
+
+#~ msgid "Allowed services on this server: %(schemes)s."
+#~ msgstr "Dozwolone usługi na tym serwerze: %(schemes)s."
+
+#~ msgid "Add channel"
+#~ msgstr "Dodaj kanał"
+
+#~ msgid "Channel"
+#~ msgstr "Kanał"
+
+#~ msgid ""
+#~ "Recurring items, income sources, work "
+#~ "logs, calendars, and tax rules are "
+#~ "included. Notification channels and provider"
+#~ " API keys are included only in "
+#~ "the optional encrypted secrets member."
+#~ msgstr ""
+#~ "Pozycje cykliczne, źródła przychodu, dzienniki"
+#~ " pracy, kalendarze i reguły podatkowe "
+#~ "są uwzględnione. Kanały powiadomień i "
+#~ "klucze API dostawców są uwzględniane "
+#~ "tylko w opcjonalnym zaszyfrowanym elemencie"
+#~ " z sekretami."
+
+#~ msgid ""
+#~ "Recurring items, income sources, work "
+#~ "logs, calendars, and tax rules are "
+#~ "included. Notification channels and provider"
+#~ " API keys are not included in "
+#~ "this download."
+#~ msgstr ""
+#~ "Pozycje cykliczne, źródła przychodu, dzienniki"
+#~ " pracy, kalendarze i reguły podatkowe "
+#~ "są uwzględnione. Kanały powiadomień i "
+#~ "klucze API dostawców nie są uwzględnione"
+#~ " w tym pobraniu."
+
+#~ msgid "Include notification URLs and provider API keys"
+#~ msgstr "Dołącz adresy powiadomień i klucze API dostawców"
+
+#~ msgid ""
+#~ "This archive contains an encrypted "
+#~ "secrets member. Enter its passphrase in"
+#~ " the Apply import form to restore "
+#~ "notification channels and provider keys."
+#~ msgstr ""
+#~ "To archiwum zawiera zaszyfrowany element "
+#~ "z sekretami. Podaj jego hasło w "
+#~ "formularzu zastosowania importu, aby "
+#~ "przywrócić kanały powiadomień i klucze "
+#~ "dostawców."
+
+#~ msgid ""
+#~ "Set SMTP host and sender through "
+#~ "the environment or secret-file settings,"
+#~ " then restart the app."
+#~ msgstr ""
+#~ "Ustaw serwer SMTP i nadawcę za "
+#~ "pomocą zmiennych środowiskowych lub plików "
+#~ "z sekretami, a następnie uruchom "
+#~ "aplikację ponownie."
 

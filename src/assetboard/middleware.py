@@ -37,10 +37,18 @@ _SECURITY_HEADER_NAMES = frozenset(
 # "same-origin", not "no-referrer": under "no-referrer" browsers send ``Origin: null`` on form
 # POSTs, which the Origin check (rightly) refuses.
 # Registration and password reset links (``/register/complete/<token>``,
-# ``/password/reset/<token>``, ADR-0017) carry a secret the same way.
+# ``/password/reset/<token>``, ADR-0017) and notification email confirmation carry a secret
+# the same way.
 SAME_ORIGIN_REFERRER_PREFIXES = ("/invite/", "/register/complete/", "/password/reset/")
 SAME_ORIGIN_REFERRER_PATHS = frozenset(
-    {"/login", "/register", "/login/link", "/login/local", "/password/forgot"}
+    {
+        "/login",
+        "/register",
+        "/login/link",
+        "/login/local",
+        "/password/forgot",
+        "/notifications/verify",
+    }
 )
 # OIDC pages (ADR-0014) have no forms, so they can send no Referer at all: the callback URL
 # carries an authorization code, and the start URL may carry ``next=/invite/<token>``. The

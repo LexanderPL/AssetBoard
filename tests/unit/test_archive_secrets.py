@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
 
 from assetboard.config import Settings
-from assetboard.db.repositories import (
-    NotificationChannelRepository,
-    PriceSourceConfigRepository,
-)
-from assetboard.domain.archive import parse_archive
+from assetboard.db.repositories import PriceSourceConfigRepository
+from assetboard.domain.archive import parse_archive, write_archive
 from assetboard.domain.archive_secrets import SECRETS_FILE, SecretsEnvelope, parse_secrets_envelope
 from assetboard.services.archive import export_workspace
 from assetboard.services.archive_secrets import (
@@ -32,7 +29,6 @@ from assetboard.services.imports import (
     rollback_import,
     upload_import,
 )
-from assetboard.services.notifications import decrypt_url, encrypt_url
 from assetboard.services.price_sources import encrypt_provider_settings, provider_settings
 from tests.tenant.workspace_db import WorkspaceDb, workspace_db
 
@@ -51,19 +47,6 @@ def _source_with_secrets(db: WorkspaceDb, settings: Settings) -> None:
     ctx = db.ctx("own", "owner")
     now = db.clock.now()
     with db.factory.begin() as session:
-        channel_id = uuid4()
-        NotificationChannelRepository(session, ctx).create(
-            id=channel_id,
-            user_id=db.users["own"],
-            name="Phone",
-            url_encrypted=encrypt_url(settings, channel_id, "discord://webhook/token", now),
-            scheme="discord",
-            service_name="Discord",
-            enabled=True,
-            mode="digest",
-            digest_time=time(8, 0),
-            default_lead_days=3,
-        )
         config_id = uuid4()
         config_lineage = uuid4()
         PriceSourceConfigRepository(session, ctx).create(
@@ -159,7 +142,7 @@ def test_export_include_secrets_encrypts_the_member(tmp_path: Path) -> None:
             assert b"discord://webhook/token" not in data
             assert b"provider-secret" not in data
         payload = decrypt_archive_secrets(PASSPHRASE, parsed.secrets)
-        assert payload["notification_channels"][0]["url"] == "discord://webhook/token"  # type: ignore[index]
+        assert "notification_channels" not in payload
         assert payload["provider_settings"][0]["settings"]["api_key"] == "provider-secret"  # type: ignore[index]
         with db.factory() as session:
             config = PriceSourceConfigRepository(session, db.ctx("own", "owner")).for_provider(
@@ -170,7 +153,8 @@ def test_export_include_secrets_encrypts_the_member(tmp_path: Path) -> None:
         assert payload["provider_settings"][0]["id"] == expected_id  # type: ignore[index]
 
 
-def test_restore_requires_and_uses_the_passphrase(tmp_path: Path) -> None:
+@pytest.mark.parametrize("legacy", [False, True])
+def test_restore_requires_and_uses_the_passphrase(tmp_path: Path, legacy: bool) -> None:
     (tmp_path / "source").mkdir()
     for source in workspace_db(tmp_path / "source"):
         source.add_member("own", "owner")
@@ -183,6 +167,23 @@ def test_restore_requires_and_uses_the_passphrase(tmp_path: Path) -> None:
             passphrase=PASSPHRASE,
             settings=settings,
         ).content
+        if legacy:
+            parsed, errors = parse_archive(archive)
+            assert errors == () and parsed is not None and parsed.secrets is not None
+            payload = decrypt_archive_secrets(PASSPHRASE, parsed.secrets)
+            payload["notification_channels"] = [
+                {"id": str(uuid4()), "name": "Phone", "url": "discord://webhook/token"},
+                {"id": str(uuid4()), "name": "Home", "url": "ntfys://example.test/secret"},
+            ]
+            now = source.clock.now()
+            archive = write_archive(
+                parsed.rows,
+                app_name="AssetBoard",
+                app_version="1.1.1",
+                exported_at=now,
+                base_currency=str(parsed.rows.workspace["base_currency"]),
+                secrets=encrypt_archive_secrets(PASSPHRASE, payload, now=now),
+            )
         (tmp_path / "target").mkdir(exist_ok=True)
         for db in workspace_db(tmp_path / "target"):
             db.add_member("own", "owner")
@@ -227,7 +228,7 @@ def test_restore_requires_and_uses_the_passphrase(tmp_path: Path) -> None:
                     secrets_passphrase="wrong passphrase!",
                     instance_settings=target_settings,
                 )
-            apply_import(
+            applied = apply_import(
                 db.factory,
                 ctx,
                 tmp_path,
@@ -236,13 +237,8 @@ def test_restore_requires_and_uses_the_passphrase(tmp_path: Path) -> None:
                 secrets_passphrase=PASSPHRASE,
                 instance_settings=target_settings,
             )
+            assert applied["counts"]["legacy_notification_channels_skipped"] == (2 if legacy else 0)
             with db.factory() as session:
-                channels = NotificationChannelRepository(session, ctx).list()
-                assert [row.name for row in channels] == ["Phone"]
-                assert (
-                    decrypt_url(target_settings, channels[0].id, channels[0].url_encrypted)
-                    == "discord://webhook/token"
-                )
                 config = PriceSourceConfigRepository(session, ctx).for_provider("eodhd")
                 assert config is not None
                 assert config.enabled is True
@@ -265,11 +261,10 @@ def test_restore_requires_and_uses_the_passphrase(tmp_path: Path) -> None:
                 expected_id = config.import_key.removeprefix("id:")
             assert second_payload["provider_settings"][0]["id"] == expected_id  # type: ignore[index]
             preview = preview_rollback_import(db.factory, ctx, batch_id)
-            assert preview.counts["notification_channels"] == 1
             assert preview.blocked_reasons == ()
             rollback_import(db.factory, ctx, batch_id)
             with db.factory() as session:
-                assert NotificationChannelRepository(session, ctx).list() == []
+                assert PriceSourceConfigRepository(session, ctx).list() == []
 
 
 def test_merge_ignores_secrets_with_a_warning(tmp_path: Path) -> None:
@@ -308,7 +303,7 @@ def test_merge_ignores_secrets_with_a_warning(tmp_path: Path) -> None:
                 _registry(),
             )
             with db.factory() as session:
-                assert NotificationChannelRepository(session, ctx).list() == []
+                assert PriceSourceConfigRepository(session, ctx).list() == []
 
 
 def test_export_without_secrets_omits_channels_and_keys(tmp_path: Path) -> None:

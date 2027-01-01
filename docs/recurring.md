@@ -166,30 +166,22 @@ occurrence.
 
 ## Reminders
 
-Open **Notifications** directly from the account menu to
-get reminders on your phone or by email. Add a channel with an
-[Apprise](https://github.com/caronc/apprise) URL, for
-example `ntfys://ntfy.sh/your-topic` for ntfy, `gotifys://gotify.example.com/token` for Gotify,
-`tgram://bot-token/chat-id` for Telegram or `mailtos://user:password@mail.example.com` for
-email, then press **Send test**. The URL is stored encrypted and shown only as `ntfys://••••••`
-afterwards; leave the field empty when editing to keep it. Every member, viewers included, has
-their own channels in each workspace; nobody else sees them.
+Open **Notifications** from the account menu. Confirm your account email and turn on email in
+the active workspace. Every member, including viewers, can set their own reminders. Check with
+an instance administrator if the page says notification delivery is unavailable.
 
-Once a day, at the channel's time (workspace time zone), a channel gets:
+Each day at the configured time in the workspace time zone, you can get:
 
-- **Due soon**: occurrences whose due date is within the channel's number of days (default 3).
-  A recurring item can set its own number under **Reminder: days before the due date**. Each
-  due date is reminded once; a rescheduled occurrence once more.
-- **Overdue**: occurrences past their due date, once a day and at most seven times each.
-- **Days worked**: on the first day of each month for the month just ended, and three days
-  before an estimated income occurrence, while a variable income source has no work log for
-  that month.
+- **Due soon** for upcoming occurrences within the chosen lead time, which defaults to three
+  days. A recurring item can override the lead time. A rescheduled occurrence can be reminded again.
+- **Overdue** for past-due occurrences, once a day and up to seven times each.
+- **Missing work logs** for a variable income source. The reminder runs on the first day of
+  the new month and three days before an estimated payment if the work log is still missing.
 
-Choose one digest a day or one message per reminder (at most ten; the rest arrive together).
-Messages name the item and its date. Amounts are left out unless you tick **Include amounts**:
-messages pass through the service you chose and any push or mail servers on the way. A failed
-delivery shows on the channel and is retried the next day. Removing a member deletes their
-channels in that workspace.
+Choose a daily digest or one email per reminder. The first ten reminders can arrive separately
+and the rest are grouped. **Include amounts** is optional. Price alerts arrive independently
+of the digest and use the latest daily provider quote. Set one from the instrument detail page
+or under **Price alerts** in Notifications.
 
 ## Income and work logs
 

@@ -72,6 +72,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Queued notification emails were held for review because they may already "
+"have arrived."
+msgstr ""
+
+msgid ""
 "The previous database could not be verified; a raw copy was saved as the "
 "pre-restore backup. Check it before relying on it."
 msgstr ""
@@ -2443,6 +2448,18 @@ msgid "Test email from %(app)s"
 msgstr ""
 
 #, python-format
+msgid "Confirm your notification email for %(app)s"
+msgstr ""
+
+#, python-format
+msgid "Notification from %(app)s"
+msgstr ""
+
+#, python-format
+msgid "Price alert from %(app)s"
+msgstr ""
+
+#, python-format
 msgid "Enter days worked for %(month)s for %(name)s."
 msgstr ""
 
@@ -2482,6 +2499,12 @@ msgstr ""
 msgid ""
 "This is a test message from %(app)s. Reminders will arrive on this "
 "channel."
+msgstr ""
+
+msgid "at or above"
+msgstr ""
+
+msgid "at or below"
 msgstr ""
 
 msgid "Asset class"
@@ -2681,6 +2704,24 @@ msgstr ""
 msgid "Choose a value for each setting."
 msgstr ""
 
+msgid "The server configuration has turned off notifications."
+msgstr ""
+
+msgid "Configure SMTP before sending a test email."
+msgstr ""
+
+msgid "Add a valid email address to your account."
+msgstr ""
+
+msgid "Too many test emails. Try again in a few minutes."
+msgstr ""
+
+msgid "The email server did not accept the test. Check the SMTP configuration."
+msgstr ""
+
+msgid "Not available in the demo workspace."
+msgstr ""
+
 msgid "Backup created."
 msgstr ""
 
@@ -2724,6 +2765,15 @@ msgid ""
 msgstr ""
 
 msgid "This account changed. Reload the page and try again."
+msgstr ""
+
+msgid "Email notification settings could not be saved."
+msgstr ""
+
+msgid "Settings saved."
+msgstr ""
+
+msgid "The email server accepted the test email."
 msgstr ""
 
 msgid "Command line"
@@ -4959,16 +5009,7 @@ msgstr ""
 msgid "Liabilities are %(rate)s of assets; they exceed assets by %(amount)s."
 msgstr ""
 
-msgid "Enter a name of up to 100 characters."
-msgstr ""
-
-msgid "Enter one valid Apprise URL, such as ntfys://ntfy.sh/your-topic."
-msgstr ""
-
-msgid "This kind of URL is not allowed on this server."
-msgstr ""
-
-msgid "Choose one digest a day or one message per reminder."
+msgid "Choose one of the available delivery options."
 msgstr ""
 
 msgid "Enter a number of days from 0 to 60."
@@ -4977,45 +5018,55 @@ msgstr ""
 msgid "Enter a time such as 08:00."
 msgstr ""
 
-msgid "You have reached the limit of 10 channels in this workspace."
-msgstr ""
-
-msgid "Too many test messages. Try again in a few minutes."
+msgid "Too many email requests. Try again in a few minutes."
 msgstr ""
 
 msgid "The administrator has turned notifications off on this server."
 msgstr ""
 
-msgid ""
-"The saved URL can no longer be read (the server's secret key changed). "
-"Enter the URL again."
+msgid "An administrator needs to configure the email server first."
 msgstr ""
 
-msgid "The service did not answer in time."
+msgid "Email delivery is paused. Check the email setup above."
 msgstr ""
 
-msgid "The service refused the message or could not be reached."
+msgid "Check the delivery options and try again."
 msgstr ""
 
-msgid "The daily run ran out of time; the next daily run retries it."
+msgid "Enter a positive price within the supported precision."
 msgstr ""
 
-msgid "The last delivery was interrupted; the next daily run retries it."
+msgid "Choose which direction the price should cross the threshold."
 msgstr ""
 
-msgid "The channel could not be saved. Check the form and try again."
+msgid "Choose an active instrument with an available price provider."
 msgstr ""
 
-msgid "Channel saved. Send a test message to check it."
+msgid "This alert has no delivery to retry."
 msgstr ""
 
-msgid "Channel saved."
+msgid "The change could not be saved. Check the form and try again."
 msgstr ""
 
-msgid "Channel deleted."
+msgid "Confirmation email requested. Check your inbox."
 msgstr ""
 
-msgid "Test message sent. Check your device."
+msgid "Price alert created."
+msgstr ""
+
+msgid "Price alert updated."
+msgstr ""
+
+msgid "Price alert paused."
+msgstr ""
+
+msgid "Price alert resumed."
+msgstr ""
+
+msgid "Price alert delivery queued again."
+msgstr ""
+
+msgid "Price alert deleted."
 msgstr ""
 
 msgid "Due soon"
@@ -5027,13 +5078,55 @@ msgstr ""
 msgid "Work log"
 msgstr ""
 
+msgid "Reminder"
+msgstr ""
+
+msgid "Price alert"
+msgstr ""
+
+msgid "Address confirmation"
+msgstr ""
+
+msgid "Queued"
+msgstr ""
+
 msgid "Sent"
 msgstr ""
 
 msgid "Failed"
 msgstr ""
 
+msgid "Waiting to retry"
+msgstr ""
+
 msgid "Sending"
+msgstr ""
+
+msgid "Delivery uncertain"
+msgstr ""
+
+msgid "Cancelled"
+msgstr ""
+
+msgid "Watching for a crossing"
+msgstr ""
+
+msgid "Waiting for the next crossing"
+msgstr ""
+
+msgid "Waiting for the first quote"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
+msgid "Needs review"
+msgstr ""
+
+msgid "Suspended"
+msgstr ""
+
+msgid "Completed"
 msgstr ""
 
 msgid ""
@@ -6052,9 +6145,6 @@ msgstr ""
 msgid "Your details"
 msgstr ""
 
-msgid "Not available in the demo workspace."
-msgstr ""
-
 msgid "Display name"
 msgstr ""
 
@@ -6234,6 +6324,63 @@ msgstr ""
 msgid "Switch"
 msgstr ""
 
+msgid "Email notifications"
+msgstr ""
+
+msgid "Disabled by server configuration"
+msgstr ""
+
+msgid "SMTP configured"
+msgstr ""
+
+msgid "SMTP needs setup"
+msgstr ""
+
+msgid ""
+"Enable email reminders and price alerts for members who opt in. Password "
+"resets and registration emails have their own settings."
+msgstr ""
+
+msgid "Set up the email server"
+msgstr ""
+
+msgid "Set the SMTP host and sender in the environment, then restart the app."
+msgstr ""
+
+msgid "SMTP server hostname"
+msgstr ""
+
+msgid "Sender email address"
+msgstr ""
+
+msgid "Port and TLS mode supported by your mail server"
+msgstr ""
+
+msgid "Username and path to the password secret, if authentication is required"
+msgstr ""
+
+msgid "Send a test email, then enable delivery."
+msgstr ""
+
+msgid "Instance email notifications"
+msgstr ""
+
+msgid "Disable email notifications"
+msgstr ""
+
+msgid "Enable email notifications"
+msgstr ""
+
+msgid "Send test email"
+msgstr ""
+
+#, python-format
+msgid "The test goes to your account address (%(address)s)."
+msgstr ""
+
+msgid "Add a valid email address to your account to send a test."
+msgstr ""
+
 #, python-format
 msgid "File: %(name)s"
 msgstr ""
@@ -6352,9 +6499,6 @@ msgid "Manual"
 msgstr ""
 
 msgid "Pre-restore"
-msgstr ""
-
-msgid "Completed"
 msgstr ""
 
 msgid "Running"
@@ -6957,6 +7101,13 @@ msgstr ""
 msgid "Nothing is overdue or due in the next %(days)d days."
 msgstr ""
 
+#, python-format
+msgid "Confirm this address to receive notifications from %(app)s."
+msgstr ""
+
+msgid "If you did not request this confirmation, you can ignore this message."
+msgstr ""
+
 msgid "Hello,"
 msgstr ""
 
@@ -6987,6 +7138,26 @@ msgid "Sign in:"
 msgstr ""
 
 msgid "If you did not ask for this, ignore this email: nothing was changed."
+msgstr ""
+
+#, python-format
+msgid "Price alert for %(instrument)s"
+msgstr ""
+
+#, python-format
+msgid "Target: %(direction)s %(threshold)s"
+msgstr ""
+
+#, python-format
+msgid "Observed price: %(price)s"
+msgstr ""
+
+#, python-format
+msgid "Quote date: %(date)s"
+msgstr ""
+
+#, python-format
+msgid "Provider: %(provider)s"
 msgstr ""
 
 #, python-format
@@ -9423,6 +9594,9 @@ msgstr ""
 
 #, python-format
 msgid "older than %(days)s days"
+msgstr ""
+
+msgid "Set price alert"
 msgstr ""
 
 msgid "Price history"
@@ -11953,22 +12127,170 @@ msgid ""
 "items that were not counted."
 msgstr ""
 
-msgid "New channel"
-msgstr ""
-
-msgid "Apprise URL"
+#, python-format
+msgid "Rises to or above %(price)s %(currency)s"
 msgstr ""
 
 #, python-format
-msgid "Saved: %(url)s (%(service)s). Leave empty to keep it."
+msgid "Falls to or below %(price)s %(currency)s"
 msgstr ""
 
+#, python-format
+msgid "Latest provider quote: %(price)s %(currency)s on %(date)s"
+msgstr ""
+
+#, python-format
+msgid "Quote currency: %(currency)s. No provider quote yet."
+msgstr ""
+
+#, python-format
+msgid "Delete the price alert for %(instrument)s?"
+msgstr ""
+
+#, python-format
+msgid "Resume watching %(price)s %(currency)s using %(provider)s quotes?"
+msgstr ""
+
+msgid "The previous email may have arrived. Send it again?"
+msgstr ""
+
+msgid "Price alerts"
+msgstr ""
+
+msgid "Get an email when a provider quote crosses your threshold."
+msgstr ""
+
+msgid "New price alert"
+msgstr ""
+
+msgid "You can save alerts while email delivery is paused."
+msgstr ""
+
+msgid "Check email setup"
+msgstr ""
+
+msgid "Edit price alert"
+msgstr ""
+
+msgid "Trigger when the quote"
+msgstr ""
+
+msgid "Rises to or above the threshold"
+msgstr ""
+
+msgid "Falls to or below the threshold"
+msgstr ""
+
+msgid "Price threshold"
+msgstr ""
+
+msgid "Enter the price of one unit in its quote currency."
+msgstr ""
+
+msgid "Send an email"
+msgstr ""
+
+msgid "Once"
+msgstr ""
+
+msgid "Every crossing"
+msgstr ""
+
+msgid "Save price alert"
+msgstr ""
+
+msgid "Create price alert"
+msgstr ""
+
+#, python-format
 msgid ""
-"For example ntfys://ntfy.sh/your-topic or tgram://bot-token/chat-id. It "
-"is stored encrypted and never shown again."
+"Review the threshold for the current quote source (%(provider)s, "
+"%(currency)s) before resuming."
+msgstr ""
+
+msgid "Restore an eligible quote source before resuming this alert."
+msgstr ""
+
+msgid "Last crossing"
 msgstr ""
 
 msgid "Delivery"
+msgstr ""
+
+msgid "Pause"
+msgstr ""
+
+msgid "Resume"
+msgstr ""
+
+msgid "Retry email"
+msgstr ""
+
+msgid "No price alerts yet."
+msgstr ""
+
+msgid "Price alerts are available for active instruments with a price provider."
+msgstr ""
+
+msgid "Go to instruments"
+msgstr ""
+
+#, python-format
+msgid "Your notifications for %(workspace)s"
+msgstr ""
+
+msgid "Notifications now use email"
+msgstr ""
+
+msgid ""
+"We copied your reminder preferences. Review them below, then confirm your"
+" address and turn on email."
+msgstr ""
+
+msgid ""
+"Your old channels had separate settings, so reminders start with the "
+"defaults below. Confirm your address and turn on email when you are "
+"ready."
+msgstr ""
+
+msgid "Address confirmed"
+msgstr ""
+
+msgid "Address unconfirmed"
+msgstr ""
+
+msgid ""
+"Email delivery is paused until an administrator configures the email "
+"server."
+msgstr ""
+
+msgid "Email delivery is paused until an administrator enables it."
+msgstr ""
+
+msgid ""
+"Confirm your address once to use email notifications in any of your "
+"workspaces."
+msgstr ""
+
+msgid "Email delivery is on for this workspace."
+msgstr ""
+
+msgid "Turn on email for this workspace to receive reminders and price alerts."
+msgstr ""
+
+msgid "Send confirmation email"
+msgstr ""
+
+msgid "Workspace email notifications"
+msgstr ""
+
+msgid "Turn email off"
+msgstr ""
+
+msgid "Turn email on"
+msgstr ""
+
+msgid "Reminders"
 msgstr ""
 
 msgid "One digest a day"
@@ -11984,12 +12306,6 @@ msgstr ""
 msgid "In the workspace time zone (%(zone)s)."
 msgstr ""
 
-msgid "Remind days before the due date"
-msgstr ""
-
-msgid "Recurring items can set their own number of days."
-msgstr ""
-
 msgid "Remind me about"
 msgstr ""
 
@@ -12002,63 +12318,54 @@ msgstr ""
 msgid "Entering days worked"
 msgstr ""
 
-msgid "Include amounts"
+msgid "Remind days before the due date"
 msgstr ""
 
-msgid ""
-"Messages pass through the service you choose and any push or mail servers"
-" on the way. Without this option they name the item and its date, but no "
-"amounts."
+msgid "Recurring items can set their own number of days."
 msgstr ""
 
-#, python-format
-msgid "Your notifications for %(workspace)s"
+msgid "Include amounts in reminder emails"
 msgstr ""
 
-msgid ""
-"Reminders for this workspace reach you through Apprise: ntfy, Gotify, "
-"Telegram, email and many other services. Your channels are yours alone; "
-"other members never see them."
-msgstr ""
-
-msgid ""
-"The administrator has turned notifications off on this server. Channels "
-"are kept, but nothing is sent."
-msgstr ""
-
-msgid "Send test"
-msgstr ""
-
-#, python-format
-msgid "Delete the channel %(name)s?"
-msgstr ""
-
-msgid "Edit channel"
-msgstr ""
-
-msgid "Save channel"
-msgstr ""
-
-msgid "No notification channels yet."
-msgstr ""
-
-msgid "Add a channel to get reminders about upcoming and overdue payments."
-msgstr ""
-
-#, python-format
-msgid "Allowed services on this server: %(schemes)s."
-msgstr ""
-
-msgid "Add channel"
+msgid "Save reminders"
 msgstr ""
 
 msgid "Recent deliveries"
 msgstr ""
 
-msgid "Channel"
+msgid "Notification"
 msgstr ""
 
-msgid "Reminder"
+msgid "Open instrument"
+msgstr ""
+
+#, python-format
+msgid "Open %(instrument)s in the %(workspace)s workspace."
+msgstr ""
+
+msgid "Switch workspace and open"
+msgstr ""
+
+msgid "Confirm your email address"
+msgstr ""
+
+msgid ""
+"Confirm this address to receive notifications when you opt in to a "
+"workspace."
+msgstr ""
+
+msgid "Confirm email address"
+msgstr ""
+
+msgid "Your email address is confirmed."
+msgstr ""
+
+msgid ""
+"This confirmation link is invalid, expired or already used. Request a new"
+" link from Notifications."
+msgstr ""
+
+msgid "Back to notifications"
 msgstr ""
 
 msgid "No values to chart in this range."
@@ -12428,12 +12735,6 @@ msgstr ""
 msgid "From loan"
 msgstr ""
 
-msgid "Resume"
-msgstr ""
-
-msgid "Pause"
-msgstr ""
-
 #, python-format
 msgid ""
 "Delete the recurring item %(name)s? Its planned dates are removed. "
@@ -12776,9 +13077,6 @@ msgstr ""
 msgid "Every month"
 msgstr ""
 
-msgid "Once"
-msgstr ""
-
 msgid "Next due date"
 msgstr ""
 
@@ -12861,20 +13159,19 @@ msgstr ""
 
 msgid ""
 "Recurring items, income sources, work logs, calendars, and tax rules are "
-"included. Notification channels and provider API keys are included only "
-"in the optional encrypted secrets member."
+"included. Provider API keys are included only in the optional encrypted "
+"secrets member."
 msgstr ""
 
 msgid ""
 "Recurring items, income sources, work logs, calendars, and tax rules are "
-"included. Notification channels and provider API keys are not included in"
-" this download."
+"included. Provider API keys are not included in this download."
 msgstr ""
 
 msgid "Secrets"
 msgstr ""
 
-msgid "Include notification URLs and provider API keys"
+msgid "Include provider API keys"
 msgstr ""
 
 msgid ""
@@ -12940,9 +13237,6 @@ msgstr ""
 msgid "Uploaded"
 msgstr ""
 
-msgid "Cancelled"
-msgstr ""
-
 msgid "Applied"
 msgstr ""
 
@@ -13000,8 +13294,7 @@ msgstr ""
 
 msgid ""
 "This archive contains an encrypted secrets member. Enter its passphrase "
-"in the Apply import form to restore notification channels and provider "
-"keys."
+"in the Apply import form to restore provider keys."
 msgstr ""
 
 msgid "Archive currency"
@@ -13047,6 +13340,9 @@ msgid "FX rates"
 msgstr ""
 
 msgid "Provider settings"
+msgstr ""
+
+msgid "Legacy notification channels skipped"
 msgstr ""
 
 msgid "Risk targets restored"
@@ -16103,5 +16399,155 @@ msgstr ""
 #~ msgstr ""
 
 #~ msgid "Notification settings"
+#~ msgstr ""
+
+#~ msgid "Enter a name of up to 100 characters."
+#~ msgstr ""
+
+#~ msgid "Enter one valid Apprise URL, such as ntfys://ntfy.sh/your-topic."
+#~ msgstr ""
+
+#~ msgid "This kind of URL is not allowed on this server."
+#~ msgstr ""
+
+#~ msgid "Choose one digest a day or one message per reminder."
+#~ msgstr ""
+
+#~ msgid "You have reached the limit of 10 channels in this workspace."
+#~ msgstr ""
+
+#~ msgid "Too many test messages. Try again in a few minutes."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "The saved URL can no longer be "
+#~ "read (the server's secret key changed)."
+#~ " Enter the URL again."
+#~ msgstr ""
+
+#~ msgid "The service did not answer in time."
+#~ msgstr ""
+
+#~ msgid "The service refused the message or could not be reached."
+#~ msgstr ""
+
+#~ msgid "The daily run ran out of time; the next daily run retries it."
+#~ msgstr ""
+
+#~ msgid "The last delivery was interrupted; the next daily run retries it."
+#~ msgstr ""
+
+#~ msgid "The channel could not be saved. Check the form and try again."
+#~ msgstr ""
+
+#~ msgid "Channel saved. Send a test message to check it."
+#~ msgstr ""
+
+#~ msgid "Channel saved."
+#~ msgstr ""
+
+#~ msgid "Channel deleted."
+#~ msgstr ""
+
+#~ msgid "Test message sent. Check your device."
+#~ msgstr ""
+
+#~ msgid "New channel"
+#~ msgstr ""
+
+#~ msgid "Apprise URL"
+#~ msgstr ""
+
+#~ msgid "Saved: %(url)s (%(service)s). Leave empty to keep it."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "For example ntfys://ntfy.sh/your-topic or "
+#~ "tgram://bot-token/chat-id. It is stored"
+#~ " encrypted and never shown again."
+#~ msgstr ""
+
+#~ msgid "Include amounts"
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Messages pass through the service you"
+#~ " choose and any push or mail "
+#~ "servers on the way. Without this "
+#~ "option they name the item and its"
+#~ " date, but no amounts."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Reminders for this workspace reach you"
+#~ " through Apprise: ntfy, Gotify, Telegram,"
+#~ " email and many other services. Your"
+#~ " channels are yours alone; other "
+#~ "members never see them."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "The administrator has turned notifications "
+#~ "off on this server. Channels are "
+#~ "kept, but nothing is sent."
+#~ msgstr ""
+
+#~ msgid "Send test"
+#~ msgstr ""
+
+#~ msgid "Delete the channel %(name)s?"
+#~ msgstr ""
+
+#~ msgid "Edit channel"
+#~ msgstr ""
+
+#~ msgid "Save channel"
+#~ msgstr ""
+
+#~ msgid "No notification channels yet."
+#~ msgstr ""
+
+#~ msgid "Add a channel to get reminders about upcoming and overdue payments."
+#~ msgstr ""
+
+#~ msgid "Allowed services on this server: %(schemes)s."
+#~ msgstr ""
+
+#~ msgid "Add channel"
+#~ msgstr ""
+
+#~ msgid "Channel"
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Recurring items, income sources, work "
+#~ "logs, calendars, and tax rules are "
+#~ "included. Notification channels and provider"
+#~ " API keys are included only in "
+#~ "the optional encrypted secrets member."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Recurring items, income sources, work "
+#~ "logs, calendars, and tax rules are "
+#~ "included. Notification channels and provider"
+#~ " API keys are not included in "
+#~ "this download."
+#~ msgstr ""
+
+#~ msgid "Include notification URLs and provider API keys"
+#~ msgstr ""
+
+#~ msgid ""
+#~ "This archive contains an encrypted "
+#~ "secrets member. Enter its passphrase in"
+#~ " the Apply import form to restore "
+#~ "notification channels and provider keys."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Set SMTP host and sender through "
+#~ "the environment or secret-file settings,"
+#~ " then restart the app."
 #~ msgstr ""
 

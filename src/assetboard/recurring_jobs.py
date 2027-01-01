@@ -22,8 +22,8 @@ from assetboard.services.backups import run_scheduled_backup
 from assetboard.services.demo_mode import reset_demo_instance
 from assetboard.services.imports import cleanup_expired_imports
 from assetboard.services.income import resync_pending_income
+from assetboard.services.mail import Mailer
 from assetboard.services.notifications import run_workspace as run_notifications
-from assetboard.services.notify import Notifier
 from assetboard.services.occurrences import auto_post_workspace
 from assetboard.services.price_refresh import refresh_all, refresh_provider
 from assetboard.services.providers.transport import ProviderRuntime
@@ -57,14 +57,15 @@ class RecurringJobs:
         settings: Settings,
         clock: Callable[[], Clock],
         logger: logging.Logger,
-        notifier: Callable[[], Notifier] | None = None,
+        notification_mailer: Mailer | None = None,
         monotonic: Callable[[], float] = time.monotonic,
         release_source: Callable[[], ReleaseSource] | None = None,
         provider_runtime: ProviderRuntime | None = None,
         backup_enabled: bool = False,
     ) -> None:
         self.factory, self.settings, self.clock, self.logger = factory, settings, clock, logger
-        self.notifier, self.monotonic = notifier, monotonic
+        self.notification_mailer = notification_mailer
+        self.monotonic = monotonic
         self.release_source = release_source
         self.provider_runtime = provider_runtime
         self.backup_enabled = backup_enabled
@@ -260,7 +261,6 @@ class RecurringJobs:
                 self.factory,
                 self.settings,
                 self.clock(),
-                self.notifier() if self.notifier is not None else None,
                 force=force,
             )
         except Exception as exc:  # noqa: BLE001 - the next run retries
@@ -288,13 +288,12 @@ class RecurringJobs:
             )
 
     def notify(self) -> None:
-        """One reminder tick (F3.6): run the due channels of every workspace.
+        """Queue due reminders and deliver pending email for each workspace.
 
-        Bounded by ``NOTIFICATION_TICK_SECONDS``: no new channel starts after it, and the
-        channels not reached run on the next tick. The starting workspace rotates so that a
-        slow workspace cannot starve the others.
+        Remaining work runs on the next tick, within ``NOTIFICATION_TICK_SECONDS``.
+        The starting workspace rotates so that a slow workspace cannot starve the others.
         """
-        if self.notifier is None or not self.settings.notifications_enabled:
+        if self.notification_mailer is None or not self.settings.notifications_enabled:
             return
         deadline = self.monotonic() + self.settings.notification_tick_seconds
 
@@ -317,7 +316,7 @@ class RecurringJobs:
                     _Scope(_Workspace(workspace_id)),
                     self.clock(),
                     self.settings,
-                    self.notifier(),
+                    self.notification_mailer,
                     out_of_time=out_of_time,
                 )
             except NotFound:
@@ -329,7 +328,6 @@ class RecurringJobs:
                     "notification_run_failed workspace=%s exception_type=%s; next tick retries",
                     workspace_id,
                     type(exc).__name__,
-                    exc_info=True,
                 )
 
     def check_updates(self, force: bool = False) -> str:

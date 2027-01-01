@@ -357,6 +357,19 @@ EODHD history stores the raw `close`, falling back to `adjusted_close` only when
 missing. The app adjusts raw prices across splits itself, so pre-F6.10 history that was
 backfilled with adjusted closes may still show a step until it is backfilled again.
 
+## Price alerts
+
+On an active instrument with an enabled price provider, use **Set price alert** beside the
+latest price. Enter a price for one unit in its quote currency and choose a direction. The
+first eligible quote establishes where the price starts. An alert triggers when a newer daily
+quote reaches or passes the threshold from the other side. **Once** ends the rule after SMTP
+accepts the email. **Every crossing** waits for the price to move back across the threshold
+before it can send again.
+
+Open **Notifications** from the account menu to confirm your address, turn on email in the
+workspace, or manage your alerts. Provider or quote-currency changes require you to review
+the threshold before resuming the rule. Price alerts follow the provider's refresh schedule.
+
 ## Allocation
 
 Choose **One asset class (100%)** and select a class to allocate the entire holding.

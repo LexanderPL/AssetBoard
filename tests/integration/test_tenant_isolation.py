@@ -2335,75 +2335,112 @@ def test_notification_queries_stay_in_their_workspace(
 ) -> None:
     from datetime import time
 
-    from assetboard.db.repositories import (
-        NotificationChannelRepository,
-        NotificationLogRepository,
+    from assetboard.db.models.notifications import (
+        EmailDelivery,
+        NotificationPreference,
+        ReminderSlot,
+    )
+    from assetboard.db.repositories.notifications import (
+        EmailDeliveryRepository,
+        NotificationPreferenceRepository,
+        ReminderSlotRepository,
     )
 
     ctx_a, ctx_b = two_workspaces
     user = User(email=f"notify-{uuid4().hex[:8]}@example.com", display_name="Notify")
+    user.notification_verified_id = uuid4()
+    user.notification_verified_address = user.email
     db_session.add(user)
     db_session.flush()
     now = fixed_clock.now()
+    alert_id = uuid4()
 
-    def build(ctx: Any) -> tuple[Any, Any]:
-        channel = NotificationChannelRepository(db_session, ctx).create(
-            user_id=user.id,
-            name="Phone",
-            url_encrypted="synthetic",
-            scheme="ntfy",
-            service_name="ntfy",
-            enabled=True,
-            mode="digest",
-            digest_time=time(8, 0),
-            default_lead_days=3,
-            notify_due_soon=True,
-            notify_overdue=True,
-            notify_work_logs=True,
-            include_amounts=False,
+    def build(ctx: Any) -> tuple[NotificationPreference, EmailDelivery, ReminderSlot]:
+        db_session.add(Membership(workspace_id=ctx.workspace.id, user_id=user.id, role="viewer"))
+        db_session.flush()
+        pref = NotificationPreferenceRepository(db_session, ctx).add(
+            NotificationPreference(
+                user_id=user.id,
+                enabled=True,
+                mode="digest",
+                digest_time=time(8),
+                default_lead_days=3,
+                notify_due_soon=True,
+                notify_overdue=True,
+                notify_work_logs=True,
+                include_amounts=False,
+            )
         )
-        log = NotificationLogRepository(db_session, ctx).create(
-            channel_id=channel.id,
-            kind="overdue",
-            subject_key="occurrence",
-            occurrence_id=None,
-            sent_on=date(2026, 1, 5),
-            status="sending",
-            attempted_at=now - timedelta(hours=1),
+        delivery = EmailDeliveryRepository(db_session, ctx).add(
+            EmailDelivery(
+                user_id=user.id,
+                dedupe_key="same-event",
+                kind="price_alert",
+                alert_id=alert_id,
+                verification_id=user.notification_verified_id,
+                status="pending",
+                attempts=0,
+                available_at=now,
+                params={},
+            )
         )
-        return channel, log
+        slot = ReminderSlotRepository(db_session, ctx).add(
+            ReminderSlot(
+                user_id=user.id,
+                kind="due_soon",
+                subject_key="occurrence",
+                sent_on=now.date(),
+            )
+        )
+        return pref, delivery, slot
 
-    channel_a, log_a = build(ctx_a)
-    channel_b, log_b = build(ctx_b)
-    channels_a = NotificationChannelRepository(db_session, ctx_a)
-    channels_b = NotificationChannelRepository(db_session, ctx_b)
-    logs_a = NotificationLogRepository(db_session, ctx_a)
-    logs_b = NotificationLogRepository(db_session, ctx_b)
+    pref_a, job_a, slot_a = build(ctx_a)
+    pref_b, job_b, slot_b = build(ctx_b)
+    prefs_a = NotificationPreferenceRepository(db_session, ctx_a)
+    prefs_b = NotificationPreferenceRepository(db_session, ctx_b)
+    jobs_a = EmailDeliveryRepository(db_session, ctx_a)
+    jobs_b = EmailDeliveryRepository(db_session, ctx_b)
+    slots_a = ReminderSlotRepository(db_session, ctx_a)
+    slots_b = ReminderSlotRepository(db_session, ctx_b)
 
-    assert [row.id for row in channels_a.for_user(user.id)] == [channel_a.id]
-    assert channels_b.owned(channel_a.id, user.id) is None
-    assert channels_a.owned(channel_a.id, user.id) is channel_a
-    assert channels_a.count_for_user(user.id) == 1
-    assert [row.id for row in channels_b.enabled()] == [channel_b.id]
+    assert prefs_a.for_user(user.id) is pref_a
+    assert prefs_b.for_user(user.id) is pref_b
+    pref_b.enabled = False
+    assert prefs_a.verified_users() == {user.id}
+    assert prefs_b.verified_users() == set()
 
-    assert logs_b.since(channel_a.id, date(2026, 1, 1)) == []
-    assert [row.id for row in logs_a.since(channel_a.id, date(2026, 1, 1))] == [log_a.id]
-    assert logs_b.slot(channel_a.id, "overdue", "occurrence", date(2026, 1, 5)) is None
-    assert logs_a.slot(channel_a.id, "overdue", "occurrence", date(2026, 1, 5)) is log_a
-    assert [row.id for row in logs_b.stale_sending(now)] == [log_b.id]
-    log_a.status = "sent"
+    assert jobs_a.for_event(user.id, "same-event") is job_a
+    assert jobs_b.for_event(user.id, "same-event") is job_b
+    assert jobs_a.for_alerts(user.id, [alert_id]) == [job_a]
+    assert jobs_b.recent(user.id, 10) == [job_b]
+    assert jobs_b.next_due(now) is job_b
+    assert jobs_a.next_due(now) is job_a
+    jobs_b.cancel_pending(user_id=user.id)
+    assert job_b.status == "cancelled" and job_a.status == "pending"
+    job_b.status = "pending"
+    jobs_b.cancel_for_alert(user.id, alert_id)
+    assert job_b.status == "cancelled" and job_a.status == "pending"
+    job_a.status = "sending"
+    job_a.claimed_at = now
+    assert jobs_a.stale_claims(now) == [job_a]
+    assert jobs_b.stale_claims(now) == []
+    assert jobs_b.for_result(job_a.id) is None
+    assert jobs_a.for_result(job_a.id) is job_a
+    job_a.status = "failed"
+    assert not jobs_b.retry(user.id, alert_id, job_a.id, now)
+    assert jobs_a.retry(user.id, alert_id, job_a.id, now)
+
+    job_a.kind = job_b.kind = "reminder"
+    job_a.status = job_b.status = "sent"
+    jobs_b.prune(now + timedelta(days=1))
     db_session.flush()
-    assert logs_a.overdue_sent_counts(channel_a.id) == {"occurrence": 1}
-    assert logs_b.overdue_sent_counts(channel_a.id) == {}
-    assert [(row.id, name) for row, name in logs_b.recent_for_user(user.id, 10)] == [
-        (log_b.id, "Phone")
-    ]
-
-    assert logs_b.prune(date(2027, 1, 1)) == 1
-    assert logs_a.get(log_a.id) is not None
-    assert channels_b.delete_for_user(user.id) == 1
-    assert channels_a.get(channel_a.id) is not None
-    assert channels_b.get(channel_b.id) is None
+    assert jobs_b.get(job_b.id) is None and jobs_a.get(job_a.id) is job_a
+    assert slots_a.for_user(user.id) == [(slot_a, None)]
+    assert slots_b.for_user(user.id) == [(slot_b, None)]
+    slots_b.prune(now.date() + timedelta(days=1), set())
+    db_session.flush()
+    assert slots_b.for_user(user.id) == []
+    assert slots_a.for_user(user.id) == [(slot_a, None)]
 
 
 # Deleting a workspace (ADR-0020): every workspace-owned model, found by discovery
@@ -3006,3 +3043,47 @@ def test_fire_queries_stay_in_their_workspace(
             amount_minor=1,
             label="Cross workspace",
         )
+
+
+def test_price_alert_queries_stay_in_their_workspace(
+    db_session: Session, two_workspaces: tuple[Any, Any]
+) -> None:
+    from assetboard.db.models.price_alerts import PriceAlert
+    from assetboard.db.repositories.price_alerts import PriceAlertRepository
+
+    context_a, context_b = two_workspaces
+    user = User(email=f"alert-{uuid4().hex}@example.com", display_name="Alert member")
+    db_session.add(user)
+    db_session.flush()
+    rules: list[PriceAlert] = []
+    for context in (context_a, context_b):
+        MembershipRepository(db_session, context).add_member(user_id=user.id, role="viewer")
+        instrument = InstrumentRepository(db_session, context).create(
+            name="Synthetic",
+            name_key="synthetic",
+            symbol="TEST",
+            type="equity",
+            quote_currency="USD",
+            unit_label="share",
+            valuation_source="provider",
+            provider_key="stooq",
+            provider_symbol="test.us",
+        )
+        rules.append(
+            PriceAlertRepository(db_session, context).add(
+                PriceAlert(
+                    user_id=user.id,
+                    instrument_id=instrument.id,
+                    provider="stooq",
+                    currency="USD",
+                    direction="above",
+                    mode="once",
+                    status="enabled",
+                    threshold=Decimal("50"),
+                )
+            )
+        )
+    repository = PriceAlertRepository(db_session, context_b)
+    assert repository.matching(user_id=user.id, enabled_only=True, lock=True) == [rules[1]]
+    assert repository.matching(alert_id=rules[0].id) == []
+    assert repository.matching(instrument_id=rules[0].instrument_id) == []

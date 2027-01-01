@@ -61,6 +61,8 @@
   </form>
 </section>
 
+{% include "admin/_notification_email.html" %}
+
 <section class="panel p-6 sm:p-7" aria-labelledby="backups-heading" data-backup-panel>
   <h2 id="backups-heading" class="text-base font-semibold">{{ _("Backups") }}</h2>
   {% if backup_notice and backup_notice_tone == "danger" %}

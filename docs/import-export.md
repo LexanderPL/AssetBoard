@@ -34,13 +34,10 @@ plans), fixed and variable rate segments, cost components, planned overpayments,
 checkpoints and saved loan scenarios. The FIRE planner is included too: one plan and its
 adjustments. Recurring items and their occurrences, income sources, work logs and calendars, and
 tax rules and their rate history are included as well. Schedules and projections are not
-archived; they are recomputed from those terms. Delivery logs are never exported. Notification
-channel URLs and provider API keys are secrets: they stay out of the archive unless the owner
-ticks **Include notification URLs and provider API keys** and supplies a passphrase of at least
-12 characters. The member carries the exporting owner's own notification channels; other
-members' channels stay private. They then live in the separate `secrets.json.enc` member, encrypted with
-PBKDF2-HMAC-SHA256 and Fernet. Keep that passphrase safe: without it the member cannot be
-restored, and it cannot be recovered from the archive.
+archived; they are recomputed from those terms. Notification preferences, price alert rules and delivery logs stay with the instance.
+To export provider API keys, tick **Include provider API keys** and supply a passphrase of at
+least 12 characters. The archive stores keys in the encrypted `secrets.json.enc` member.
+You need that passphrase to restore the member.
 
 The download is a copy: exporting does not change the ledger. The audit log records the export
 and the number of rows of each kind, without descriptions or amounts.
@@ -133,10 +130,9 @@ ECB, CoinGecko) keeps its saved enabled state. A provider that needs a key (EODH
 restored **disabled**, and the report says to re-enter the API key and enable it; leaving it
 enabled would only fail on every scheduled refresh. The daily call budget and the one-off
 backfill markers are kept. When the archive carries `secrets.json.enc`, enter its passphrase in
-the **Apply import** form: the API keys and notification channels are restored and re-encrypted
-with this instance's secret key. A missing or wrong passphrase refuses the whole restore and
-leaves the workspace empty. Restored notification channels belong to the restoring owner,
-because per-user ownership is not archived.
+the **Apply import** form. The app re-encrypts the API keys with this instance's secret key.
+A missing or wrong passphrase blocks the restore. If an older archive contains Apprise channels,
+the import report shows how many were skipped.
 
 A restore needs a completely valid archive: any error blocks it, and nothing is written. The
 **Restore plan** lists what will be written, the suggested categories that will be removed, the

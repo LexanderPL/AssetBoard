@@ -78,8 +78,11 @@ def test_alembic_upgrade_and_check_on_empty_sqlite_database(tmp_path: Path) -> N
         "networth_categories",
         "networth_items",
         "networth_snapshots",
-        "notification_channels",
-        "notification_log",
+        "notification_preferences",
+        "notification_reminder_slots",
+        "email_deliveries",
+        "price_alerts",
+        "latest_alert_quotes",
         "price_points",
         "fx_rates",
         "price_source_configs",
@@ -2968,5 +2971,88 @@ def test_0069_f94_backups_migration_is_reversible(tmp_path: Path) -> None:
         upgrade_database(settings)
         assert database_is_at_head(settings)
         check_database_migrations(settings)
+    finally:
+        engine.dispose()
+
+
+def test_email_migration_preserves_reminder_choices_and_dedupe_without_destinations(
+    tmp_path: Path,
+) -> None:
+    database_url = f"sqlite:///{tmp_path / 'legacy-email.db'}"
+    settings = Settings(_env_file=None, data_dir=tmp_path, database_url=database_url)
+    config = alembic_config(settings)
+    command.upgrade(config, "0078_api_tokens")
+    engine = create_database_engine(database_url)
+    workspace_id = "1" * 32
+    stamp = "2026-03-01 08:00:00"
+    users = ["2" * 32, "3" * 32, "4" * 32]
+    channels = ["5" * 32, "6" * 32, "7" * 32]
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "INSERT INTO workspaces (id, name, base_currency, locale, timezone, "
+                "created_at, updated_at) VALUES (?, 'Home', 'EUR', 'en', 'UTC', ?, ?)",
+                (workspace_id, stamp, stamp),
+            )
+            for index, user_id in enumerate(users):
+                conn.exec_driver_sql(
+                    "INSERT INTO users (id, email, display_name, locale, theme, is_active, "
+                    "is_instance_admin, created_at, updated_at) "
+                    "VALUES (?, ?, 'Member', 'en', 'system', 1, 0, ?, ?)",
+                    (user_id, f"member{index}@example.test", stamp, stamp),
+                )
+                conn.exec_driver_sql(
+                    "INSERT INTO memberships (id, workspace_id, user_id, role, created_at, "
+                    "updated_at) VALUES (?, ?, ?, 'viewer', ?, ?)",
+                    (f"{index + 10:032x}", workspace_id, user_id, stamp, stamp),
+                )
+            for channel, user in zip(channels, (users[1], users[2], users[2]), strict=True):
+                conn.exec_driver_sql(
+                    "INSERT INTO notification_channels (id, workspace_id, user_id, name, "
+                    "url_encrypted, scheme, service_name, enabled, mode, digest_time, "
+                    "default_lead_days, notify_due_soon, notify_overdue, notify_work_logs, "
+                    "include_amounts, created_at, updated_at) "
+                    "VALUES (?, ?, ?, 'Phone', 'old-test-secret', 'ntfy', 'ntfy', 1, "
+                    "'per_item', '09:30:00', 5, 1, 0, 0, 1, ?, ?)",
+                    (channel, workspace_id, user, stamp, stamp),
+                )
+            for index, (channel, status) in enumerate(
+                zip(channels, ("sent", "sending", "sent"), strict=True)
+            ):
+                conn.exec_driver_sql(
+                    "INSERT INTO notification_log (id, workspace_id, channel_id, kind, "
+                    "subject_key, sent_on, status, attempted_at, created_at, updated_at) "
+                    "VALUES (?, ?, ?, 'overdue', 'occurrence', '2026-03-01', ?, ?, ?, ?)",
+                    (f"{index + 20:032x}", workspace_id, channel, status, stamp, stamp, stamp),
+                )
+
+        upgrade_database(settings)
+        check_database_migrations(settings)
+        tables = set(inspect(engine).get_table_names())
+        assert not {"notification_channels", "notification_log"} & tables
+        with engine.connect() as conn:
+            assert conn.exec_driver_sql(
+                "SELECT user_id, enabled, mode, digest_time, default_lead_days, include_amounts, "
+                "migration_notice FROM notification_preferences ORDER BY user_id"
+            ).all() == [
+                (users[1], 0, "per_item", "09:30:00", 5, 1, "prefilled"),
+                (users[2], 0, "digest", "08:00:00", 3, 0, "defaults"),
+            ]
+            assert conn.exec_driver_sql(
+                "SELECT user_id, delivery_id FROM notification_reminder_slots ORDER BY user_id"
+            ).all() == [(users[1], None), (users[2], None)]
+            assert conn.exec_driver_sql("SELECT count(*) FROM email_deliveries").scalar_one() == 0
+            assert (
+                conn.exec_driver_sql(
+                    "SELECT email_notifications_enabled FROM instance_settings"
+                ).scalar_one()
+                == 0
+            )
+        command.downgrade(config, "0078_api_tokens")
+        with engine.connect() as conn:
+            assert (
+                conn.exec_driver_sql("SELECT count(*) FROM notification_channels").scalar_one() == 0
+            )
+            assert conn.exec_driver_sql("SELECT count(*) FROM notification_log").scalar_one() == 0
     finally:
         engine.dispose()

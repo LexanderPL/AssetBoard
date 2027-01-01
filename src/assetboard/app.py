@@ -34,7 +34,6 @@ from assetboard.middleware import (
     add_security_headers,
     route_path,
 )
-from assetboard.notify_apprise import AppriseNotifier
 from assetboard.recurring_jobs import RecurringJobs
 from assetboard.services.account_email import (
     prune_email_tokens_with_factory,
@@ -68,7 +67,7 @@ from assetboard.services.instance_settings import workspace_creation_allowed
 from assetboard.services.loan_links import register_loan_resolvers
 from assetboard.services.mail import Mailer, MailOutbox, SmtpMailer
 from assetboard.services.months import MonthClosed
-from assetboard.services.notify import Notifier
+from assetboard.services.notifications import reconcile_transport
 from assetboard.services.oidc import OidcClient, UrllibTransport
 from assetboard.services.oidc_flow import ConsumedStates
 from assetboard.services.portfolio_links import register_portfolio_resolvers
@@ -152,7 +151,6 @@ def create_app(
     database_checker: DatabaseChecker | None = None,
     mailer: Mailer | None = None,
     mail_delay: Callable[[], float] | None = None,
-    notifier: Notifier | None = None,
     import_adapters: Mapping[str, ImportAdapter] | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
@@ -207,9 +205,10 @@ def create_app(
     # Outgoing mail (ADR-0017): None without SMTP_HOST; tests pass a fake mailer.
     # Requests hand registration and reset work to the outbox; ``mail_delay`` replaces the
     # random 0.5-3 s wait in tests.
+    configured_mailer = (mailer or SmtpMailer(settings)) if settings.mail_enabled else None
     outbox = (
         MailOutbox(
-            mailer or SmtpMailer(settings),
+            configured_mailer,
             settings,
             clock,
             logger,
@@ -218,7 +217,7 @@ def create_app(
             ),
             delay=mail_delay,
         )
-        if settings.mail_enabled
+        if configured_mailer is not None
         else None
     )
     if (
@@ -252,7 +251,7 @@ def create_app(
             settings,
             lambda: app.state.clock,
             logger,
-            notifier=lambda: app.state.notifier,
+            notification_mailer=configured_mailer,
             release_source=lambda: app.state.release_source,
             provider_runtime=provider_runtime,
             backup_enabled=sqlite_database_path(settings) is not None,
@@ -281,6 +280,7 @@ def create_app(
                     settings, setup_open=setup_open, logger=logger
                 )
                 await run_in_threadpool(prune_email_tokens_with_factory, session_factory, clock)
+                await run_in_threadpool(reconcile_transport, session_factory, settings)
                 if settings.demo_enabled:
                     try:
                         status = await run_in_threadpool(
@@ -380,8 +380,7 @@ def create_app(
         import_adapters if import_adapters is not None else default_import_adapters()
     )
     app.state.mail_outbox = outbox
-    # Reminder delivery (ADR-0021); tests replace it with a fake that never uses the network.
-    app.state.notifier = notifier or AppriseNotifier(settings.notification_timeout_seconds)
+    app.state.notification_mailer = configured_mailer
     # Opt-in update check (ADR-0023); tests replace it with a fake that never uses the network.
     app.state.release_source = GitHubReleaseSource()
     app.state.mail_log_key = mail_log_key

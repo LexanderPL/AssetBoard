@@ -105,30 +105,32 @@ EXTRA_METHOD_COVERAGE: dict[tuple[str, str], str] = {
         )
     },
     **{
-        ("NotificationChannelRepository", method): (
-            "test_notification_queries_stay_in_their_workspace"
-        )
-        for method in (
-            "create",
-            "for_user",
-            "owned",
-            "count_for_user",
-            "enabled",
-            "delete_for_user",
-        )
+        (
+            "NotificationPreferenceRepository",
+            method,
+        ): "test_notification_queries_stay_in_their_workspace"
+        for method in ("for_user", "verified_users")
     },
     **{
-        ("NotificationLogRepository", method): "test_notification_queries_stay_in_their_workspace"
+        ("EmailDeliveryRepository", method): "test_notification_queries_stay_in_their_workspace"
         for method in (
-            "create",
-            "since",
-            "overdue_sent_counts",
-            "slot",
-            "stale_sending",
-            "recent_for_user",
+            "for_event",
+            "for_alerts",
+            "recent",
+            "next_due",
+            "stale_claims",
+            "for_result",
+            "cancel_pending",
+            "cancel_for_alert",
+            "retry",
             "prune",
         )
     },
+    **{
+        ("ReminderSlotRepository", method): "test_notification_queries_stay_in_their_workspace"
+        for method in ("for_user", "prune")
+    },
+    ("PriceAlertRepository", "matching"): "test_price_alert_queries_stay_in_their_workspace",
     ("DashboardPreferenceRepository", "for_user"): (
         "test_dashboard_preference_queries_stay_in_their_workspace"
     ),

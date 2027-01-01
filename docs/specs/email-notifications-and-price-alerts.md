@@ -1,6 +1,6 @@
 # Email notifications and instrument price alerts
 
-Status: draft for product review. This is the second PR in the Notifications change. The
+Status: approved for implementation. This is the second PR in the Notifications change. The
 [account menu PR](https://github.com/LexanderPL/AssetBoard/pull/577) introduces the direct
 Notifications destination. This feature uses that page for settings and rules.
 

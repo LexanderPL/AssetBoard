@@ -63,6 +63,9 @@ RESTORE_WARNINGS = {
         "ASSETBOARD_SECRET_KEY is set, so the database was restored with the existing key; "
         "make sure it is the key the backup was made with."
     ),
+    "notification_deliveries_held": _(
+        "Queued notification emails were held for review because they may already have arrived."
+    ),
     "pre_restore_unverified": _(
         "The previous database could not be verified; a raw copy was saved as the pre-restore "
         "backup. Check it before relying on it."

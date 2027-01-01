@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "macros/components.html" import csrf_input with context %}
+{% block title %}{{ _("Confirm your email address") }} · {{ app_name }}{% endblock %}
+{% block heading %}{{ _("Confirm your email address") }}{% endblock %}
+{% block content %}
+<section class="panel max-w-xl space-y-4 p-5 sm:p-6" data-notification-verification>
+  {% if token %}
+  <p class="text-sm text-muted">{{ _("Confirm this address to receive notifications when you opt in to a workspace.") }}</p>
+  <form method="post" action="{{ scoped_url(request, 'notification_verify') }}">
+    {{ csrf_input() }}
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit" class="btn-primary">{{ _("Confirm email address") }}</button>
+  </form>
+  {% else %}
+  {% if confirmed %}
+  <p role="status" class="text-sm">{{ _("Your email address is confirmed.") }}</p>
+  {% else %}
+  <p role="alert" class="text-sm text-danger">{{ _("This confirmation link is invalid, expired or already used. Request a new link from Notifications.") }}</p>
+  {% endif %}
+  {% if workspace_nav %}<a class="btn" href="{{ scoped_url(request, 'notifications') }}#email">{{ _("Back to notifications") }}</a>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}

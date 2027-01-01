@@ -6,8 +6,7 @@ live in ``DATA_DIR/backups``; ``BackupRun`` rows are instance-level history. Ret
 grandfather-father-son and applies only to scheduled copies; manual and pre-restore copies are
 kept until an administrator removes them by hand.
 
-Failures are recorded and sent to the enabled notification channels of active instance
-administrators through the ``Notifier`` interface, so tests never touch the network.
+Failures are recorded and queued for eligible instance administrators when possible.
 """
 
 from __future__ import annotations
@@ -32,7 +31,7 @@ except ImportError:  # pragma: no cover
     fcntl = None  # type: ignore[assignment]
 
 from alembic.script import ScriptDirectory
-from sqlalchemy import select
+from sqlalchemy import create_engine, select, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -51,7 +50,9 @@ from assetboard.db.backup_sqlite import (
 from assetboard.db.engine import create_database_engine, run_immediate
 from assetboard.db.migrate import alembic_config, upgrade_database
 from assetboard.db.models.backups import BackupRun
-from assetboard.db.repositories import InstanceNotificationReader
+from assetboard.db.models.identity import User, Workspace
+from assetboard.db.models.notifications import EmailDelivery
+from assetboard.db.repositories.notifications import InstanceNotificationReader
 from assetboard.domain.backups import (
     SCHEDULED,
     BackupRef,
@@ -60,11 +61,8 @@ from assetboard.domain.backups import (
     next_scheduled_at,
     plan_retention,
 )
-from assetboard.i18n.locale import resolve_locale
 from assetboard.services.instance_settings import get_settings
-from assetboard.services.notification_messages import backup_failure_message
-from assetboard.services.notifications import decrypt_url
-from assetboard.services.notify import Notifier
+from assetboard.services.notifications import email_eligible, queue_email
 
 logger = logging.getLogger(__name__)
 
@@ -436,43 +434,43 @@ def _error_code(exc: BaseException) -> str:
     return ERROR_STORAGE
 
 
+@dataclass(frozen=True)
+class _NotificationScope:
+    workspace: Workspace
+
+
 def _notify_failure(
     factory: sessionmaker[Session],
     settings: Settings,
-    notifier: Notifier | None,
+    clock: Clock,
     code: str,
+    run_id: UUID,
 ) -> None:
-    if notifier is None or not settings.notifications_enabled:
+    if not settings.notifications_enabled or not settings.mail_enabled:
         return
+
+    def queue(session: Session) -> None:
+        recipients: set[UUID] = set()
+        for user_id, workspace in InstanceNotificationReader(session).admin_memberships():
+            scope = _NotificationScope(workspace)
+            if user_id in recipients or not email_eligible(session, scope, user_id, settings):
+                continue
+            queue_email(
+                session,
+                scope,
+                user_id,
+                kind="backup_failure",
+                dedupe_key=f"backup-failure:{run_id}",
+                params={"code": code},
+                now=clock.now(),
+                settings=settings,
+            )
+            recipients.add(user_id)
+
     try:
-        with factory() as session:
-            channels = InstanceNotificationReader(session).admin_channels()
+        run_immediate(factory, queue)
     except Exception as exc:  # noqa: BLE001 - a notification must never hide the backup error
-        logger.warning("backup_notification_lookup_failed exception_type=%s", type(exc).__name__)
-        return
-    for channel in channels:
-        url = decrypt_url(settings, channel.id, channel.url_encrypted)
-        if url is None:
-            continue
-        locale = resolve_locale(
-            user_locale=channel.user_locale,
-            workspace_locale=channel.workspace_locale,
-            default_locale=settings.default_locale,
-        )
-        title, body = backup_failure_message(locale=locale, code=code)
-        try:
-            result = notifier.send(url, title, body)
-        except Exception as exc:  # noqa: BLE001 - the Notifier contract says it does not raise
-            logger.warning(
-                "backup_notification_failed channel=%s exception_type=%s",
-                channel.id,
-                type(exc).__name__,
-            )
-            continue
-        if not result.ok:
-            logger.warning(
-                "backup_notification_failed channel=%s error=%s", channel.id, result.error
-            )
+        logger.warning("backup_notification_failed exception_type=%s", type(exc).__name__)
 
 
 def create_backup(
@@ -481,7 +479,6 @@ def create_backup(
     clock: Clock,
     *,
     origin: str = "scheduled",
-    notifier: Notifier | None = None,
 ) -> BackupResult:
     """Make one consistent copy and record it. Raises ``BackupError`` on failure."""
     if origin not in ORIGINS:
@@ -500,7 +497,6 @@ def create_backup(
             exc.code,
             type(exc).__name__,
         )
-        _notify_failure(factory, settings, notifier, exc.code)
         raise
     run_id, started = _start_run(factory, clock, origin)
     temporary: Path | None = None
@@ -557,7 +553,7 @@ def create_backup(
             type(exc).__name__,
             exc_info=True,
         )
-        _notify_failure(factory, settings, notifier, code)
+        _notify_failure(factory, settings, clock, code, run_id)
         if isinstance(exc, BackupError):
             raise
         raise BackupError(ERROR_STORAGE) from exc
@@ -679,7 +675,6 @@ def run_scheduled_backup(
     factory: sessionmaker[Session],
     settings: Settings,
     clock: Clock,
-    notifier: Notifier | None,
     *,
     force: bool = False,
 ) -> BackupResult | None:
@@ -697,7 +692,7 @@ def run_scheduled_backup(
         if not scheduled_backup_due(factory, clock, interval=interval, settings=settings):
             return None
         try:
-            result = create_backup(factory, settings, clock, origin="scheduled", notifier=notifier)
+            result = create_backup(factory, settings, clock, origin="scheduled")
         except BackupError:
             return None
         stored = get_settings(factory)
@@ -986,6 +981,41 @@ def _rollback_message(pre_restore: _PreRestore | None) -> str:
     )
 
 
+def _hold_restored_notifications(database_url: str, clock: Clock) -> bool:
+    """A backup may predate SMTP acceptance of a delivery it still lists as queued."""
+    engine = create_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            queued = EmailDelivery.status.in_(("pending", "sending"))
+            now = clock.now()
+            connection.execute(
+                update(EmailDelivery)
+                .where(queued, EmailDelivery.kind == "verification")
+                .values(
+                    status="cancelled", error="restored", updated_at=now, claimed_at=None, params={}
+                )
+            )
+            connection.execute(
+                update(User)
+                .where(User.notification_challenge_id.is_not(None))
+                .values(
+                    notification_challenge_id=None,
+                    notification_challenge_hash=None,
+                    notification_challenge_address=None,
+                    notification_challenge_expires=None,
+                )
+            )
+            pending = connection.execute(
+                update(EmailDelivery)
+                .where(queued)
+                .values(status="uncertain", error="restored", updated_at=now, claimed_at=None)
+                .returning(EmailDelivery.id)
+            )
+            return bool(pending.first())
+    finally:
+        engine.dispose()
+
+
 def restore_backup(
     settings: Settings,
     backup_file: str | Path,
@@ -1072,6 +1102,25 @@ def restore_backup(
             ) from exc
         migrated = True
     warnings: list[str] = []
+    try:
+        assert settings.database_url is not None
+        held = _hold_restored_notifications(settings.database_url, clock)
+    except Exception as exc:
+        rolled_back = _rollback(settings, target, pre_restore.path if pre_restore else None)
+        if rolled_back and pre_restore is not None:
+            _record_pre_restore(
+                settings, pre_restore.path, pre_restore.started, pre_restore.finished
+            )
+        raise RestoreError(
+            "notification_restore_failed",
+            (
+                "could not hold restored email deliveries; the pre-restore backup was put back"
+                if rolled_back
+                else _rollback_message(pre_restore)
+            ),
+        ) from exc
+    if held:
+        warnings.append("notification_deliveries_held")
     if pre_restore is not None and pre_restore.unverified:
         warnings.append("pre_restore_unverified")
     key_sidecar = _sidecar(source)

@@ -54,7 +54,8 @@ from assetboard.db.models.networth import (
     NetWorthItem,
     NetWorthSnapshot,
 )
-from assetboard.db.models.notifications import NotificationChannel, NotificationLog
+from assetboard.db.models.notifications import EmailDelivery, NotificationPreference, ReminderSlot
+from assetboard.db.models.price_alerts import LatestAlertQuote, PriceAlert
 from assetboard.db.models.prices import (
     FxRate,
     PricePoint,
@@ -348,14 +349,13 @@ def make_income_source_tax_rule(session: Session, workspace_id: UUID) -> IncomeS
     )
 
 
-def make_notification_channel(session: Session, workspace_id: UUID) -> NotificationChannel:
-    return NotificationChannel(
+def make_notification_preference(session: Session, workspace_id: UUID) -> NotificationPreference:
+    member = make_membership(session, workspace_id)
+    session.add(member)
+    session.flush()
+    return NotificationPreference(
         workspace_id=workspace_id,
-        user_id=_user(session).id,
-        name="Phone",
-        url_encrypted="synthetic-ciphertext",
-        scheme="ntfy",
-        service_name="ntfy",
+        user_id=member.user_id,
         enabled=True,
         mode="digest",
         digest_time=time(8, 0),
@@ -367,19 +367,61 @@ def make_notification_channel(session: Session, workspace_id: UUID) -> Notificat
     )
 
 
-def make_notification_log(session: Session, workspace_id: UUID) -> NotificationLog:
-    channel = make_notification_channel(session, workspace_id)
-    session.add(channel)
+def make_email_delivery(session: Session, workspace_id: UUID) -> EmailDelivery:
+    member = make_membership(session, workspace_id)
+    session.add(member)
     session.flush()
-    return NotificationLog(
+    return EmailDelivery(
         workspace_id=workspace_id,
-        channel_id=channel.id,
+        user_id=member.user_id,
+        kind="reminder",
+        dedupe_key=str(uuid4()),
+        verification_id=uuid4(),
+        status="pending",
+        params={},
+        attempts=0,
+        available_at=session.info["clock"].now(),
+    )
+
+
+def make_reminder_slot(session: Session, workspace_id: UUID) -> ReminderSlot:
+    delivery = make_email_delivery(session, workspace_id)
+    session.add(delivery)
+    session.flush()
+    return ReminderSlot(
+        workspace_id=workspace_id,
+        user_id=delivery.user_id,
         kind="overdue",
         subject_key=str(uuid4()),
-        occurrence_id=None,
         sent_on=date(2026, 1, 1),
-        status="sent",
-        attempted_at=session.info["clock"].now(),
+        delivery_id=delivery.id,
+    )
+
+
+def make_price_alert(session: Session, workspace_id: UUID) -> PriceAlert:
+    member = make_membership(session, workspace_id)
+    instrument = make_instrument(session, workspace_id)
+    session.add_all((member, instrument))
+    session.flush()
+    return PriceAlert(
+        workspace_id=workspace_id,
+        user_id=member.user_id,
+        instrument_id=instrument.id,
+        provider="eodhd",
+        currency="EUR",
+        direction="above",
+        mode="once",
+        status="enabled",
+        threshold=Decimal("100"),
+    )
+
+
+def make_latest_alert_quote(session: Session, workspace_id: UUID) -> LatestAlertQuote:
+    instrument = make_instrument(session, workspace_id)
+    session.add(instrument)
+    session.flush()
+    return LatestAlertQuote(
+        id=instrument.id, workspace_id=workspace_id, date=date(2026, 1, 1), price=Decimal("50")
     )
 
 
@@ -971,8 +1013,13 @@ TENANT_CASES: dict[type[Any], TenantCase] = {
     WorkLog: TenantCase(make_work_log, update_values={"units": Decimal("20")}),
     WorkDay: TenantCase(make_work_day, update_values={"units": Decimal("0.5")}),
     IncomeSourceTaxRule: TenantCase(make_income_source_tax_rule, update_values={"due_day": 12}),
-    NotificationChannel: TenantCase(make_notification_channel, update_values={"name": "Laptop"}),
-    NotificationLog: TenantCase(make_notification_log, update_values={"status": "failed"}),
+    NotificationPreference: TenantCase(
+        make_notification_preference, update_values={"enabled": False}
+    ),
+    EmailDelivery: TenantCase(make_email_delivery, update_values={"status": "failed"}),
+    ReminderSlot: TenantCase(make_reminder_slot, update_values={"subject_key": "edited"}),
+    PriceAlert: TenantCase(make_price_alert, update_values={"status": "paused"}),
+    LatestAlertQuote: TenantCase(make_latest_alert_quote, update_values={"price": Decimal("51")}),
     ImportBatch: TenantCase(
         make_import_batch,
         update_values={"status": "failed"},

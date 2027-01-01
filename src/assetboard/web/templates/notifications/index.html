@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% from "macros/components.html" import csrf_input with context %}
+{% set input_class = "form-control w-full px-3 py-2" %}
+{% set check_class = "h-4 w-4 rounded border-line accent-primary" %}
+{% block title %}{{ _("Notifications") }} · {{ app_name }}{% endblock %}
+{% block heading %}{{ _("Notifications") }}{% endblock %}
+{% block content %}
+<div class="max-w-4xl space-y-6" data-page-width="4xl">
+  <p class="text-sm font-medium" data-notifications-workspace>{{ _("Your notifications for %(workspace)s", workspace=workspace_nav.current.name) }}</p>
+  {% if demo_session %}<p class="text-sm text-muted" data-demo-read-only>{{ _("Not available in the demo workspace.") }}</p>{% endif %}
+  {% if page.needs_review %}
+  <div role="status" class="border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-strong" data-notifications-upgrade>
+    <p class="font-medium">{{ _("Notifications now use email") }}</p>
+    <p class="mt-1">
+    {% if page.preferences_prefilled %}{{ _("We copied your reminder preferences. Review them below, then confirm your address and turn on email.") }}
+    {% else %}{{ _("Your old channels had separate settings, so reminders start with the defaults below. Confirm your address and turn on email when you are ready.") }}{% endif %}
+    </p>
+  </div>
+  {% endif %}
+
+  <section id="email" class="panel scroll-mt-24 space-y-4 p-5 sm:p-6" aria-labelledby="notification-email-heading" data-notification-email>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 id="notification-email-heading" class="font-semibold">{{ _("Email") }}</h2>
+        {% if page.email_address %}
+        <p class="mt-1 text-sm text-muted">{{ page.email_address }}</p>
+        {% else %}
+        <p class="mt-1 text-sm text-muted">{{ _("Add a valid email address to your account.") }}</p>
+        {% endif %}
+      </div>
+      {% if page.email_verified %}
+      <span class="rounded-full bg-success-soft px-2.5 py-1 text-xs font-medium text-success-strong">{{ _("Address confirmed") }}</span>
+      {% else %}
+      <span class="rounded-full bg-subtle px-2.5 py-1 text-xs font-medium text-muted">{{ _("Address unconfirmed") }}</span>
+      {% endif %}
+    </div>
+
+    {% if not page.operator_allowed %}
+    <p class="text-sm text-warning-strong" data-notifications-disabled>{{ _("The administrator has turned notifications off on this server.") }}</p>
+    {% elif not page.smtp_available %}
+    <p class="text-sm text-warning-strong" data-notifications-disabled>{{ _("Email delivery is paused until an administrator configures the email server.") }}</p>
+    {% elif not page.instance_enabled %}
+    <p class="text-sm text-warning-strong" data-notifications-disabled>{{ _("Email delivery is paused until an administrator enables it.") }}</p>
+    {% elif not page.email_verified %}
+    <p class="text-sm text-muted">{{ _("Confirm your address once to use email notifications in any of your workspaces.") }}</p>
+    {% elif page.preferences.enabled %}
+    <p class="text-sm text-success-strong">{{ _("Email delivery is on for this workspace.") }}</p>
+    {% else %}
+    <p class="text-sm text-muted">{{ _("Turn on email for this workspace to receive reminders and price alerts.") }}</p>
+    {% endif %}
+
+    {% if not demo_session %}
+    <div class="flex flex-wrap gap-2">
+      {% if page.email_address and not page.email_verified and page.delivery_available %}
+      <form method="post" action="{{ scoped_url(request, 'notification_verification_request') }}">
+        {{ csrf_input() }}
+        <button type="submit" class="btn">{{ _("Send confirmation email") }}</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ scoped_url(request, 'notification_email_consent') }}">
+        {{ csrf_input() }}
+        <input type="hidden" name="enabled" value="{{ '0' if page.preferences.enabled else '1' }}">
+        <button type="submit" role="switch" aria-checked="{{ 'true' if page.preferences.enabled else 'false' }}" class="{{ 'btn' if page.preferences.enabled else 'btn-primary' }}" aria-label="{{ _("Workspace email notifications") }}"{% if not page.operator_allowed and not page.preferences.enabled %} disabled{% endif %}>{{ _("Turn email off") if page.preferences.enabled else _("Turn email on") }}</button>
+      </form>
+    </div>
+    {% endif %}
+    {% if error and request.query_params.get("section") == "email" %}
+    <p role="alert" class="text-sm text-danger" data-action-error>{{ error }}</p>
+    {% endif %}
+    {% if notice and request.query_params.get("section") == "email" %}
+    <p role="status" class="text-sm text-success-strong">{{ notice }}</p>
+    {% endif %}
+  </section>
+
+  <section id="reminders" class="panel scroll-mt-24 p-5 sm:p-6" aria-labelledby="notification-reminders-heading" data-notification-reminders>
+    <h2 id="notification-reminders-heading" class="font-semibold">{{ _("Reminders") }}</h2>
+    {% if error and request.query_params.get("section") == "reminders" %}
+    <p role="alert" class="mt-3 text-sm text-danger" data-action-error>{{ error }}</p>
+    {% endif %}
+    {% if notice and request.query_params.get("section") == "reminders" %}
+    <p role="status" class="mt-3 text-sm text-success-strong">{{ notice }}</p>
+    {% endif %}
+    {% set prefs = page.preferences %}
+    <form method="post" action="{{ scoped_url(request, 'notification_reminders') }}" class="mt-4 space-y-4" data-reminder-form>
+      {{ csrf_input() }}
+      <fieldset class="space-y-4" {% if demo_session %}disabled{% endif %}>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label for="reminder-mode" class="block text-sm font-medium">{{ _("Delivery") }}</label>
+            <select id="reminder-mode" name="mode" data-notification-mode class="form-select w-full py-2">
+              <option value="digest"{% if prefs.mode == "digest" %} selected{% endif %}>{{ _("One digest a day") }}</option>
+              <option value="per_item"{% if prefs.mode == "per_item" %} selected{% endif %}>{{ _("One message per reminder") }}</option>
+            </select>
+          </div>
+          <div class="space-y-1.5" data-digest-time>
+            <label for="reminder-time" class="block text-sm font-medium">{{ _("Daily at") }}</label>
+            <input id="reminder-time" name="digest_time" type="time" required value="{{ prefs.digest_time.strftime('%H:%M') }}" aria-describedby="reminder-time-help" class="{{ input_class }}">
+            <p id="reminder-time-help" class="text-xs text-muted">{{ _("In the workspace time zone (%(zone)s).", zone=workspace_nav.current.timezone) }}</p>
+          </div>
+        </div>
+        <fieldset class="space-y-2">
+          <legend class="text-sm font-medium">{{ _("Remind me about") }}</legend>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="notify_due_soon" value="1"{% if prefs.notify_due_soon %} checked{% endif %} data-notify-due-soon class="{{ check_class }}"> {{ _("Items due soon") }}</label>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="notify_overdue" value="1"{% if prefs.notify_overdue %} checked{% endif %} class="{{ check_class }}"> {{ _("Overdue items (once a day, up to 7 times)") }}</label>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="notify_work_logs" value="1"{% if prefs.notify_work_logs %} checked{% endif %} class="{{ check_class }}"> {{ _("Entering days worked") }}</label>
+        </fieldset>
+        <div class="max-w-sm space-y-1.5" data-lead-days>
+          <label for="reminder-lead" class="block text-sm font-medium">{{ _("Remind days before the due date") }}</label>
+          <input id="reminder-lead" name="default_lead_days" type="number" min="0" max="{{ max_lead_days }}" required value="{{ prefs.default_lead_days }}" aria-describedby="reminder-lead-help" class="{{ input_class }}">
+          <p id="reminder-lead-help" class="text-xs text-muted">{{ _("Recurring items can set their own number of days.") }}</p>
+        </div>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="include_amounts" value="1"{% if prefs.include_amounts %} checked{% endif %} class="{{ check_class }}"> {{ _("Include amounts in reminder emails") }}</label>
+        {% if not demo_session %}<button type="submit" class="btn">{{ _("Save reminders") }}</button>{% endif %}
+      </fieldset>
+    </form>
+    {% if page.log %}
+    <details class="mt-4 border-t border-line pt-3">
+      <summary class="cursor-pointer text-sm font-medium">{{ _("Recent deliveries") }}</summary>
+      <div class="mt-2 overflow-x-auto">
+        <table class="sheet w-full text-sm" data-delivery-log>
+          <thead><tr><th scope="col">{{ _("Date") }}</th><th scope="col">{{ _("Notification") }}</th><th scope="col">{{ _("Status") }}</th></tr></thead>
+          <tbody>
+            {% for row in page.log %}
+            <tr><td class="whitespace-nowrap">{{ format_moment_utc(row.created_at, locale) }}</td><td>{{ _(kinds.get(row.kind, _("Notification"))) }}</td><td>{{ _(statuses.get(row.status, _("Unknown"))) }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endif %}
+  </section>
+
+  {% include "notifications/_price_alerts.html" %}
+</div>
+{% endblock %}

@@ -179,7 +179,6 @@ async def backup_now(request: Request, confirm_password: FormStr = "") -> Respon
             state.settings,
             state.clock,
             origin="manual",
-            notifier=state.notifier,
         )
     except BackupUnavailable:
         return RedirectResponse(_settings(request, "unavailable"), status_code=303)

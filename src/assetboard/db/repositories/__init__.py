@@ -65,11 +65,11 @@ from assetboard.db.repositories.networth import (
     NetWorthSnapshotRepository,
 )
 from assetboard.db.repositories.notifications import (
-    AdminChannel,
-    InstanceNotificationReader,
-    NotificationChannelRepository,
-    NotificationLogRepository,
+    EmailDeliveryRepository,
+    NotificationPreferenceRepository,
+    ReminderSlotRepository,
 )
+from assetboard.db.repositories.price_alerts import LatestAlertQuoteRepository, PriceAlertRepository
 from assetboard.db.repositories.prices import (
     FxRateRepository,
     PricePointRepository,
@@ -98,14 +98,15 @@ from assetboard.db.repositories.workspace import (
 __all__ = [
     "ApiTokenRepository",
     "ApiTransactionKeyRepository",
-    "AdminChannel",
-    "InstanceNotificationReader",
-    "NotificationChannelRepository",
-    "NotificationLogRepository",
+    "EmailDeliveryRepository",
+    "NotificationPreferenceRepository",
+    "ReminderSlotRepository",
     "FireEventRepository",
     "FireLoanSettingRepository",
     "FireScenarioRepository",
     "FxRateRepository",
+    "LatestAlertQuoteRepository",
+    "PriceAlertRepository",
     "PricePointRepository",
     "PriceSourceConfigRepository",
     "ProviderErrorRepository",

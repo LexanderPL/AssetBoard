@@ -408,12 +408,15 @@ def test_demo_notification_and_provider_controls_are_absent(web: WebHarness) -> 
     with TestClient(app) as client:
         _sign_in_demo(web, app, client)
 
-        channels = client.get("/notifications")
-        assert channels.status_code == 200
-        assert "data-new-channel" not in channels.text
-        assert "data-send-test" not in channels.text
-        assert "data-channel" not in channels.text
-        assert "Not available in the demo workspace." in channels.text
+        settings = client.get("/notifications")
+        assert settings.status_code == 200
+        assert "data-new-price-alert" not in settings.text
+        assert "/notifications/email" not in settings.text
+        assert "/notifications/verify/request" not in settings.text
+        assert "Not available in the demo workspace." in settings.text
+        csrf = web.csrf(settings.text)
+        refused = client.post("/notifications/verify/request", data={"csrf_token": csrf})
+        assert refused.status_code == 403
 
         providers = client.get("/investments/providers")
         assert providers.status_code == 200

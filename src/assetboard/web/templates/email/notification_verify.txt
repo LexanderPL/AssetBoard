@@ -1,0 +1,5 @@
+{{ _("Confirm this address to receive notifications from %(app)s.", app=app_name) }}
+
+{{ link }}
+
+{{ _("If you did not request this confirmation, you can ignore this message.") }}

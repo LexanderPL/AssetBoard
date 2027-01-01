@@ -17,8 +17,8 @@ Two things are stored together:
 
 - `<DATA_DIR>/backups/assetboard-<timestamp>.db` – the database.
 - `<DATA_DIR>/backups/assetboard-<timestamp>.db.secret_key` – the instance secret key, when
-  the key is stored in `<DATA_DIR>/secret_key`. The key decrypts two-factor secrets,
-  notification URLs and price-provider credentials. Without it those values cannot be read
+  the key is stored in `<DATA_DIR>/secret_key`. The key decrypts two-factor secrets
+  and price-provider credentials. Without it those values cannot be read
   after a restore.
 
 The key has two possible homes, and a backup carries only the first one:
@@ -34,7 +34,7 @@ The key has two possible homes, and a backup carries only the first one:
   when `<DATA_DIR>/secret_key` holds the same key and is copied as a stored key. Keep the
   environment file or secret file in the same protected, off-host configuration backup; when
   restoring, provide the matching key through the same variable or `_FILE` form. A database
-  restored without that key leaves two-factor secrets, notification URLs and provider
+  restored without that key leaves two-factor secrets and provider
   credentials unreadable.
 
 If an external key differs from a stale `<DATA_DIR>/secret_key`, the job does not copy the file:
@@ -52,8 +52,7 @@ environment or configuration values, not database rows. Back them up separately.
   made within the previous hour, so a restart around 03:30 does not make two backups.
 - `ASSETBOARD_SCHEDULER_ENABLED=false` turns off every scheduled job, including backups.
   "Back up now" still works.
-- Failures are recorded on Instance settings and sent to every enabled notification channel of
-  active instance administrators. A failure with no such channel is only written to the log.
+- Failures are recorded in Instance settings and can email eligible administrators.
 
 Retention is **grandfather-father-son**, counted by bucket rather than by age. Days, ISO weeks
 and months are UTC, like the job:
@@ -221,9 +220,28 @@ Follow the 3-2-1 rule: at least three copies, on two kinds of media, with one of
   and the secret key outside the data disk too, including the external key file if you use
   `ASSETBOARD_SECRET_KEY_FILE`.
 
-The application makes no network connections for the backup copies themselves. Backup failure
-notifications use the notification channels you configured (Apprise), and copying backups off
-the machine is your responsibility and is never automated.
+A failed backup queues one email per active administrator with a verified address and at least
+one opted-in workspace. The delivery uses that instance's notification SMTP settings. Copy
+backups off the host as part of your backup routine.
+
+A full restore keeps notification preferences and price alert rules. The SQLite restore command
+holds queued or in-flight deliveries for review and cancels pending verification emails. Check
+your inbox before retrying an alert. When restoring PostgreSQL with `pg_restore`, keep the
+scheduler off, migrate the restored schema if needed, and run the following before starting
+workers.
+
+```sql
+BEGIN;
+UPDATE email_deliveries
+SET status = CASE WHEN kind = 'verification' THEN 'cancelled' ELSE 'uncertain' END,
+    error = 'restored', claimed_at = NULL, updated_at = CURRENT_TIMESTAMP
+WHERE status IN ('pending', 'sending');
+UPDATE users
+SET notification_challenge_id = NULL, notification_challenge_address = NULL,
+    notification_challenge_hash = NULL, notification_challenge_expires = NULL
+WHERE notification_challenge_id IS NOT NULL;
+COMMIT;
+```
 
 ## Workspace archive and its omissions
 
@@ -232,9 +250,9 @@ workspace's financial data, not a full-instance backup. It omits users, membersh
 invitations, sessions and their sign-in data; the audit log; import batches and remembered
 category mappings; notification delivery logs and provider error logs; per-user profile fields
 (`birth_year`, `life_expectancy`, `sidebar_items`) and dashboard layouts (`DashboardPreference`);
-instance settings and backup history; and the instance secret key. Notification channels travel
-only in the owner's optional passphrase-encrypted `secrets.json.enc` member, and provider API
-keys need that member too (otherwise key-requiring providers restore disabled). Loan schedules,
+instance settings and backup history; notification preferences and price alerts; and the
+instance secret key. Provider API keys require the optional encrypted `secrets.json.enc`
+member (otherwise key-requiring providers restore disabled). Loan schedules,
 FIRE projections, sensitivity grids and derived net-worth history are recomputed from the
 archived inputs, not stored. See
 [Not in the archive](archive-format.md#not-in-the-archive) and
@@ -331,14 +349,12 @@ from assetboard.clock import Clock
 from assetboard.config import Settings
 from assetboard.db.migrate import alembic_config
 from assetboard.db.models.identity import Membership, User, Workspace
-from assetboard.db.models.notifications import NotificationChannel
 from assetboard.db.models.prices import PriceSourceConfig
 from assetboard.db.models.totp import TotpFactor
 from assetboard.db.repositories import InstallmentPlanRepository, LoanRepository
 from assetboard.services import loan_schedule, totp
 from assetboard.services.context import Context, Role, UserRef, WorkspaceRef
 from assetboard.services.networth import load_item_histories
-from assetboard.services.notifications import decrypt_url
 from assetboard.services.portfolio import portfolio_page
 from assetboard.services.price_sources import provider_settings
 
@@ -437,9 +453,6 @@ def main() -> int:
     factory = sessionmaker(engine, class_=Session, expire_on_commit=False)
     try:
         with factory() as session:
-            channels = list(
-                session.scalars(select(NotificationChannel).order_by(NotificationChannel.id))
-            )
             providers = list(
                 session.scalars(
                     select(PriceSourceConfig)
@@ -490,7 +503,7 @@ def main() -> int:
                     )
                 )
 
-            total_encrypted = len(channels) + len(providers) + len(factors)
+            total_encrypted = len(providers) + len(factors)
             if total_encrypted == 0:
                 print(
                     "PASS encrypted settings: 0 rows "
@@ -508,14 +521,7 @@ def main() -> int:
                     settings = Settings.model_construct(
                         data_dir=scratch, database_url=database_url, secret_key=key
                     )
-                    bad_channels = bad_providers = bad_factors = 0
-                    for row in channels:
-                        try:
-                            readable = decrypt_url(settings, row.id, row.url_encrypted) is not None
-                        except Exception:
-                            readable = False
-                        if not readable:
-                            bad_channels += 1
+                    bad_providers = bad_factors = 0
                     for row in providers:
                         try:
                             readable = provider_settings(settings, row) is not None
@@ -533,17 +539,17 @@ def main() -> int:
                             readable = False
                         if not readable:
                             bad_factors += 1
-                    bad = bad_channels + bad_providers + bad_factors
+                    bad = bad_providers + bad_factors
                     if bad == 0:
                         print(
                             f"PASS encrypted settings: {total_encrypted} rows decrypted "
-                            f"(notification={len(channels)}, provider={len(providers)}, "
+                            f"(provider={len(providers)}, "
                             f"totp={len(factors)}; key source: {key_source})"
                         )
                     else:
                         print(
                             f"FAIL encrypted settings: {bad} of {total_encrypted} rows "
-                            f"unreadable (notification={bad_channels}/{len(channels)}, "
+                            "unreadable ("
                             f"provider={bad_providers}/{len(providers)}, "
                             f"totp={bad_factors}/{len(factors)}; key source: {key_source})"
                         )
