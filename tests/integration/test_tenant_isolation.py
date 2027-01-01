@@ -2358,39 +2358,33 @@ def test_notification_queries_stay_in_their_workspace(
     def build(ctx: Any) -> tuple[NotificationPreference, EmailDelivery, ReminderSlot]:
         db_session.add(Membership(workspace_id=ctx.workspace.id, user_id=user.id, role="viewer"))
         db_session.flush()
-        pref = NotificationPreferenceRepository(db_session, ctx).add(
-            NotificationPreference(
-                user_id=user.id,
-                enabled=True,
-                mode="digest",
-                digest_time=time(8),
-                default_lead_days=3,
-                notify_due_soon=True,
-                notify_overdue=True,
-                notify_work_logs=True,
-                include_amounts=False,
-            )
+        pref = NotificationPreferenceRepository(db_session, ctx).create(
+            user_id=user.id,
+            enabled=True,
+            mode="digest",
+            digest_time=time(8),
+            default_lead_days=3,
+            notify_due_soon=True,
+            notify_overdue=True,
+            notify_work_logs=True,
+            include_amounts=False,
         )
-        delivery = EmailDeliveryRepository(db_session, ctx).add(
-            EmailDelivery(
-                user_id=user.id,
-                dedupe_key="same-event",
-                kind="price_alert",
-                alert_id=alert_id,
-                verification_id=user.notification_verified_id,
-                status="pending",
-                attempts=0,
-                available_at=now,
-                params={},
-            )
+        delivery = EmailDeliveryRepository(db_session, ctx).create(
+            user_id=user.id,
+            dedupe_key="same-event",
+            kind="price_alert",
+            alert_id=alert_id,
+            verification_id=user.notification_verified_id,
+            status="pending",
+            attempts=0,
+            available_at=now,
+            params={},
         )
-        slot = ReminderSlotRepository(db_session, ctx).add(
-            ReminderSlot(
-                user_id=user.id,
-                kind="due_soon",
-                subject_key="occurrence",
-                sent_on=now.date(),
-            )
+        slot = ReminderSlotRepository(db_session, ctx).create(
+            user_id=user.id,
+            kind="due_soon",
+            subject_key="occurrence",
+            sent_on=now.date(),
         )
         return pref, delivery, slot
 
@@ -2402,6 +2396,9 @@ def test_notification_queries_stay_in_their_workspace(
     jobs_b = EmailDeliveryRepository(db_session, ctx_b)
     slots_a = ReminderSlotRepository(db_session, ctx_a)
     slots_b = ReminderSlotRepository(db_session, ctx_b)
+    for repository in (prefs_b, jobs_b, slots_b):
+        with pytest.raises(ForeignWorkspace):
+            repository.create(workspace_id=ctx_a.workspace.id)
 
     assert prefs_a.for_user(user.id) is pref_a
     assert prefs_b.for_user(user.id) is pref_b
@@ -3049,7 +3046,10 @@ def test_price_alert_queries_stay_in_their_workspace(
     db_session: Session, two_workspaces: tuple[Any, Any]
 ) -> None:
     from assetboard.db.models.price_alerts import PriceAlert
-    from assetboard.db.repositories.price_alerts import PriceAlertRepository
+    from assetboard.db.repositories.price_alerts import (
+        LatestAlertQuoteRepository,
+        PriceAlertRepository,
+    )
 
     context_a, context_b = two_workspaces
     user = User(email=f"alert-{uuid4().hex}@example.com", display_name="Alert member")
@@ -3070,20 +3070,27 @@ def test_price_alert_queries_stay_in_their_workspace(
             provider_symbol="test.us",
         )
         rules.append(
-            PriceAlertRepository(db_session, context).add(
-                PriceAlert(
-                    user_id=user.id,
-                    instrument_id=instrument.id,
-                    provider="stooq",
-                    currency="USD",
-                    direction="above",
-                    mode="once",
-                    status="enabled",
-                    threshold=Decimal("50"),
-                )
+            PriceAlertRepository(db_session, context).create(
+                user_id=user.id,
+                instrument_id=instrument.id,
+                provider="stooq",
+                currency="USD",
+                direction="above",
+                mode="once",
+                status="enabled",
+                threshold=Decimal("50"),
             )
         )
+        quotes = LatestAlertQuoteRepository(db_session, context)
+        quotes.create(id=instrument.id, date=date(2026, 3, 5), price=Decimal("52.4"))
     repository = PriceAlertRepository(db_session, context_b)
+    quotes = LatestAlertQuoteRepository(db_session, context_b)
     assert repository.matching(user_id=user.id, enabled_only=True, lock=True) == [rules[1]]
     assert repository.matching(alert_id=rules[0].id) == []
     assert repository.matching(instrument_id=rules[0].instrument_id) == []
+    assert quotes.get(rules[0].instrument_id) is None
+    assert [row.id for row in quotes.list()] == [rules[1].instrument_id]
+    with pytest.raises(ForeignWorkspace):
+        repository.create(workspace_id=context_a.workspace.id)
+    with pytest.raises(ForeignWorkspace):
+        quotes.create(workspace_id=context_a.workspace.id)

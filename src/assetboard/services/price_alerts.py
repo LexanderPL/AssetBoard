@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from assetboard.db.engine import run_immediate
-from assetboard.db.models.price_alerts import LatestAlertQuote, PriceAlert
+from assetboard.db.models.price_alerts import PriceAlert
 from assetboard.db.repositories.base import NotFound, WorkspaceScope
 from assetboard.db.repositories.investments import InstrumentRepository
 from assetboard.db.repositories.notifications import EmailDeliveryRepository
@@ -274,7 +274,14 @@ def create_price_alert(
         if instrument is None:
             raise NotFound
         provider = _available_provider(session, ctx, instrument)
-        rule = PriceAlert(
+        baseline = None
+        if email_eligible(session, ctx, ctx.user.id, settings):
+            row = LatestAlertQuoteRepository(session, ctx).get(instrument.id)
+            if row is not None and eligible_quote(
+                AlertQuote(row.date, row.price), ctx.clock.today(ctx.workspace.timezone)
+            ):
+                baseline = row
+        rule = PriceAlertRepository(session, ctx).create(
             user_id=ctx.user.id,
             instrument_id=instrument.id,
             provider=provider,
@@ -283,15 +290,10 @@ def create_price_alert(
             direction=direction,
             mode=mode,
             status="enabled",
+            last_quote_date=baseline.date if baseline is not None else None,
+            last_price=baseline.price if baseline is not None else None,
         )
-        if email_eligible(session, ctx, ctx.user.id, settings):
-            row = LatestAlertQuoteRepository(session, ctx).get(instrument.id)
-            if row is not None and eligible_quote(
-                AlertQuote(row.date, row.price), ctx.clock.today(ctx.workspace.timezone)
-            ):
-                rule.last_quote_date = row.date
-                rule.last_price = row.price
-        return PriceAlertRepository(session, ctx).add(rule).id
+        return rule.id
 
     return run_immediate(factory, write)
 
@@ -509,7 +511,7 @@ def record_latest_quote(
     if saved is not None and saved.date > quote.date:
         return
     if saved is None:
-        snapshots.add(LatestAlertQuote(id=instrument.id, date=quote.date, price=quote.price))
+        snapshots.create(id=instrument.id, date=quote.date, price=quote.price)
     elif saved.date < quote.date:
         saved.date = quote.date
         saved.price = quote.price

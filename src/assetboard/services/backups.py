@@ -31,7 +31,7 @@ except ImportError:  # pragma: no cover
     fcntl = None  # type: ignore[assignment]
 
 from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import select
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -51,9 +51,10 @@ from assetboard.db.backup_sqlite import (
 from assetboard.db.engine import create_database_engine, run_immediate
 from assetboard.db.migrate import alembic_config, upgrade_database
 from assetboard.db.models.backups import BackupRun
-from assetboard.db.models.identity import User
-from assetboard.db.models.notifications import EmailDelivery
-from assetboard.db.repositories.notifications import InstanceNotificationReader
+from assetboard.db.repositories.notifications import (
+    InstanceNotificationReader,
+    hold_restored_notifications,
+)
 from assetboard.domain.backups import (
     SCHEDULED,
     BackupRef,
@@ -992,41 +993,6 @@ def _rollback_message(pre_restore: _PreRestore | None) -> str:
     )
 
 
-def _hold_restored_notifications(database_url: str, clock: Clock) -> bool:
-    """A backup may predate SMTP acceptance of a delivery it still lists as queued."""
-    engine = create_engine(database_url)
-    try:
-        with engine.begin() as connection:
-            queued = EmailDelivery.status.in_(("pending", "sending"))
-            now = clock.now()
-            connection.execute(
-                update(EmailDelivery)
-                .where(queued, EmailDelivery.kind == "verification")
-                .values(
-                    status="cancelled", error="restored", updated_at=now, claimed_at=None, params={}
-                )
-            )
-            connection.execute(
-                update(User)
-                .where(User.notification_challenge_id.is_not(None))
-                .values(
-                    notification_challenge_id=None,
-                    notification_challenge_hash=None,
-                    notification_challenge_address=None,
-                    notification_challenge_expires=None,
-                )
-            )
-            pending = connection.execute(
-                update(EmailDelivery)
-                .where(queued)
-                .values(status="uncertain", error="restored", updated_at=now, claimed_at=None)
-                .returning(EmailDelivery.id)
-            )
-            return bool(pending.first())
-    finally:
-        engine.dispose()
-
-
 def _restore_database_file(
     source: Path, target: Path, settings: Settings, clock: Clock, *, migrate: bool
 ) -> bool:
@@ -1048,7 +1014,7 @@ def _restore_database_file(
                         "migration_failed", "schema migrations failed; the database was not changed"
                     ) from exc
             try:
-                held = _hold_restored_notifications(database_url, clock)
+                held = hold_restored_notifications(database_url, now=clock.now())
                 leave_standalone(prepared)
             except Exception as exc:
                 raise RestoreError(

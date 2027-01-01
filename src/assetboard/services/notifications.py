@@ -19,7 +19,7 @@ from assetboard.clock import Clock
 from assetboard.config import Settings
 from assetboard.db.engine import immediate_transaction
 from assetboard.db.models.identity import InstanceSettings, User
-from assetboard.db.models.notifications import EmailDelivery, NotificationPreference, ReminderSlot
+from assetboard.db.models.notifications import EmailDelivery, NotificationPreference
 from assetboard.db.repositories.base import WorkspaceScope
 from assetboard.db.repositories.income import IncomeSourceRepository, WorkLogRepository
 from assetboard.db.repositories.membership import MembershipRepository
@@ -262,7 +262,7 @@ def _save(
         elif preferences is not None and values != asdict(old):
             jobs.cancel_pending(user_id=user.id, kind="reminder")
         if row is None:
-            repository.add(NotificationPreference(user_id=user.id, **values))
+            repository.create(user_id=user.id, **values)
         else:
             if preferences is not None:
                 values["migration_notice"] = None
@@ -327,25 +327,23 @@ def request_verification(factory: sessionmaker[Session], ctx: Context, settings:
         user.notification_challenge_expires = now + VERIFY_TTL
         jobs = EmailDeliveryRepository(session, ctx)
         jobs.cancel_pending(user_id=user.id, kind="verification")
-        jobs.add(
-            EmailDelivery(
-                user_id=user.id,
-                verification_id=challenge_id,
-                kind="verification",
-                dedupe_key=f"verification:{challenge_id}",
-                status="pending",
-                attempts=0,
-                available_at=now,
-                params={
-                    "token": encrypt_secret(
-                        settings,
-                        purpose=VERIFY_PURPOSE,
-                        binding=str(challenge_id),
-                        plaintext=token,
-                        now=now,
-                    )
-                },
-            )
+        jobs.create(
+            user_id=user.id,
+            verification_id=challenge_id,
+            kind="verification",
+            dedupe_key=f"verification:{challenge_id}",
+            status="pending",
+            attempts=0,
+            available_at=now,
+            params={
+                "token": encrypt_secret(
+                    settings,
+                    purpose=VERIFY_PURPOSE,
+                    binding=str(challenge_id),
+                    plaintext=token,
+                    now=now,
+                )
+            },
         )
 
 
@@ -586,18 +584,16 @@ def queue_email(
     jobs = EmailDeliveryRepository(session, scope)
     if jobs.for_event(user_id, dedupe_key) is not None:
         return None
-    return jobs.add(
-        EmailDelivery(
-            user_id=user_id,
-            verification_id=verification_id,
-            kind=kind,
-            dedupe_key=dedupe_key,
-            params=params,
-            status="pending",
-            alert_id=alert_id,
-            available_at=now,
-            attempts=0,
-        )
+    return jobs.create(
+        user_id=user_id,
+        verification_id=verification_id,
+        kind=kind,
+        dedupe_key=dedupe_key,
+        params=params,
+        status="pending",
+        alert_id=alert_id,
+        available_at=now,
+        attempts=0,
     )
 
 
@@ -735,14 +731,12 @@ def _schedule_reminders(
                 for reminder in batch:
                     previous = by_key.get(reminder.key)
                     if previous is None:
-                        slots.add(
-                            ReminderSlot(
-                                user_id=user.id,
-                                delivery_id=delivery.id,
-                                kind=reminder.kind.value,
-                                subject_key=reminder.subject_key,
-                                sent_on=reminder.slot,
-                            )
+                        slots.create(
+                            user_id=user.id,
+                            delivery_id=delivery.id,
+                            kind=reminder.kind.value,
+                            subject_key=reminder.subject_key,
+                            sent_on=reminder.slot,
                         )
                     else:
                         previous[0].delivery_id = delivery.id

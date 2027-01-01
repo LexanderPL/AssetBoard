@@ -5,12 +5,46 @@ from __future__ import annotations
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import create_engine, select, update
 from sqlalchemy.orm import Session
 
 from assetboard.db.models.identity import Membership, User
 from assetboard.db.models.notifications import EmailDelivery, NotificationPreference, ReminderSlot
 from assetboard.db.repositories.base import ScopedRepository
+
+
+def hold_restored_notifications(database_url: str, *, now: datetime) -> bool:
+    """Make queued deliveries safe on an offline instance restore copy before publication."""
+    engine = create_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            queued = EmailDelivery.status.in_(("pending", "sending"))
+            connection.execute(
+                update(EmailDelivery)
+                .where(queued, EmailDelivery.kind == "verification")
+                .values(
+                    status="cancelled", error="restored", updated_at=now, claimed_at=None, params={}
+                )
+            )
+            connection.execute(
+                update(User)
+                .where(User.notification_challenge_id.is_not(None))
+                .values(
+                    notification_challenge_id=None,
+                    notification_challenge_hash=None,
+                    notification_challenge_address=None,
+                    notification_challenge_expires=None,
+                )
+            )
+            pending = connection.execute(
+                update(EmailDelivery)
+                .where(queued)
+                .values(status="uncertain", error="restored", updated_at=now, claimed_at=None)
+                .returning(EmailDelivery.id)
+            )
+            return bool(pending.first())
+    finally:
+        engine.dispose()
 
 
 class InstanceNotificationReader:
@@ -31,6 +65,9 @@ class InstanceNotificationReader:
 
 class NotificationPreferenceRepository(ScopedRepository[NotificationPreference]):
     model = NotificationPreference
+
+    def create(self, **values: object) -> NotificationPreference:
+        return self.add(NotificationPreference(**values))
 
     def for_user(self, user_id: UUID) -> NotificationPreference | None:
         return self._session.scalars(
@@ -56,6 +93,9 @@ class NotificationPreferenceRepository(ScopedRepository[NotificationPreference])
 
 class EmailDeliveryRepository(ScopedRepository[EmailDelivery]):
     model = EmailDelivery
+
+    def create(self, **values: object) -> EmailDelivery:
+        return self.add(EmailDelivery(**values))
 
     def for_event(self, user_id: UUID, dedupe_key: str) -> EmailDelivery | None:
         return self._session.scalars(
@@ -192,6 +232,9 @@ class EmailDeliveryRepository(ScopedRepository[EmailDelivery]):
 
 class ReminderSlotRepository(ScopedRepository[ReminderSlot]):
     model = ReminderSlot
+
+    def create(self, **values: object) -> ReminderSlot:
+        return self.add(ReminderSlot(**values))
 
     def for_user(self, user_id: UUID) -> list[tuple[ReminderSlot, str | None]]:
         query = (

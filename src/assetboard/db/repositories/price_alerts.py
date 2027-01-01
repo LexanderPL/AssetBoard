@@ -11,9 +11,15 @@ from assetboard.db.repositories.base import ScopedRepository
 class LatestAlertQuoteRepository(ScopedRepository[LatestAlertQuote]):
     model = LatestAlertQuote
 
+    def create(self, **values: object) -> LatestAlertQuote:
+        return self.add(LatestAlertQuote(**values))
+
 
 class PriceAlertRepository(ScopedRepository[PriceAlert]):
     model = PriceAlert
+
+    def create(self, **values: object) -> PriceAlert:
+        return self.add(PriceAlert(**values))
 
     def matching(
         self,
