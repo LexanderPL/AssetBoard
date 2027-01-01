@@ -538,7 +538,7 @@ def test_0021_notifications_migration_is_reversible(tmp_path: Path) -> None:
     settings = Settings(
         _env_file=None, data_dir=tmp_path, database_url=f"sqlite:///{tmp_path / 'notify.db'}"
     )
-    upgrade_database(settings)
+    command.upgrade(alembic_config(settings), "0021_f36")
     engine = create_database_engine(settings.database_url or "")
     try:
         inspector = inspect(engine)
