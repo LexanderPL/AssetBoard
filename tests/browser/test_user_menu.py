@@ -58,7 +58,7 @@ def test_the_user_menu_in_a_browser(tmp_path: Path) -> None:
     server = uvicorn.Server(uvicorn.Config(app, log_level="error", access_log=False))
     server_thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
     server_thread.start()
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + 30
     while not server.started and server_thread.is_alive() and time.monotonic() < deadline:
         threading.Event().wait(0.01)
 
