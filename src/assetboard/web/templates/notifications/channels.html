@@ -54,6 +54,7 @@
 {%- endmacro %}
 {% block content %}
 <div class="max-w-4xl space-y-6" data-page-width="4xl">
+<p class="text-sm font-medium" data-notifications-workspace>{{ _("Your notifications for %(workspace)s", workspace=workspace_nav.current.name) }}</p>
 <p class="text-sm text-muted">{{ _("Reminders for this workspace reach you through Apprise: ntfy, Gotify, Telegram, email and many other services. Your channels are yours alone; other members never see them.") }}</p>
 {% if demo_session %}<p class="text-sm text-muted" data-demo-read-only>{{ _("Not available in the demo workspace.") }}</p>{% endif %}
 {% if not page.delivery_enabled %}<p role="status" class="border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-strong" data-notifications-disabled>{{ _("The administrator has turned notifications off on this server. Channels are kept, but nothing is sent.") }}</p>{% endif %}

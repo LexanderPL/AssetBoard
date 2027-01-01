@@ -6485,32 +6485,32 @@ msgstr "Obszary robocze"
 msgid "New workspace"
 msgstr "Nowy obszar roboczy"
 
-msgid "API tokens"
-msgstr "Tokeny API"
+msgid "Personal"
+msgstr "Osobiste"
 
-msgid "Workspace members"
-msgstr "Członkowie obszaru roboczego"
-
-msgid "Audit log: workspace"
-msgstr "Dziennik zdarzeń: obszar roboczy"
-
-msgid "Leave workspace"
-msgstr "Opuść obszar roboczy"
-
-msgid "Export and import"
-msgstr "Eksport i import"
-
-msgid "Users"
-msgstr "Użytkownicy"
-
-msgid "Audit log: instance"
-msgstr "Dziennik zdarzeń: instancja"
+msgid "Notifications"
+msgstr "Powiadomienia"
 
 msgid "Profile"
 msgstr "Profil"
 
 msgid "Account security"
 msgstr "Bezpieczeństwo konta"
+
+msgid "Current workspace"
+msgstr "Bieżący obszar roboczy"
+
+msgid "Export and import"
+msgstr "Eksport i import"
+
+msgid "Leave workspace"
+msgstr "Opuść obszar roboczy"
+
+msgid "Instance administration"
+msgstr "Administracja instancją"
+
+msgid "Users"
+msgstr "Użytkownicy"
 
 msgid "Sign out"
 msgstr "Wyloguj się"
@@ -6670,19 +6670,6 @@ msgstr "Przywróć domyślne"
 msgid "Without JavaScript, moving a page saves the new order immediately."
 msgstr "Bez JavaScriptu przesunięcie strony od razu zapisuje nową kolejność."
 
-msgid "Notifications"
-msgstr "Powiadomienia"
-
-msgid ""
-"Your own reminder channels in this workspace: upcoming and overdue "
-"payments and days worked."
-msgstr ""
-"Twoje własne kanały przypomnień w tym obszarze roboczym: nadchodzące i "
-"zaległe płatności oraz przepracowane dni."
-
-msgid "Notification settings"
-msgstr "Ustawienia powiadomień"
-
 msgid "Sign-in methods"
 msgstr "Metody logowania"
 
@@ -6821,6 +6808,9 @@ msgstr ""
 
 msgid "Back to users"
 msgstr "Wróć do użytkowników"
+
+msgid "Audit log"
+msgstr "Dziennik zdarzeń"
 
 msgid "Who can create workspaces"
 msgstr "Kto może tworzyć obszary robocze"
@@ -7080,8 +7070,11 @@ msgstr "Nadaj uprawnienia administratora"
 msgid "You"
 msgstr "Ty"
 
-msgid "Audit log"
-msgstr "Dziennik zdarzeń"
+msgid "Audit log: instance"
+msgstr "Dziennik zdarzeń: instancja"
+
+msgid "Audit log: workspace"
+msgstr "Dziennik zdarzeń: obszar roboczy"
 
 msgid "Events"
 msgstr "Zdarzenia"
@@ -7249,6 +7242,13 @@ msgstr "Uwierzytelnianie dwuskładnikowe nie jest włączone."
 
 msgid "Manage two-factor authentication"
 msgstr "Zarządzaj uwierzytelnianiem dwuskładnikowym"
+
+msgid "API tokens"
+msgstr "Tokeny API"
+
+#, python-format
+msgid "Manage your API tokens for %(workspace)s."
+msgstr "Zarządzaj swoimi tokenami API dla obszaru roboczego %(workspace)s."
 
 msgid ""
 "Enter your email address. We will send you a link to confirm it and "
@@ -13268,6 +13268,10 @@ msgstr ""
 " po drodze. Bez tej opcji zawierają nazwę pozycji i jej datę, ale nie "
 "kwoty."
 
+#, python-format
+msgid "Your notifications for %(workspace)s"
+msgstr "Twoje powiadomienia dla obszaru roboczego %(workspace)s"
+
 msgid ""
 "Reminders for this workspace reach you through Apprise: ntfy, Gotify, "
 "Telegram, email and many other services. Your channels are yours alone; "
@@ -14712,6 +14716,9 @@ msgstr ""
 
 msgid "Confirm rollback"
 msgstr "Potwierdź cofnięcie"
+
+msgid "Workspace members"
+msgstr "Członkowie obszaru roboczego"
 
 msgid "Invite"
 msgstr "Zaproś"
@@ -17086,4 +17093,16 @@ msgstr "Usuń obszar roboczy…"
 #~ "stał się planem. Zmień datę planu "
 #~ "na dzisiejszą lub wcześniejszą, aby go"
 #~ " przywrócić."
+
+#~ msgid ""
+#~ "Your own reminder channels in this "
+#~ "workspace: upcoming and overdue payments "
+#~ "and days worked."
+#~ msgstr ""
+#~ "Twoje własne kanały przypomnień w tym"
+#~ " obszarze roboczym: nadchodzące i zaległe"
+#~ " płatności oraz przepracowane dni."
+
+#~ msgid "Notification settings"
+#~ msgstr "Ustawienia powiadomień"
 

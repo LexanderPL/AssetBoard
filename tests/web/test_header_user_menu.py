@@ -101,23 +101,22 @@ def test_the_user_menu_is_at_the_top_right_with_the_display_name(owner: OwnerApp
     assert "<details" in menu and "data-popover" in menu
     assert re.search(r"data-user-name>[^<]+</span>", menu)
     # Menu links close the popover before they navigate.
-    assert menu.count("data-details-close") >= 10
+    assert menu.count("data-details-close") == 10
 
 
 def test_owner_and_instance_admin_menu_items_in_groups(owner: OwnerApp) -> None:
     page = owner.client.get("/").text
     assert _menu_links(page) == [
         "new-workspace-link",
-        "categories-link",
-        "owner-link",
-        "owner-link",
-        "audit-workspace-link",
-        "workspace-data-link",
-        "admin-link",
-        "admin-settings-link",
-        "audit-instance-link",
+        "notifications-link",
         "profile-link",
         "account-security-link",
+        "categories-link",
+        "workspace-data-link",
+        "owner-link",
+        "leave-workspace-link",
+        "admin-settings-link",
+        "admin-link",
         "sign-out",
     ]
     menu = _menu(page)
@@ -140,7 +139,14 @@ def test_member_menu_items_follow_the_role(owner: OwnerApp, role: str, links: li
         session.execute(update(InstanceSettings).values(allow_workspace_creation=False))
     with signed_in_as(owner, "bea") as client:
         page = client.get("/").text
-    assert _menu_links(page) == [*links, "profile-link", "account-security-link", "sign-out"]
+    assert _menu_links(page) == [
+        "notifications-link",
+        "profile-link",
+        "account-security-link",
+        *links,
+        "leave-workspace-link",
+        "sign-out",
+    ]
     assert "data-user-menu-admin" not in page
 
 
@@ -176,6 +182,12 @@ def test_switching_workspace_from_the_menu(owner: OwnerApp) -> None:
     assert response.status_code == 303
     page = owner.client.get("/").text
     assert "data-current-workspace>Second</p>" in page
+    page = owner.client.get("/notifications").text
+    assert "data-notifications-workspace>Your notifications for Second</p>" in page
+    assert 'data-notifications-link aria-current="page"' in _menu(page)
+    security = owner.client.get("/account/password").text
+    assert "Manage your API tokens for Second." in security
+    assert 'href="/workspace/api-tokens" data-api-tokens-link' in security
 
 
 def test_a_switch_without_the_csrf_token_is_refused(owner: OwnerApp) -> None:

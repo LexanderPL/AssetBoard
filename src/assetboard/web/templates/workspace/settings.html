@@ -2,6 +2,9 @@
 {% from "macros/components.html" import field, select, csrf_input with context %}
 {% block title %}{{ _("Workspace settings") }} · {{ app_name }}{% endblock %}
 {% block heading %}{{ _("Workspace settings") }}{% endblock %}
+{% block header_actions %}
+<a href="{{ scoped_url(request, 'audit') }}?scope=workspace" class="btn" data-audit-workspace-link>{{ _("Audit log") }}</a>
+{% endblock %}
 {% block content %}
 <div class="max-w-4xl space-y-6" data-page-width="4xl">
 {% if demo_session %}<p class="text-sm text-muted" data-demo-read-only>{{ _("Not available in the demo workspace.") }}</p>{% endif %}

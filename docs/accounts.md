@@ -269,21 +269,22 @@ forgets the last result. See [ADR-0023](adr/0023-opt-in-update-check.md).
 
 ## The account menu
 
-The account menu is the button with your name at the top right of every page. It groups, with
-separators: your workspaces (the current one is marked; pick another to switch to it) and "New
-workspace" when allowed; the current workspace's pages (Categories; for owners Workspace
-settings, Workspace members and "Audit log: workspace"; for owners and editors "Export and
-import"); for instance administrators Users, Instance settings and "Audit log: instance"; and
-Profile,
-Account security and Sign out. A press outside it or Escape closes it. The current
-workspace's name is shown above each page title. Workspace settings also has a **Workspace
-members** panel for owners, with the member count, pending invitations and a **Manage members**
-link. The bottom of the sidebar shows the running version and the dark-mode switch.
+The account menu opens from your name or avatar at the top right. **Workspaces** shows the
+current workspace with a check mark and lets you switch or create another when available.
+**Personal** contains Notifications, Profile, and Account security. Notifications show your
+preferences for the current workspace. Account security links to your API tokens for that workspace.
+
+**Current workspace** contains Categories, Export and import for editors and owners, Workspace
+settings for owners, and Leave workspace when available. Owners can manage members and open the
+workspace audit log from Workspace settings. Instance admins have **Instance administration**
+with Instance settings and Users. The instance audit log is linked from Instance settings.
+**Sign out** sits at the bottom. Escape closes the menu and returns focus to the avatar.
+
 
 ## Audit log
 
 The audit log lists who did what and when (in UTC, to the second), newest first, in pages of
-50. Each log has its own entry in the account menu; the address `/audit` on its own opens the
+50. Each log is linked from its settings page. The address `/audit` on its own opens the
 workspace log for the owner of the current workspace, otherwise the instance log for an
 instance administrator.
 

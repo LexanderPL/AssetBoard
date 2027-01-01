@@ -371,6 +371,17 @@ document.addEventListener(
     const opened = event.target;
     if (!(opened instanceof HTMLDetailsElement) || !opened.open) return;
     if (!opened.hasAttribute("data-popover")) return;
+    const panel = opened.querySelector(":scope > [data-user-menu-panel]");
+    if (panel instanceof HTMLElement && window.matchMedia("(max-width: 639px)").matches) {
+      // The header can sit below an expanded sidebar or banner on phones.
+      const spaceBelow = () => window.innerHeight - panel.getBoundingClientRect().top - 12;
+      if (spaceBelow() < Math.min(panel.scrollHeight, 240)) {
+        opened.querySelector(":scope > summary")?.scrollIntoView({ block: "start" });
+      }
+      panel.style.maxHeight = `${Math.max(0, spaceBelow())}px`;
+    } else if (panel instanceof HTMLElement) {
+      panel.style.removeProperty("max-height");
+    }
     document.querySelectorAll(OPEN_POPOVERS).forEach((details) => {
       if (details !== opened && !details.contains(opened)) closePopover(details, false);
     });

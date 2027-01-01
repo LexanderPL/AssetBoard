@@ -125,8 +125,10 @@ def test_an_owner_who_is_not_an_administrator_sees_only_the_workspace_scope(h: H
     client = signed_in(h, "owner2@example.com")
     assert client.get("/audit?scope=workspace").status_code == 200
     assert client.get("/audit?scope=instance").status_code == 403
-    nav = client.get("/workspace/members").text
-    assert "data-audit-workspace-link" in nav and "data-audit-instance-link" not in nav
+    settings = client.get("/workspace/settings").text
+    assert 'href="/audit?scope=workspace"' in settings
+    assert "data-audit-workspace-link" in settings and "data-audit-instance-link" not in settings
+    assert "data-audit-workspace-link" not in client.get("/account").text
 
 
 def test_an_administrator_without_ownership_sees_only_the_instance_scope(h: Harness) -> None:
@@ -138,6 +140,9 @@ def test_an_administrator_without_ownership_sees_only_the_instance_scope(h: Harn
     client = signed_in(h, "admin2@example.com")
     assert client.get("/audit?scope=instance").status_code == 200
     assert client.get("/audit?scope=workspace").status_code == 403
+    settings = client.get("/admin/settings").text
+    assert 'href="/audit?scope=instance"' in settings
+    assert "data-audit-instance-link" in settings and "data-audit-workspace-link" not in settings
 
 
 def test_signed_out_visitors_are_sent_to_sign_in(h: Harness) -> None:

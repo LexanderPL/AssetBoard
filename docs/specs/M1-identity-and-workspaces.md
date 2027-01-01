@@ -97,6 +97,11 @@ In the plan, list each acceptance criterion with the test that will prove it, an
   signed-in page with a workspace when the user has more than one membership; the header
   shows the current workspace's name above the title (UI batch 3). Account, error, "No workspace" and
   signed-out pages render without workspace parts.
+- The account menu orders Workspaces, Personal, Current workspace, Instance administration
+  (for instance admins), and Sign out. Personal links directly to Notifications for members
+  outside the public demo. Account security links to personal API tokens for the current
+  workspace. Workspace settings links to Manage members and the workspace audit log.
+  Instance settings links to the instance audit log.
 - Settings, members, role changes and removal are owners-only. Every write re-reads the
   actor's membership inside its `BEGIN IMMEDIATE` transaction (the request's Context can be
   stale) and checks the last-owner rule there. Owners cannot remove themselves (leaving a
